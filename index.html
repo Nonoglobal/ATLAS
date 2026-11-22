@@ -99,9 +99,27 @@ footer button{border:1px solid var(--line);background:#fff;border-radius:8px;pad
   header{padding-top:8px}
   .mapwrap{height:100vh}
 }
+
+/* ---- Ladebildschirm TRANS-OIL ---- */
+#loader{position:fixed;inset:0;z-index:10000;background:#fbfbf8;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:1;transition:opacity .35s ease}
+#loader.hide{opacity:0;pointer-events:none}
+#loader.quick{transition:opacity .12s ease;pointer-events:none}
+#loader .brand{font-family:Inter,system-ui,sans-serif;font-weight:800;font-size:clamp(30px,5.5vw,56px);letter-spacing:.09em;color:#1c2410;animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+#loader .brand span{font-weight:500;letter-spacing:.03em;color:#5f6f0b;margin-left:.25em}
+#loader .bar{width:200px;height:3px;background:#e4e8d6;border-radius:3px;overflow:hidden;margin-top:22px}
+#loader .bar i{display:block;height:100%;width:38%;background:#6b7d0a;border-radius:3px;animation:slide 1.05s ease-in-out infinite}
+#loader .by{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));font-family:Inter,system-ui,sans-serif;font-size:13px;color:#6b7280;letter-spacing:.06em;animation:fadein 1s .3s both}
+@keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
+<div id="loader" role="status" aria-label="Wird geladen">
+  <div class="brand">TRANS-OIL<span>GmbH</span></div>
+  <div class="bar"><i></i></div>
+  <div class="by">Luka Gauster</div>
+</div>
 <div class="app">
   <aside id="panel">
     <button class="toggle" id="toggle" aria-label="Panel ein-/ausklappen"></button>
@@ -280,6 +298,25 @@ document.addEventListener("click",e=>{
 });
 let qt;$("q").addEventListener("input",e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value.trim().toLowerCase();update(false)},120)});
 update(true);
+
+// ---- Ladebildschirm: beim Start lang, bei jedem Klick kurz ----
+(function(){
+  const L=document.getElementById("loader"); if(!L) return;
+  const START_MS=2400, CLICK_MS=450, t0=performance.now();
+  let timer=null, ready=false;
+  function hide(){L.classList.add("hide")}
+  window.addEventListener("load",()=>{
+    setTimeout(()=>{hide();setTimeout(()=>{L.classList.add("quick");ready=true},400)},Math.max(0,START_MS-(performance.now()-t0)));
+  });
+  window.flashLoader=function(ms){
+    if(!ready) return;
+    L.classList.remove("hide"); clearTimeout(timer);
+    timer=setTimeout(hide,ms||CLICK_MS);
+  };
+  document.addEventListener("click",e=>{
+    if(e.target.closest("button,a,.chip,.op,.item,.leaflet-marker-icon,.leaflet-control-layers label,.leaflet-control-zoom a")) window.flashLoader();
+  },true);
+})();
 </script>
 </body>
 </html>
