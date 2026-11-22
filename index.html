@@ -1,864 +1,285 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MISSION: FUCK YOU</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Ladestellen – Villach & Umgebung</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-:root {
-  --bg:#07070d; --bg2:#0f0f18; --bg3:#0b0b14; --border:#1a1a28;
-  --red:#FF3333; --green:#39FF7A; --gold:#FFB020; --blue:#3D9FFF;
-  --purple:#C040FF; --pink:#FF3D8F; --cyan:#3DDFFF; --muted:#555;
+:root{
+  --bg:#f6f7f9;--panel:#ffffff;--ink:#14181f;--muted:#5d6675;--line:#e4e7ec;--soft:#f1f3f6;
+  --accent:#0f9d58;--accent-ink:#ffffff;--radius:14px;--shadow:0 6px 24px rgba(16,24,40,.10);
 }
-body { background:var(--bg); color:#fff; font-family:'Barlow Condensed',sans-serif; min-height:100vh; padding:14px 14px 60px; }
-::-webkit-scrollbar { width:3px; height:3px; }
-::-webkit-scrollbar-thumb { background:#222; border-radius:2px; }
-.hdr { text-align:center; margin-bottom:16px; }
-.hdr-micro { font-size:9px; color:#2a2a2a; letter-spacing:5px; }
-.hdr-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(40px,11vw,76px); line-height:0.9; background:linear-gradient(180deg,#FF3333,#FF7700); -webkit-background-clip:text; -webkit-text-fill-color:transparent; letter-spacing:3px; }
-.hdr-sub { font-size:9px; color:#2a2a2a; letter-spacing:5px; margin-top:2px; }
-.hdr-meta { display:flex; justify-content:center; align-items:center; gap:14px; margin-top:8px; }
-.hdr-date { font-size:10px; color:#383838; letter-spacing:2px; }
-.sync-wrap { display:flex; align-items:center; gap:4px; }
-.sync-dot { width:6px; height:6px; border-radius:50%; background:#222; transition:background .3s; }
-.sync-dot.ok { background:var(--green); }
-.sync-dot.err { background:var(--red); }
-.sync-dot.load { background:var(--gold); animation:blink .7s infinite; }
-@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
-#syncTxt { font-size:9px; color:#2a2a2a; letter-spacing:1px; }
-.tabs { display:flex; gap:5px; margin-bottom:16px; overflow-x:auto; padding-bottom:2px; }
-.tb { flex:0 0 auto; padding:7px 13px; border-radius:7px; border:1.5px solid var(--border); background:var(--bg2); color:var(--muted); font-family:'Bebas Neue',sans-serif; font-size:13px; cursor:pointer; letter-spacing:1px; transition:all .15s; white-space:nowrap; }
-.tb:hover { color:#888; border-color:#333; }
-.tb.on { color:#000!important; border-color:transparent!important; }
-.pg { display:none; }
-.pg.on { display:block; }
-.card { background:var(--bg2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
-.sec-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(17px,4vw,24px); letter-spacing:2px; margin-bottom:11px; display:flex; align-items:center; gap:7px; }
-.sec-title small { font-size:11px; color:var(--muted); font-family:'Barlow Condensed'; letter-spacing:1px; }
-
-/* KCAL BAR */
-.kcal-wrap { background:var(--bg2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
-.kcal-top { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:8px; }
-.kcal-num { font-family:'Bebas Neue',sans-serif; font-size:36px; color:var(--green); line-height:1; }
-.kcal-sub { font-size:10px; color:var(--muted); margin-top:2px; }
-.kcal-remain { font-family:'Bebas Neue',sans-serif; font-size:20px; line-height:1; text-align:right; }
-.kcal-remain.ok { color:var(--gold); }
-.kcal-remain.over { color:var(--red); }
-.bar-out { height:6px; background:#1a1a28; border-radius:3px; overflow:hidden; margin-bottom:9px; }
-.bar-in { height:100%; border-radius:3px; transition:width .4s ease; }
-.macro-row { display:flex; gap:7px; }
-.mac { flex:1; background:var(--bg3); border-radius:8px; padding:7px; text-align:center; }
-.mac-v { font-family:'Bebas Neue',sans-serif; font-size:19px; line-height:1; }
-.mac-l { font-size:9px; color:var(--muted); letter-spacing:1px; }
-.mac-s { font-size:9px; margin-top:1px; }
-
-/* FOOD */
-.food-cat-wrap { margin-bottom:13px; }
-.food-cat-hdr { display:flex; align-items:center; gap:8px; margin-bottom:6px; padding-bottom:4px; border-bottom:1px solid var(--border); }
-.food-cat-name { font-family:'Bebas Neue',sans-serif; font-size:13px; letter-spacing:2px; }
-.food-item { display:flex; align-items:center; gap:8px; background:var(--bg3); border-radius:8px; padding:8px 11px; cursor:pointer; user-select:none; transition:all .15s; border:1px solid transparent; margin-bottom:4px; }
-.food-item:hover { border-color:#2a2a38; }
-.food-item.eaten { background:#071507; border-color:#39FF7A22; }
-.food-item.forbidden { background:#150505; border-color:#FF333322; cursor:default; }
-.food-chk { width:20px; height:20px; border-radius:50%; border:1.5px solid #333; display:flex; align-items:center; justify-content:center; font-size:10px; flex-shrink:0; transition:all .2s; color:transparent; }
-.food-item.eaten .food-chk { background:var(--green); border-color:var(--green); color:#000; }
-.food-item.forbidden .food-chk { background:#FF333322; border-color:var(--red); color:var(--red); }
-.food-iname { flex:1; font-size:13px; font-weight:700; }
-.food-item.forbidden .food-iname { color:#FF333366; text-decoration:line-through; }
-.food-imeta { text-align:right; flex-shrink:0; }
-.food-ikcal { font-size:11px; color:#888; }
-.food-ipro { font-size:10px; }
-.food-ig { font-size:10px; color:var(--muted); }
-.f-badge { font-size:9px; color:var(--red); letter-spacing:1px; font-weight:700; }
-.add-row { display:flex; gap:5px; flex-wrap:wrap; }
-.inp { flex:1; background:var(--bg3); border:1px solid #2a2a38; border-radius:7px; padding:7px 9px; color:#fff; font-family:'Barlow Condensed',sans-serif; font-size:13px; font-weight:600; outline:none; min-width:0; }
-.inp::placeholder { color:#2a2a38; }
-.inp:focus { border-color:#444; }
-.inp-sm { width:54px; flex:none; text-align:center; }
-.inp-xs { width:46px; flex:none; text-align:center; }
-.btn-add { background:var(--green); color:#000; border:none; border-radius:7px; padding:7px 12px; font-family:'Bebas Neue',sans-serif; font-size:13px; cursor:pointer; letter-spacing:1px; flex-shrink:0; white-space:nowrap; }
-.btn-add:hover { opacity:.85; }
-.btn-ghost { background:none; border:1px solid #2a2a38; border-radius:7px; color:#555; font-family:'Bebas Neue',sans-serif; font-size:12px; padding:6px 11px; cursor:pointer; letter-spacing:1px; transition:all .15s; white-space:nowrap; }
-.btn-ghost:hover { border-color:#555; color:#aaa; }
-.collapsible { display:none; }
-.collapsible.open { display:block; }
-
-/* TIMING */
-.time-slot { margin-bottom:14px; }
-.time-hdr { display:flex; align-items:center; gap:8px; margin-bottom:6px; padding-bottom:4px; border-bottom:1px solid var(--border); }
-.time-clock { font-family:'Bebas Neue',sans-serif; font-size:16px; color:var(--gold); letter-spacing:2px; }
-.time-label { font-size:11px; color:#888; }
-.time-item { display:flex; align-items:center; gap:8px; padding:7px 11px; border-radius:8px; background:var(--bg3); margin-bottom:4px; cursor:pointer; user-select:none; border:1px solid transparent; transition:all .15s; }
-.time-item:hover { border-color:#2a2a38; }
-.time-item.ticked { background:#071507; border-color:#39FF7A22; }
-.time-item.nope { background:#150505; border-color:#FF333311; cursor:default; opacity:.6; }
-.time-chk { width:18px; height:18px; border-radius:50%; border:1.5px solid #333; display:flex; align-items:center; justify-content:center; font-size:9px; flex-shrink:0; transition:all .2s; color:transparent; }
-.time-item.ticked .time-chk { background:var(--green); border-color:var(--green); color:#000; }
-.time-iname { flex:1; font-size:13px; font-weight:700; }
-.t-tag { font-size:9px; letter-spacing:1px; padding:2px 6px; border-radius:10px; flex-shrink:0; }
-.t-ok { background:#071507; color:var(--green); }
-.t-careful { background:#0f0a00; color:var(--gold); }
-.t-no { background:#150505; color:var(--red); }
-
-/* RULES */
-.stats-row { display:flex; gap:6px; margin-bottom:12px; }
-.sbox { flex:1; background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:9px; text-align:center; }
-.sn { font-family:'Bebas Neue',sans-serif; font-size:26px; line-height:1; }
-.sl { font-size:9px; color:var(--muted); letter-spacing:1px; margin-top:2px; }
-.rules-list { display:flex; flex-direction:column; gap:5px; }
-.rule-row { display:flex; align-items:center; gap:10px; background:var(--bg3); border-radius:8px; padding:9px 12px; cursor:pointer; user-select:none; border:1px solid transparent; transition:all .15s; }
-.rule-row:hover { border-color:#2a2a38; }
-.rule-row.done { background:#071507; border-color:#39FF7A22; }
-.rule-chk { width:22px; height:22px; border-radius:50%; border:1.5px solid #333; display:flex; align-items:center; justify-content:center; font-size:11px; flex-shrink:0; transition:all .2s; color:transparent; }
-.rule-row.done .rule-chk { background:var(--green); border-color:var(--green); color:#000; }
-.rule-ico { font-size:17px; flex-shrink:0; }
-.rule-info { flex:1; }
-.rule-name { font-size:13px; font-weight:700; }
-.rule-desc { font-size:10px; color:var(--muted); margin-top:1px; }
-.goal-wrap { background:linear-gradient(135deg,#110000,#000a03); border:1px solid #2a1a1a; border-radius:12px; padding:16px; text-align:center; margin-top:12px; position:relative; overflow:hidden; }
-.goal-wrap::before { content:'DRAGO'; position:absolute; bottom:-8px; right:6px; font-family:'Bebas Neue',sans-serif; font-size:64px; color:#150505; pointer-events:none; letter-spacing:3px; }
-.gnums { display:flex; justify-content:center; gap:16px; align-items:center; }
-.gn { font-family:'Bebas Neue',sans-serif; font-size:30px; }
-.gs { font-size:9px; color:var(--muted); }
-.garr { font-size:18px; color:#2a2a2a; }
-
-/* CALENDAR */
-.cal-nav { display:flex; justify-content:space-between; align-items:center; margin-bottom:11px; }
-.cal-mo { font-family:'Bebas Neue',sans-serif; font-size:20px; letter-spacing:2px; }
-.cal-arr { background:none; border:1px solid #2a2a38; border-radius:6px; color:#555; font-size:15px; width:30px; height:30px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .15s; }
-.cal-arr:hover { border-color:#555; color:#fff; }
-.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; }
-.cal-dow { text-align:center; font-size:9px; color:#333; letter-spacing:1px; padding:3px 0; font-weight:700; }
-.cal-day { aspect-ratio:1; border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; background:var(--bg3); border:1px solid transparent; font-size:11px; font-weight:700; color:#333; position:relative; cursor:default; transition:all .1s; }
-.cal-day.today { border-color:var(--red); color:var(--red); }
-.cal-day.had-gym { background:#071a0f; border-color:#39FF7A22; color:var(--green); }
-.cal-day.empty { background:transparent; }
-.cal-cdot { width:4px; height:4px; border-radius:50%; background:var(--gold); position:absolute; bottom:3px; left:50%; transform:translateX(-50%); display:none; }
-.cal-day.had-cardio .cal-cdot { display:block; }
-.cal-exc { font-size:8px; color:#39FF7A66; line-height:1; }
-.cal-legend { display:flex; gap:10px; flex-wrap:wrap; font-size:10px; color:#444; margin-top:8px; }
-.ldot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:3px; vertical-align:middle; }
-.cal-sum { margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
-.cal-sum-date { font-family:'Bebas Neue',sans-serif; font-size:13px; letter-spacing:2px; color:#555; margin-bottom:5px; }
-.cal-sum-items { display:flex; gap:8px; flex-wrap:wrap; font-size:12px; }
-
-/* WEIGHT */
-.w-row { display:flex; gap:7px; align-items:center; margin-bottom:10px; }
-.w-inp { background:var(--bg3); border:1px solid #2a2a38; border-radius:8px; padding:8px 10px; color:#fff; font-family:'Bebas Neue',sans-serif; font-size:24px; width:90px; outline:none; text-align:center; }
-.w-inp:focus { border-color:var(--green); }
-.bsave { background:var(--green); color:#000; border:none; border-radius:8px; padding:8px 15px; font-family:'Bebas Neue',sans-serif; font-size:15px; cursor:pointer; letter-spacing:1px; }
-.w-entry { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid #12121e; }
-.w-entry:last-child { border-bottom:none; }
-.wd { font-size:10px; color:#444; }
-.wkg { font-family:'Bebas Neue',sans-serif; font-size:19px; color:var(--gold); }
-
-/* TRAINING */
-.day-btns { display:flex; gap:5px; margin-bottom:13px; overflow-x:auto; padding-bottom:2px; }
-.dbtn { flex:0 0 auto; width:46px; height:54px; border-radius:9px; border:1.5px solid var(--border); background:var(--bg2); color:var(--muted); font-family:'Bebas Neue',sans-serif; font-size:13px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; transition:all .15s; }
-.dbtn:hover { transform:translateY(-2px); }
-.dbtn.on { color:#000; }
-.cardio-row { display:flex; align-items:center; gap:10px; background:var(--bg3); border-radius:8px; padding:10px 13px; margin-bottom:11px; cursor:pointer; border:1px solid var(--border); transition:all .15s; user-select:none; }
-.cardio-row.done { background:#081508; border-color:#39FF7A33; }
-.cc { width:30px; height:30px; border-radius:50%; border:2px solid #333; display:flex; align-items:center; justify-content:center; font-size:15px; transition:all .2s; flex-shrink:0; }
-.gym-hdr { display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; }
-.gym-lbl { font-size:10px; color:var(--muted); letter-spacing:2px; }
-.ex-inp-row { display:flex; gap:5px; margin-bottom:7px; }
-.ex-row { display:flex; align-items:center; gap:7px; background:var(--bg3); border-radius:7px; padding:8px 10px; margin-bottom:4px; }
-.ex-row.done { background:#071307; }
-.exbtn { width:22px; height:22px; border-radius:50%; border:1.5px solid #333; background:none; display:flex; align-items:center; justify-content:center; font-size:10px; cursor:pointer; flex-shrink:0; transition:all .2s; color:transparent; }
-.ex-row.done .exbtn { background:var(--green); border-color:var(--green); color:#000; }
-.exnm { flex:1; font-size:13px; font-weight:700; }
-.ex-row.done .exnm { color:#39FF7A77; }
-.exst { font-size:11px; color:#444; flex-shrink:0; }
-.delbtn { background:none; border:none; color:#2a2a2a; font-size:14px; cursor:pointer; transition:color .15s; }
-.delbtn:hover { color:var(--red); }
-.pbar { height:3px; background:#1a1a28; border-radius:2px; overflow:hidden; margin-top:11px; }
-.pfill { height:100%; background:var(--green); border-radius:2px; transition:width .4s; }
-.ptxt { font-size:10px; color:#444; margin-top:3px; }
-
-/* TOAST */
-.toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(70px); background:#181828; border:1px solid #333; border-radius:20px; padding:8px 16px; font-size:13px; font-weight:700; transition:transform .25s; z-index:999; white-space:nowrap; letter-spacing:1px; }
-.toast.show { transform:translateX(-50%) translateY(0); }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:400px 1fr;height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:500}
+header{padding:18px 20px 12px}
+header h1{font-size:18px;margin:0 0 2px;font-weight:700;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);font-size:12.5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 20px 12px}
+.stat{background:var(--soft);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat span{font-size:11.5px;color:var(--muted)}
+.controls{padding:0 20px 10px;display:flex;flex-direction:column;gap:10px}
+.search{position:relative}
+.search input{width:100%;padding:10px 12px 10px 36px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none;font-size:14px}
+.search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,157,88,.15)}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.label button{background:none;border:0;color:var(--accent);font-size:11.5px;font-weight:600;cursor:pointer;text-transform:none;letter-spacing:0;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;font-size:12.5px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;transition:all .12s}
+.chip:hover{border-color:#c9ced6}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip .n{font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
+.chip.zero{opacity:.5}
+.tabs{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:4px}
+.tabs button{flex:1;background:none;border:0;padding:10px 0;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.scroll{overflow:auto;flex:1;min-height:0}
+.ops{padding:10px 12px 16px}
+.op{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;cursor:pointer;user-select:none}
+.op:hover{background:var(--soft)}
+.op .sw{width:14px;height:14px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.op .nm{flex:1;font-size:13.5px;line-height:1.25}
+.op .ct{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.op.off{opacity:.38}
+.op .bar{height:3px;border-radius:2px;margin-top:4px;background:var(--soft);overflow:hidden}
+.op .bar i{display:block;height:100%}
+.list{padding:6px 12px 16px}
+.item{padding:10px 10px;border-radius:10px;cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+.item:hover{background:var(--soft)}
+.item .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none}
+.item .t{font-size:13.5px;font-weight:600;line-height:1.3}
+.item .s{font-size:12px;color:var(--muted);margin-top:2px}
+.item .r{margin-left:auto;text-align:right;flex:none}
+.kw{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--soft);font-variant-numeric:tabular-nums}
+.kw.dc{background:#fff4d6;color:#8a5a00}
+.kw.hpc{background:#ffe3e0;color:#a3261a}
+.empty{padding:24px 16px;color:var(--muted);font-size:13px;text-align:center}
+footer{padding:10px 20px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;align-items:center}
+footer button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font-size:11.5px;cursor:pointer}
+#map{height:100%;width:100%;background:#e9ecef}
+.mapwrap{position:relative;min-height:0}
+.toggle{display:none}
+/* markers */
+.pin{display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:700;font-size:10.5px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:transform .12s}
+.pin:hover{transform:scale(1.15)}
+.pin.dc{border-color:#ffd24a;border-width:3px}
+.pin.hpc{border-color:#ff5a47;border-width:3px}
+.pin.dim{opacity:.35}
+.cl{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(20,24,31,.86);color:#fff;font-weight:700;font-size:12.5px;border:3px solid rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+/* popup */
+.leaflet-popup-content-wrapper{border-radius:14px;box-shadow:var(--shadow)}
+.leaflet-popup-content{margin:14px 16px;min-width:270px;font-family:Inter,system-ui,sans-serif}
+.pp h3{margin:0 0 2px;font-size:14.5px;line-height:1.3}
+.pp .opn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;color:#fff;margin:6px 0 4px}
+.pp .meta{font-size:12px;color:var(--muted);line-height:1.5}
+.pp table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}
+.pp td{padding:4px 0;border-top:1px solid var(--line);vertical-align:top}
+.pp td:last-child{text-align:right;white-space:nowrap}
+.st{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.pp a.route{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:600;color:#fff;background:var(--accent);padding:7px 12px;border-radius:9px;text-decoration:none}
+.legendbox{background:#fff;border-radius:12px;box-shadow:var(--shadow);padding:10px 12px;font-size:11.5px;line-height:1.7;color:var(--muted)}
+.legendbox .lg{display:flex;align-items:center;gap:8px}
+.legendbox .lg i{width:14px;height:14px;border-radius:50%;background:#64748b;border:2px solid #fff;box-shadow:0 0 0 1px #cbd2dc;display:inline-block}
+.legendbox .lg i.dc{box-shadow:0 0 0 2px #ffd24a}
+.legendbox .lg i.hpc{box-shadow:0 0 0 2px #ff5a47}
+.leaflet-control-layers{border-radius:12px!important;border:0!important;box-shadow:var(--shadow)!important}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr;grid-template-rows:1fr}
+  aside{position:fixed;left:0;right:0;bottom:0;height:62vh;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(calc(100% - 64px));transition:transform .25s}
+  aside.open{transform:none}
+  .toggle{display:block;width:44px;height:5px;border-radius:3px;background:#cfd4dc;margin:8px auto 0;border:0;cursor:pointer}
+  header{padding-top:8px}
+  .mapwrap{height:100vh}
+}
 </style>
 </head>
 <body>
-
-<div class="hdr">
-  <div class="hdr-micro">MISSION</div>
-  <div class="hdr-title">FUCK YOU</div>
-  <div class="hdr-sub">PEAK HUMAN · IVAN DRAGO LEVEL</div>
-  <div class="hdr-meta">
-    <div class="hdr-date" id="hdrDate"></div>
-    <div class="sync-wrap">
-      <div class="sync-dot" id="syncDot"></div>
-      <span id="syncTxt">...</span>
+<div class="app">
+  <aside id="panel">
+    <button class="toggle" id="toggle" aria-label="Panel ein-/ausklappen"></button>
+    <header>
+      <h1>E-Ladestellen · Villach & Umgebung</h1>
+      <p>Villach · Finkenstein · Arnoldstein · Nötsch · Feistritz/Gail · Hohenthurn</p>
+    </header>
+    <div class="stats">
+      <div class="stat"><b id="sLoc">–</b><span>Standorte</span></div>
+      <div class="stat"><b id="sPts">–</b><span>Ladepunkte</span></div>
+      <div class="stat"><b id="sOps">–</b><span>Betreiber</span></div>
     </div>
-  </div>
-</div>
-
-<div class="tabs">
-  <button class="tb on" onclick="tab('training')" id="tb-training" style="background:var(--red);color:#000;border-color:var(--red)">💪 Training</button>
-  <button class="tb" onclick="tab('essen')" id="tb-essen">🥩 Essen</button>
-  <button class="tb" onclick="tab('timing')" id="tb-timing">⏰ Timing</button>
-  <button class="tb" onclick="tab('regeln')" id="tb-regeln">⚡ Regeln</button>
-  <button class="tb" onclick="tab('kalender')" id="tb-kalender">📅 Kalender</button>
-  <button class="tb" onclick="tab('gewicht')" id="tb-gewicht">📊 Gewicht</button>
-</div>
-
-<!-- TRAINING -->
-<div class="pg on" id="pg-training">
-  <div style="font-family:'Bebas Neue',sans-serif;font-size:10px;color:#333;letter-spacing:3px;margin-bottom:9px">TAG WÄHLEN</div>
-  <div class="day-btns" id="dayBtns"></div>
-  <div class="card" id="trainCard" style="border-left:3px solid var(--red)">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:13px;gap:8px">
-      <div>
-        <div id="dayName" style="font-family:'Bebas Neue',sans-serif;font-size:clamp(22px,5vw,32px);line-height:1;color:var(--red)">MONTAG</div>
-        <div id="dayFocus" style="font-size:12px;color:#555;margin-top:2px"></div>
-      </div>
-      <div id="cardioInfo" style="font-size:10px;text-align:right;max-width:135px;color:#555;flex-shrink:0;line-height:1.4"></div>
-    </div>
-    <div class="cardio-row" id="cardioRow" onclick="toggleCardio()">
-      <div class="cc" id="cCircle">🏃</div>
-      <div>
-        <div style="font-size:13px;font-weight:700" id="cLabel">Cardio</div>
-        <div style="font-size:10px;color:#444">Antippen wenn erledigt</div>
-      </div>
-    </div>
-    <div class="gym-hdr">
-      <div class="gym-lbl">GYM ÜBUNGEN</div>
-      <button class="btn-ghost" onclick="toggleAddEx()">+ HINZUFÜGEN</button>
-    </div>
-    <div class="collapsible" id="addExForm" style="margin-bottom:8px">
-      <div class="ex-inp-row">
-        <input class="inp" id="exName" placeholder="Übungsname..." maxlength="40">
-        <input class="inp inp-sm" id="exSets" placeholder="4×8">
-        <button class="btn-add" onclick="addEx()">✓</button>
-      </div>
-    </div>
-    <div id="exList"></div>
-    <div class="pbar"><div class="pfill" id="progFill" style="width:0%"></div></div>
-    <div class="ptxt" id="progTxt">0 / 0 erledigt</div>
-  </div>
-</div>
-
-<!-- ESSEN -->
-<div class="pg" id="pg-essen">
-  <div class="kcal-wrap">
-    <div class="kcal-top">
-      <div>
-        <div class="kcal-num" id="kcalNum">0</div>
-        <div class="kcal-sub">VON <span id="kcalGoalTxt">2200</span> KCAL</div>
+    <div class="controls">
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Suche: Name, Straße, Betreiber …">
       </div>
       <div>
-        <div class="kcal-remain ok" id="kcalRemain">2200 übrig</div>
-        <div style="font-size:9px;color:#2a2a2a;text-align:right;margin-top:2px">NOCH ERLAUBT</div>
+        <div class="label">Gemeinde <button id="gAll">alle</button></div>
+        <div class="chips" id="gemChips"></div>
+      </div>
+      <div>
+        <div class="label">Ladeleistung</div>
+        <div class="chips" id="pwChips"></div>
       </div>
     </div>
-    <div class="bar-out"><div class="bar-in" id="kcalBar" style="width:0%;background:var(--green)"></div></div>
-    <div class="macro-row">
-      <div class="mac">
-        <div class="mac-v" id="mPro" style="color:var(--red)">0g</div>
-        <div class="mac-l">PROTEIN</div>
-        <div class="mac-s" id="mProSub" style="color:#444">180g Ziel</div>
-      </div>
-      <div class="mac">
-        <div class="mac-v" id="mCarb" style="color:var(--gold)">0g</div>
-        <div class="mac-l">CARBS</div>
-        <div class="mac-s" style="color:#444">variabel</div>
-      </div>
-      <div class="mac">
-        <div class="mac-v" id="mFat" style="color:var(--blue)">0g</div>
-        <div class="mac-l">FETT</div>
-        <div class="mac-s" style="color:#444">variabel</div>
-      </div>
+    <div class="tabs">
+      <button class="on" data-tab="ops">Betreiber</button>
+      <button data-tab="list">Standorte</button>
     </div>
-  </div>
-  <div id="foodCats"></div>
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <div style="font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:2px;color:#555">EIGENES LEBENSMITTEL</div>
-      <button class="btn-ghost" onclick="toggleCFF()">+ HINZUFÜGEN</button>
+    <div class="scroll">
+      <div class="ops" id="ops"></div>
+      <div class="list" id="list" hidden></div>
     </div>
-    <div class="collapsible" id="cffForm">
-      <div class="add-row" style="margin-bottom:5px">
-        <input class="inp" id="cfName" placeholder="Name..." style="flex:2;min-width:100px">
-        <input class="inp inp-sm" id="cfKcal" placeholder="kcal" type="number">
-        <input class="inp inp-xs" id="cfPro" placeholder="P(g)" type="number">
-        <input class="inp inp-xs" id="cfCarb" placeholder="C(g)" type="number">
-        <input class="inp inp-xs" id="cfFat" placeholder="F(g)" type="number">
-      </div>
-      <div class="add-row">
-        <input class="inp" id="cfPortion" placeholder="Portion z.B. 100g" style="flex:2">
-        <select class="inp inp-sm" id="cfCat" style="cursor:pointer">
-          <option value="PROTEIN 🥩">Protein</option>
-          <option value="CARBS 🍚">Carbs</option>
-          <option value="FETTE 🥑">Fette</option>
-          <option value="GEMÜSE 🥦">Gemüse</option>
-          <option value="EIGENE 🙌">Sonstiges</option>
-        </select>
-        <button class="btn-add" onclick="addCustomFood()">✓</button>
-      </div>
-      <div style="font-size:10px;color:#2a2a2a;margin-top:5px;letter-spacing:1px">Wird dauerhaft gespeichert</div>
-    </div>
-  </div>
+    <footer>
+      <span>Daten: ladestellen.at (E-Control), Export 22.11.2026, 14:53</span>
+      <button id="csv">CSV</button>
+    </footer>
+  </aside>
+  <div class="mapwrap"><div id="map"></div></div>
 </div>
 
-<!-- TIMING -->
-<div class="pg" id="pg-timing">
-  <div class="sec-title">TIMING <small>Was darf ich wann?</small></div>
-  <div id="timingSlots"></div>
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <div style="font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:2px;color:#555">EIGENEN EINTRAG</div>
-      <button class="btn-ghost" onclick="toggleCTF()">+</button>
-    </div>
-    <div class="collapsible" id="ctfForm">
-      <div class="add-row">
-        <input class="inp" id="ctName" placeholder="Lebensmittel..." style="flex:2;min-width:100px">
-        <select class="inp inp-sm" id="ctSlot" style="cursor:pointer">
-          <option value="0">Morgens</option>
-          <option value="1">Vor Training</option>
-          <option value="2">Nach Training</option>
-          <option value="3">Mittags</option>
-          <option value="4">Nachmittag</option>
-          <option value="5">Abends</option>
-        </select>
-        <select class="inp inp-xs" id="ctTag" style="cursor:pointer">
-          <option value="ok">✓ OK</option>
-          <option value="careful">⚠ Wenig</option>
-          <option value="no">✗ Nein</option>
-        </select>
-        <button class="btn-add" onclick="addCustomTiming()">✓</button>
-      </div>
-    </div>
-  </div>
-</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const DATA = [{"n":"AMPLICITY - Schrotturmstraße (Probst GmbH)","op":"MGAtech","of":"MGAtech GmbH","g":"Arnoldstein","a":"Schrotturmstraße 7, 9601 Arnoldstein","lat":46.549135,"lon":13.694443,"h":"","p":[{"id":"AT*MGA*EATVL00021","kw":13.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":40.0,"pm":null},{"id":"AT*MGA*EATVL00023","kw":13.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":40.0,"pm":null},{"id":"AT*MGA*EATVL00022","kw":13.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":40.0,"pm":null}]},{"n":"Arnoldstein - A2 Süd Autobahn - Dreiländereck Nord","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Arnoldstein","a":"A2 Süd Autobahn 2, 9601 Arnoldstein","lat":46.571157,"lon":13.69728,"h":"24/7","p":[{"id":"AT*KEL*E007*71151","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71007","kw":240.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71008","kw":240.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71252","kw":240.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71253","kw":240.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71254","kw":240.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71255","kw":240.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0}]},{"n":"Arnoldstein - Nussallee","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Arnoldstein","a":"Nußallee 8, 9601 Arnoldstein","lat":46.550224,"lon":13.709872,"h":"24/7","p":[{"id":"AT*KEL*E007*71021","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71022","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"CHARGING","pk":60.0,"pm":0.0}]},{"n":"BILLA Arnoldstein","op":"SMATRICS","of":"SMATRICS EnBW GmbH","g":"Arnoldstein","a":"Kärntner Straße 71, 9601 Arnoldstein","lat":46.55007,"lon":13.69881,"h":"24/7","p":[{"id":"AT*SMA*EAT6295380*102DC","kw":300.0,"c":["CCS"],"s":"BLOCKED","pk":75.0,"pm":null},{"id":"AT*SMA*EAT6295380*201DC","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT6295380*202DC","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT6295380*101DC","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null}]},{"n":"Eni Station - Bundesstrasse 83","op":"Plenitude (Eni)","of":"Plenitude On The Road","g":"Arnoldstein","a":"Bundesstrasse 83, 9500 Arnoldstein","lat":46.555487,"lon":13.791476,"h":"24/7","p":[{"id":"AT*PLN*EH000612*1","kw":110.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000611*2","kw":110.0,"c":["CCS"],"s":"BLOCKED","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000611*1","kw":110.0,"c":["CCS"],"s":"BLOCKED","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000612*2","kw":110.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000612*3","kw":22.17,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000611*3","kw":22.17,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":66.0,"pm":0.0}]},{"n":"Lidl Arnoldstein","op":"Lidl","of":"Lidl Österreich GmbH","g":"Arnoldstein","a":"Kärntner Straße 75, 9601 Arnoldstein","lat":46.550198,"lon":13.696061,"h":"24/7","p":[{"id":"AT*LDL*E00000321","kw":22.0,"c":["Typ 2"],"s":"UNKNOWN","pk":45.0,"pm":0.0},{"id":"AT*LDL*E00000322","kw":22.0,"c":["Typ 2"],"s":"UNKNOWN","pk":45.0,"pm":0.0}]},{"n":"Gemeinde Feistritz an der Gail","op":"SMATRICS","of":"SMATRICS GmbH und Co KG","g":"Feistritz an der Gail","a":"Feistritz an der Gail 100, 9613 Feistritz an der Gail","lat":46.578048,"lon":13.60415,"h":"24/7","p":[{"id":"AT*SMA*EAT0203358*001AC","kw":22.2,"c":["Typ 2"],"s":"AVAILABLE","pk":65.0,"pm":null}]},{"n":"CHARGEWELL Golfclub Finkenstein 1","op":"Chargewell","of":"Chargewell GmbH","g":"Finkenstein am Faaker See","a":"Slossrainweg 8, 9585 Gödersdorf","lat":46.56413,"lon":13.852437,"h":"","p":[{"id":"AT*CWL*E1000047108*1","kw":11.0,"c":["Typ 2"],"s":"UNKNOWN","pk":48.0,"pm":null},{"id":"AT*CWL*E1000047108*2","kw":11.0,"c":["Typ 2"],"s":"UNKNOWN","pk":48.0,"pm":null}]},{"n":"CHARGEWELL Golfclub Finkenstein 2","op":"Chargewell","of":"Chargewell GmbH","g":"Finkenstein am Faaker See","a":"Slossrainweg 8, 9585 Gödersdorf","lat":46.56413,"lon":13.852437,"h":"","p":[{"id":"AT*CWL*E1000047109*1","kw":11.0,"c":["Typ 2"],"s":"UNKNOWN","pk":48.0,"pm":null},{"id":"AT*CWL*E1000047109*2","kw":11.0,"c":["Typ 2"],"s":"UNKNOWN","pk":48.0,"pm":null}]},{"n":"Dorf Schönleitn","op":"Naturel Hotels","of":"Naturel Hotels & Resorts GmbH","g":"Finkenstein am Faaker See","a":"Dorfstraße 26, 9582 Finkenstein","lat":46.562333,"lon":13.930563,"h":"","p":[{"id":"AT*2N8*EE1814484","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"UNKNOWN","pk":58.0,"pm":null}]},{"n":"Dorf Seeleitn","op":"Naturel Hotels","of":"Naturel Hotels & Resorts GmbH","g":"Finkenstein am Faaker See","a":"Seeufer-Landesstraße 59, 9583 Faaker See","lat":46.57574,"lon":13.937257,"h":"","p":[{"id":"AT*H71*E1818375","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"UNKNOWN","pk":58.0,"pm":null}]},{"n":"Faak am See - Halbinselstraße - Bundessportzentrum","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Finkenstein am Faaker See","a":"Halbinselstraße 14, 9583 Faak am See","lat":46.576804,"lon":13.910387,"h":"24/7","p":[{"id":"AT*KEL*E007*71126","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71127","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Finkenstein - Faakerseestraße - Gasthof Feichter","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Finkenstein am Faaker See","a":"Faakerseestraße 17, 9584 Finkenstein am Faakersee","lat":46.56131,"lon":13.872326,"h":"24/7","p":[{"id":"AT*KEL*E007*71065","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Finkenstein - Faakerseestraße - Spar","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Finkenstein am Faaker See","a":"Faakerseestraße 8, 9584 Finkenstein am Faaker See","lat":46.561133,"lon":13.869078,"h":"24/7","p":[{"id":"AT*KEL*E007*71013","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71014","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"IONITY Fürnitz","op":"IONITY","of":"IONITY GmbH","g":"Finkenstein am Faaker See","a":"Kärntner Straße 5, 9586 Fürnitz","lat":46.566787,"lon":13.809449,"h":"24/7","p":[{"id":"AT*IOY*E222201","kw":350.0,"c":["CCS"],"s":"AVAILABLE","pk":69.3,"pm":0.0},{"id":"AT*IOY*E222202","kw":350.0,"c":["CCS"],"s":"AVAILABLE","pk":69.3,"pm":0.0},{"id":"AT*IOY*E222203","kw":350.0,"c":["CCS"],"s":"AVAILABLE","pk":69.3,"pm":0.0},{"id":"AT*IOY*E222204","kw":350.0,"c":["CCS"],"s":"AVAILABLE","pk":69.3,"pm":0.0},{"id":"AT*IOY*E222205","kw":350.0,"c":["CCS"],"s":"AVAILABLE","pk":69.3,"pm":0.0},{"id":"AT*IOY*E222206","kw":350.0,"c":["CCS"],"s":"CHARGING","pk":69.3,"pm":0.0}]},{"n":"Karglhof OG Feldgasse","op":"KWMS","of":"KWMS GmbH","g":"Finkenstein am Faaker See","a":"Feldgasse 1, 9583 Faak am See","lat":46.567029,"lon":13.90941,"h":"24/7","p":[{"id":"AT*KWS*E2311639","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":70.0,"pm":null},{"id":"AT*KWS*E2311631","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":70.0,"pm":null}]},{"n":"Karglhof OG Seeufer-Landesstraße","op":"KWMS","of":"KWMS GmbH","g":"Finkenstein am Faaker See","a":"Seeufer-Landesstraße 20, 9583 Faak am See","lat":46.565979,"lon":13.906423,"h":"24/7","p":[{"id":"AT*KWS*E2311623","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":70.0,"pm":null},{"id":"AT*KWS*E2311627","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":70.0,"pm":null}]},{"n":"Mechatronic Systemtechnik - Villach","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Finkenstein am Faaker See","a":"Mechatronicstraße 1, 9586 Fürnitz","lat":46.616431,"lon":13.82544,"h":"24/7","p":[{"id":"AT*KEL*E007*71136","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71137","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71158","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71157","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71138","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71139","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71155","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71156","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"STW eMobil - Faak am See, Tourismusinfo","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Finkenstein am Faaker See","a":"Dietrichsteinerstrasse 2, 9583 Faak am See","lat":46.566304,"lon":13.907906,"h":"24/7","p":[{"id":"AT*STW*E1001345","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001346","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Pogöriacherstraße 14","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Finkenstein am Faaker See","a":"Pogöriacher Straße 14, 9582 Faak am See","lat":46.556455,"lon":13.908074,"h":"24/7","p":[{"id":"AT*STW*E1001055","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":94.8,"pm":0.0},{"id":"AT*STW*E1001059","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":94.8,"pm":0.0}]},{"n":"Shell Fuernitz CTX","op":"Shell Recharge","of":"Shell Austria GmbH.","g":"Finkenstein am Faaker See","a":"Kärnterstraße 17, 9586 Fürnitz","lat":46.566275,"lon":13.808868,"h":"24/7","p":[{"id":"AT*SHE*E57*1","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":79.0,"pm":0.0},{"id":"AT*SHE*E57*2","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":79.0,"pm":0.0},{"id":"AT*SHE*E58*1","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":79.0,"pm":0.0},{"id":"AT*SHE*E58*2","kw":300.0,"c":["CCS"],"s":"CHARGING","pk":79.0,"pm":0.0}]},{"n":"i-GO4 Technology CCS-Charger 50kW","op":"da emobil","of":"da emobil GmbH","g":"Finkenstein am Faaker See","a":"Warmbaderstraße, 9584 Finkenstein am Faaker See","lat":46.568022,"lon":13.862897,"h":"24/7","p":[{"id":"AT*DAS*E10001190","kw":50.0,"c":["CCS"],"s":"AVAILABLE","pk":36.0,"pm":0.0},{"id":"AT*DAS*E10001189","kw":50.0,"c":["CCS"],"s":"AVAILABLE","pk":36.0,"pm":0.0}]},{"n":"STW eMobil - Gemeindeamt Nötsch","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Nötsch im Gailtal","a":"Nötsch, 9611 Nötsch im Gailtal","lat":46.591119,"lon":13.620987,"h":"24/7","p":[{"id":"AT*STW*E1001347","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":94.8,"pm":0.0},{"id":"AT*STW*E1001348","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":94.8,"pm":0.0},{"id":"AT*STW*E1001302","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001301","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Volksschule Nötsch","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Nötsch im Gailtal","a":"Nötsch 115, 9611 Nötsch im Gailtal","lat":46.590936,"lon":13.625848,"h":"24/7","p":[{"id":"AT*STW*E1001304","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001303","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001007","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":94.8,"pm":0.0},{"id":"AT*STW*E1001003","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":94.8,"pm":0.0}]},{"n":"6239 Villach","op":"JET","of":"JET Tankstellen Austria GmbH","g":"Villach","a":"Badstubenweg 90, 9500 Villach","lat":46.631799,"lon":13.824913,"h":"","p":[{"id":"AT*JET*E4459415","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":49.0,"pm":0.0},{"id":"AT*JET*E4459416","kw":400.0,"c":["CCS"],"s":"CHARGING","pk":49.0,"pm":0.0},{"id":"AT*JET*E4459418","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":49.0,"pm":0.0},{"id":"AT*JET*E4459417","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":49.0,"pm":0.0}]},{"n":"ATRIO Shopping Center 1","op":"da emobil","of":"da emobil GmbH","g":"Villach","a":"Kärntner Straße 34, 9500 Villach","lat":46.596575,"lon":13.836294,"h":"24/7","p":[{"id":"AT*DAS*E10000720","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0},{"id":"AT*DAS*E10000719","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0}]},{"n":"ATRIO Shopping Center 3","op":"da emobil","of":"da emobil GmbH","g":"Villach","a":"Kärntner Straße 34, 9500 Villach","lat":46.59683,"lon":13.835757,"h":"24/7","p":[{"id":"AT*DAS*E10000718","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0},{"id":"AT*DAS*E10000717","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0},{"id":"AT*DAS*E10000723","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0},{"id":"AT*DAS*E10000724","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0},{"id":"AT*DAS*E10000716","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0},{"id":"AT*DAS*E10000715","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0},{"id":"AT*DAS*E10000861","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0},{"id":"AT*DAS*E10000860","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":0.0,"pm":7.0}]},{"n":"AT_Lindner_Villach_9500_001 öffentlich","op":"Moon Power","of":"MOON POWER GmbH","g":"Villach","a":"Triglavstraße 27, 9500 Villach","lat":46.591259,"lon":13.839415,"h":"24/7","p":[{"id":"AT*POW*E01010","kw":25.0,"c":["CCS"],"s":"AVAILABLE","pk":0.0,"pm":40.0}]},{"n":"AT_Lindner_Villach_9500_002 7420083949 öffentlich","op":"Moon Power","of":"MOON POWER GmbH","g":"Villach","a":"Triglavstraße 27, 9500 Villach","lat":46.590921,"lon":13.839209,"h":"24/7","p":[{"id":"AT*POW*E01011","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":0.0,"pm":20.0}]},{"n":"AT_PIA_Villach_9500_002 öffentlich","op":"Moon Power","of":"MOON POWER GmbH","g":"Villach","a":"Ossiacher Zeile 50, 9500 Villach","lat":46.612186,"lon":13.857558,"h":"24/7","p":[{"id":"AT*POW*E01666","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":0.0,"pm":20.0},{"id":"AT*POW*E1665","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":0.0,"pm":20.0}]},{"n":"AT_PIA_Villach_9500_007_240425793","op":"Moon Power","of":"MOON POWER GmbH","g":"Villach","a":"Ossiacher Zeile 50, 9500 Villach","lat":46.612093,"lon":13.857247,"h":"24/7","p":[{"id":"AT*POW*E01012","kw":25.0,"c":["CCS"],"s":"AVAILABLE","pk":0.0,"pm":60.0},{"id":"AT*POW*E02894","kw":50.0,"c":["CCS"],"s":"AVAILABLE","pk":79.2,"pm":0.0},{"id":"AT*POW*E02893","kw":50.0,"c":["CCS"],"s":"AVAILABLE","pk":79.2,"pm":0.0},{"id":"AT*POW*E02895","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":52.8,"pm":0.0}]},{"n":"AT_POA_Training_9500_Villach_001_8220316617 halb öffentlich","op":"Moon Power","of":"MOON POWER GmbH","g":"Villach","a":"Heidenfeldstraße 7, 9500 Villach","lat":46.603783,"lon":13.845874,"h":"24/7","p":[{"id":"AT*POW*E01825","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":61.5,"pm":0.0},{"id":"AT*POW*E01826","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":61.5,"pm":0.0}]},{"n":"AT_Wiegele_9500_002 öffentlich","op":"Moon Power","of":"MOON POWER GmbH","g":"Villach","a":"Handwerkstraße 20, 9500 Villach","lat":46.596121,"lon":13.848377,"h":"24/7","p":[{"id":"AT*POW*E02406","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":52.8,"pm":0.0},{"id":"AT*POW*E02405","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":52.8,"pm":0.0}]},{"n":"AT_Wiegele_9500_003 öffentlich","op":"Moon Power","of":"MOON POWER GmbH","g":"Villach","a":"Heidenfeldstraße 7, 9500 Villach","lat":46.603979,"lon":13.845777,"h":"24/7","p":[{"id":"AT*POW*E02407","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":52.8,"pm":0.0},{"id":"AT*POW*E02408","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":52.8,"pm":0.0}]},{"n":"Allego - Dehner Garten Center Villach","op":"Allego","of":"Allego Austria GmbH","g":"Villach","a":"Bruno-Kreisky-Straße 37, 9500 Villach","lat":46.602882,"lon":13.868056,"h":"24/7","p":[{"id":"AT*ALL*EGO0025191","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":72.96,"pm":0.0},{"id":"AT*ALL*EGO0025192","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":72.96,"pm":0.0},{"id":"AT*ALL*EGO0025201","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":72.96,"pm":0.0},{"id":"AT*ALL*EGO0025202","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":72.96,"pm":0.0},{"id":"AT*ALL*EGO0025211","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":72.96,"pm":0.0},{"id":"AT*ALL*EGO0025212","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":72.96,"pm":0.0}]},{"n":"Alpitronic HYC300 - 150kW - Station Nord","op":"ENIO","of":"ENIO GmbH","g":"Villach","a":"Seebacher Allee 36, 9500 Villach","lat":46.6195,"lon":13.86618,"h":"","p":[{"id":"AT*430*E0000474258*1","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0},{"id":"AT*430*E0000474258*2","kw":300.0,"c":["CCS"],"s":"BLOCKED","pk":72.0,"pm":0.0}]},{"n":"Alpitronic HYC300 - 150kW - Station Süd","op":"ENIO","of":"ENIO GmbH","g":"Villach","a":"Seebacher Allee 36, 9500 Villach","lat":46.6195,"lon":13.86618,"h":"","p":[{"id":"AT*430*E0000474254*1","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0},{"id":"AT*430*E0000474254*2","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0}]},{"n":"Alpitronic HYC300 - Station 1 - Rechts","op":"Strombox","of":"STROMBOX E-Mobilitäts GmbH","g":"Villach","a":"Triglavstraße 6, 9500 Villach","lat":46.59451,"lon":13.84369,"h":"","p":[{"id":"AT*STB*E9000*0013","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0},{"id":"AT*STB*E9000*0014","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0}]},{"n":"Alpitronic HYC300 - Station 2 - Mitte","op":"Strombox","of":"STROMBOX E-Mobilitäts GmbH","g":"Villach","a":"Triglavstraße 6, 9500 Villach","lat":46.59447,"lon":13.84369,"h":"","p":[{"id":"AT*STB*E9000*0011","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0},{"id":"AT*STB*E9000*0012","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0}]},{"n":"Alpitronic HYC300 - Station 3 - Links","op":"Strombox","of":"STROMBOX E-Mobilitäts GmbH","g":"Villach","a":"Triglavstraße 6, 9500 Villach","lat":46.59451,"lon":13.84369,"h":"","p":[{"id":"AT*STB*E9000*0009","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0},{"id":"AT*STB*E9000*0010","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":72.0,"pm":0.0}]},{"n":"Auto Süd MH GmbH","op":"da emobil","of":"da emobil GmbH","g":"Villach","a":"Gewerbezeile 15, 9500 Villach","lat":46.605735,"lon":13.874832,"h":"24/7","p":[{"id":"AT*DAS*E40000158","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":52.8,"pm":0.0},{"id":"AT*DAS*E40000157","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":52.8,"pm":0.0}]},{"n":"BILLA Egg am Faaker See","op":"SMATRICS","of":"SMATRICS EnBW GmbH","g":"Villach","a":"Egger Seeuferstraße 5, 9580 Villach","lat":46.587843,"lon":13.935577,"h":"24/7","p":[{"id":"AT*SMA*EAT3611903*302DC","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT3611903*201DC","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT3611903*102DC","kw":200.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT3611903*101DC","kw":200.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT3611903*202DC","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT3611903*301DC","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null}]},{"n":"BILLA Plus Villach","op":"SMATRICS","of":"SMATRICS EnBW GmbH","g":"Villach","a":"Badstubenweg 93, 9500 Villach","lat":46.629965,"lon":13.82519,"h":"24/7","p":[{"id":"AT*SMA*EAT0200832*002AC","kw":17.3,"c":["Typ 2"],"s":"AVAILABLE","pk":65.0,"pm":null},{"id":"AT*SMA*EAT0200832*001AC","kw":17.3,"c":["Typ 2"],"s":"AVAILABLE","pk":65.0,"pm":null}]},{"n":"BKS - Villach","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Millesistraße 29, 9500 Villach","lat":46.604337,"lon":13.830996,"h":"24/7","p":[{"id":"AT*KEL*E007*71121","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71122","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Bacherwirt Villach","op":"ChargePoint","of":"ChargePoint Austria GmbH","g":"Villach","a":"Vassacher Straße 58, 9500 Villach","lat":46.632015,"lon":13.844847,"h":"24/7","p":[{"id":"AT*HTB*E1020825","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*HTB*E1020826","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":66.0,"pm":0.0}]},{"n":"E Ladestation","op":"Vlast","of":"Vlast GmbH","g":"Villach","a":"St. Josef Strasse 44, 9500 Villach","lat":46.593764,"lon":13.838496,"h":"Mo 00:00–00:00","p":[{"id":"AT*SAN*EEN618511IEC614397AEVCS","kw":22.0,"c":["Typ 2","Typ 2 (Kabel)"],"s":"UNKNOWN","pk":55.0,"pm":null}]},{"n":"Electra Villach - Pizza Plus","op":"Electra","of":"Electra Charging AUT GmbH","g":"Villach","a":"Prossowitscher Str. 8, 9500 Villach","lat":46.601879,"lon":13.882613,"h":"24/7","p":[{"id":"AT*ELC*EFZ42","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":69.0,"pm":0.0},{"id":"AT*ELC*EAWEP","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":69.0,"pm":0.0},{"id":"AT*ELC*ETX7C","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":69.0,"pm":0.0},{"id":"AT*ELC*E79YV","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":69.0,"pm":0.0}]},{"n":"Eni Station - Ossiacher Zeile 74","op":"Plenitude (Eni)","of":"Plenitude On The Road","g":"Villach","a":"Ossiacher Zeile 74, 9500 Villach","lat":46.617424,"lon":13.860461,"h":"24/7","p":[{"id":"AT*PLN*EH000610*1","kw":110.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000610*2","kw":110.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000610*3","kw":22.17,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000608*1","kw":110.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000608*3","kw":22.17,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*PLN*EH000608*2","kw":110.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0}]},{"n":"F. Leitner Mineralöle - 10. Oktober Straße I","op":"da emobil","of":"da emobil GmbH","g":"Villach","a":"10. Oktober Straße 68, 9800 Spittal an der Drau","lat":46.610924,"lon":13.845512,"h":"24/7","p":[{"id":"AT*DAS*E40000307","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":52.8,"pm":0.0}]},{"n":"Falle Campingwelt & Fischertreff","op":"Falle","of":"Falle GmbH","g":"Villach","a":"Maria-Gailer-Strasse 59, 9500 Villach","lat":46.604278,"lon":13.874178,"h":"Mo–Fr 09:00–17:30, Sa 09:00–12:30","p":[{"id":"AT*FAL*E*LINKS","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"UNKNOWN","pk":null,"pm":40.0},{"id":"AT*FAL*E*RECHTS","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"UNKNOWN","pk":null,"pm":40.0}]},{"n":"GROHAG Elektrotankstelle Alpenstraße,  Parkplatz  Aichingerhütte","op":"KWMS","of":"KWMS GmbH","g":"Villach","a":"Villacher Alpenstraße 115, 9500 Villach","lat":46.596894,"lon":13.714136,"h":"24/7","p":[{"id":"AT*KWS*E2312246","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":49.0,"pm":null},{"id":"AT*KWS*E2312235","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":49.0,"pm":null},{"id":"AT*KWS*E2312233","kw":11.0,"c":["Typ 2"],"s":"AVAILABLE","pk":49.0,"pm":null}]},{"n":"Hotel Seven","op":"KWMS","of":"KWMS GmbH","g":"Villach","a":"Kleinsattelstraße 2, 9500 Villach","lat":46.601703,"lon":13.882884,"h":"24/7","p":[{"id":"AT*KWS*E231162","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":40.0,"pm":null},{"id":"AT*KWS*E231163","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":40.0,"pm":null}]},{"n":"Interinvest - Villach","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Purtschellerstraße 47, 9500 Villach","lat":46.602976,"lon":13.817305,"h":"24/7","p":[{"id":"AT*KEL*E007*71123","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71124","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Kadischenallee 8, 9504 Villach","op":"PKE","of":"PKE Electronics GmbH","g":"Villach","a":"Kadischenallee 8, 9504 Villach","lat":46.591004,"lon":13.827457,"h":"","p":[{"id":"AT*PKE*E3206296","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3206297","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0}]},{"n":"KärntenTherme Warmbad-Villach","op":"PKE","of":"PKE Electronics GmbH","g":"Villach","a":"Warmbader Strasse 95, 9504 Villach","lat":46.59018,"lon":13.82885,"h":"","p":[{"id":"AT*PKE*E3807135","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3807137","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3807140","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"BLOCKED","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3807133","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3807134","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3807129","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"BLOCKED","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3807132","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"BLOCKED","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3807139","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"CHARGING","pk":39.0,"pm":0.0}]},{"n":"Ladepunkt Grüne Allee Landskron","op":"MYRent","of":"MYRent Martin Mayerhofer e.U.","g":"Villach","a":"Emailwerkstraße 17, 9523 Landskron","lat":46.632984,"lon":13.879262,"h":"24/7","p":[{"id":"AT*V06*E01","kw":22.0,"c":["CCS"],"s":"UNKNOWN","pk":50.0,"pm":null}]},{"n":"Lidl Villach","op":"Lidl","of":"Lidl Österreich GmbH","g":"Villach","a":"Klagenfurter Straße 70, 9500 Villach","lat":46.619,"lon":13.859792,"h":"Mo 05:00–22:00, Di 05:00–22:00, Mi 05:00–22:00, Do 05:00–22:00, Fr 05:00–22:00, Sa 05:00–20:00","p":[{"id":"AT*LDL*E00000005","kw":50.0,"c":["CCS"],"s":"INOPERATIVE","pk":59.51,"pm":0.0},{"id":"AT*LDL*E00000006","kw":50.0,"c":["CHAdeMO"],"s":"INOPERATIVE","pk":59.51,"pm":0.0},{"id":"AT*LDL*E00000004","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":45.0,"pm":0.0}]},{"n":"Lidl Villach","op":"Lidl","of":"Lidl Österreich GmbH","g":"Villach","a":"Maria-Gailer-Straße 21, 9500 Villach","lat":46.606125,"lon":13.862604,"h":"24/7","p":[{"id":"AT*LDL*E00000690","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":45.0,"pm":0.0}]},{"n":"Lidl Villach","op":"Lidl","of":"Lidl Österreich GmbH","g":"Villach","a":"Badstubenweg 89, 9500 Villach","lat":46.631219,"lon":13.825516,"h":"24/7","p":[{"id":"AT*LDL*E00000684","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":45.0,"pm":0.0}]},{"n":"McDonald's Villach","op":"SMATRICS","of":"SMATRICS EnBW GmbH","g":"Villach","a":"Maria-Gailer-Straße 35, 9500 Villach","lat":46.60538,"lon":13.86587,"h":"24/7","p":[{"id":"AT*SMA*EAT0202709*101DC","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT0202709*103DC","kw":300.0,"c":["CCS"],"s":"CHARGING","pk":75.0,"pm":null},{"id":"AT*SMA*EAT0202709*201DC","kw":300.0,"c":["CCS"],"s":"CHARGING","pk":75.0,"pm":null},{"id":"AT*SMA*EAT0202709*202DC","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null}]},{"n":"Niederlassung Villach","op":"Beletron","of":"Beletron GmbH","g":"Villach","a":"Villach, 9500 Villach","lat":46.608496,"lon":13.850616,"h":"","p":[{"id":"AT*BEL*E6323170","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":45.0,"pm":0.0}]},{"n":"Nikolaigasse 43, 9500 Villach","op":"PKE","of":"PKE Electronics GmbH","g":"Villach","a":"Nikolaigasse 43, 9500 Villach","lat":46.616245,"lon":13.855709,"h":"","p":[{"id":"AT*PKE*E4627162","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":64.0,"pm":0.0},{"id":"AT*PKE*E4627183","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":64.0,"pm":0.0}]},{"n":"OMV eMotion #1 Maria-Gailer-Straße 53 Villach","op":"OMV","of":"OMV Downstream GmbH","g":"Villach","a":"Maria-Gailer-Straße 53, 9500 Villach","lat":46.604553,"lon":13.870799,"h":"24/7","p":[{"id":"AT*OMV*EA2595DC6114","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":69.0,"pm":0.0},{"id":"AT*OMV*EA2595DC6113","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":69.0,"pm":0.0},{"id":"AT*OMV*EA2595DC6116","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":69.0,"pm":0.0},{"id":"AT*OMV*EA2595DC6115","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":69.0,"pm":0.0}]},{"n":"PKV BESUCHER 01","op":"ChargePoint","of":"ChargePoint Network (Netherlands) B.V.","g":"Villach","a":"4 Dr.-Walter-Hochsteiner-Straße, 9504 Villach","lat":46.5941,"lon":13.826321,"h":"24/7","p":[{"id":"AT*CPI*E6835815*1","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0},{"id":"AT*CPI*E6835815*2","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0},{"id":"AT*CPI*E6998445*1","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0},{"id":"AT*CPI*E6998445*2","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0}]},{"n":"PKV MITARBEITER","op":"ChargePoint","of":"ChargePoint Network (Netherlands) B.V.","g":"Villach","a":"4 Dr.-Walter-Hochsteiner-Straße, 9504 Villach","lat":46.594101,"lon":13.826299,"h":"24/7","p":[{"id":"AT*CPI*E6836365*1","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0},{"id":"AT*CPI*E6836365*2","kw":22.08,"c":["Typ 2"],"s":"CHARGING","pk":54.0,"pm":0.0},{"id":"AT*CPI*E6836385*1","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0},{"id":"AT*CPI*E6836385*2","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0},{"id":"AT*CPI*E6835885*1","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0},{"id":"AT*CPI*E6835885*2","kw":22.08,"c":["Typ 2"],"s":"AVAILABLE","pk":54.0,"pm":0.0}]},{"n":"Parkplatz Säule Nord","op":"ChargePoint","of":"ChargePoint Austria GmbH","g":"Villach","a":"Tiroler Straße 2a, 9500 Villach","lat":46.61314,"lon":13.840796,"h":"24/7","p":[{"id":"AT*HTB*E1021238","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":48.0,"pm":0.0},{"id":"AT*HTB*E1021237","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":48.0,"pm":0.0},{"id":"AT*HTB*E1021239","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":48.0,"pm":0.0},{"id":"AT*HTB*E1021240","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":48.0,"pm":0.0}]},{"n":"Racers Ladesäule Parkplatz links","op":"eCarUp","of":"eCarUp AG","g":"Villach","a":"Gewerbezeile 2a, 9500 Villach","lat":46.604718,"lon":13.869686,"h":"","p":[{"id":"CH*ECU*EW8U5Y39D48R8Y923K2WSATEDHW","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":45.0,"pm":0.0}]},{"n":"Racers Ladesäule Parkplatz rechts","op":"eCarUp","of":"eCarUp AG","g":"Villach","a":"Gewerbezeile 2a, 9500 Villach","lat":46.604718,"lon":13.869686,"h":"","p":[{"id":"CH*ECU*ECYMKBA69L8NBRN9AF77VWXHRLQ","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":45.0,"pm":0.0}]},{"n":"STQ RD Villach 1","op":"Stromquelle","of":"Stromquelle Energietechnik GmbH","g":"Villach","a":"Richtstraße 44, 9500 Villach","lat":46.59582,"lon":13.84459,"h":"","p":[{"id":"AT*STQ*E*1000*0137","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":45.0,"pm":1.67}]},{"n":"STREIN-WIEDERGUT, Litzelhofenstraße 4, Villach","op":"Strein-Wiedergut","of":"STREIN-WIEDERGUT Immobilienentwicklung & Bau GmbH","g":"Villach","a":"Litzelhofenstraße 4, 9500 Villach","lat":43.61104,"lon":13.84452,"h":"","p":[{"id":"AT*ES1*EG36999*","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"UNKNOWN","pk":49.0,"pm":null}]},{"n":"STW eMobil - Abstimmungsstraße 128, 9500 Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Abstimmungsstraße 128, 9500 Villach","lat":46.599405,"lon":13.881741,"h":"24/7","p":[{"id":"AT*STW*E1001565","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001566","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Bad-Wörishofen-Straße 8","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Bad-Wörishofen-Straße 8, 9500 Villach","lat":46.62772,"lon":13.849688,"h":"24/7","p":[{"id":"AT*STW*E1001602","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":94.8,"pm":0.0},{"id":"AT*STW*E1001601","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":94.8,"pm":0.0}]},{"n":"STW eMobil - Burgenlandstraße 16, 9500 Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Burgenlandstraße 16, 9500 Villach","lat":46.605495,"lon":13.853834,"h":"24/7","p":[{"id":"AT*STW*E1001508","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001507","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Dr. Karl-Renner-Straße 15","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Doktor-Karl-Renner-Straße 15, 9523 Villach","lat":46.634684,"lon":13.887914,"h":"24/7","p":[{"id":"AT*STW*E1001552","kw":22.0,"c":["Typ 2"],"s":"CHARGING","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001541","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - FH Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Europastraße 12, 9524 Villach","lat":46.609169,"lon":13.887393,"h":"24/7","p":[{"id":"AT*STW*E1001093","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001092","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001086","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001085","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - FH Villach Technikzentrum","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Europastrasse 3, 9500 Villach","lat":46.610423,"lon":13.885962,"h":"24/7","p":[{"id":"AT*STW*E1001336","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001334","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - FMZ Maria-Gailer-Strasse Villach, Säule 1","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Maria-Gailer-Straße 57, 9500 Villach","lat":46.604757,"lon":13.873166,"h":"24/7","p":[{"id":"AT*STW*E1001029","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001040","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001042","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001025","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001017","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001019","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Gerbergasse, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Gerbergasse gegenüber Hausnummer 18, 9500 Villach","lat":46.613679,"lon":13.848922,"h":"24/7","p":[{"id":"AT*STW*E1001286","kw":22.0,"c":["Typ 2"],"s":"OUTOFORDER","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001285","kw":22.0,"c":["Typ 2"],"s":"CHARGING","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Kumpfallee 92, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Kumpfallee 92, 9504 Villach","lat":46.589867,"lon":13.833285,"h":"24/7","p":[{"id":"AT*STW*E1001432","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001430","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Kärntner Sparkasse, Maria-Gailer-Straße, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Maria-Gailer-Straße 7, 9500 Villach","lat":46.606478,"lon":13.861306,"h":"24/7","p":[{"id":"AT*STW*E1001506","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001505","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Millesistraße, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Millesistraße 41, 9500 Villach","lat":46.602264,"lon":13.830002,"h":"24/7","p":[{"id":"AT*STW*E1001464","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001465","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Münzweg, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Münzweg 34, 9500 Villach","lat":46.62494,"lon":13.824351,"h":"24/7","p":[{"id":"AT*STW*E1001510","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001509","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Neubaugasse, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Neubaugasse 28, 9500 Villach","lat":46.600777,"lon":13.829561,"h":"24/7","p":[{"id":"AT*STW*E1001512","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001511","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Panorama Beach Drobollach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Strandbadstraße 61, 9580 Villach","lat":46.584399,"lon":13.91923,"h":"24/7","p":[{"id":"AT*STW*E1001593","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001594","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Richtstrasse 1, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Richtstrasse 1, 9500 Villach","lat":46.598968,"lon":13.839264,"h":"24/7","p":[{"id":"AT*STW*E1001284","kw":22.0,"c":["Typ 2"],"s":"OUTOFORDER","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001283","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Ringmauergasse, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Ringmauergasse 6, 9500 Villach","lat":46.613443,"lon":13.843267,"h":"24/7","p":[{"id":"AT*STW*E1001463","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001462","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - St. Magdalener Straße, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Sankt Magdalener Straße 19, 9500 Villach","lat":46.615477,"lon":13.86385,"h":"24/7","p":[{"id":"AT*STW*E1001461","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001460","kw":22.0,"c":["Typ 2"],"s":"CHARGING","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - St. Martiner Straße, Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Sankt Martiner Straße 13, 9500 Villach","lat":46.615741,"lon":13.834816,"h":"24/7","p":[{"id":"AT*STW*E1001516","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001515","kw":22.0,"c":["Typ 2"],"s":"INOPERATIVE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Strandbad Egg am Faaker See","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Egger Seeuferstraße 80, 9580 Villach","lat":46.579553,"lon":13.935449,"h":"24/7","p":[{"id":"AT*STW*E1001426","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001428","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - Tafernerstraße, Villach Säule 1","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Tafernerstraße 12, 9500 Villach","lat":46.613261,"lon":13.85973,"h":"24/7","p":[{"id":"AT*STW*E1001514","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001513","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001568","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001567","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"STW eMobil - WKO Villach","op":"STW eMobil (Energie Klagenfurt)","of":"Energie Klagenfurt GmbH","g":"Villach","a":"Europastraße 10, 9524 Villach","lat":46.609869,"lon":13.884304,"h":"24/7","p":[{"id":"AT*STW*E1001435","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0},{"id":"AT*STW*E1001437","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":90.0,"pm":0.0}]},{"n":"Standort Villach - Ladestation 1+2","op":"ENIO","of":"ENIO GmbH","g":"Villach","a":"Kassinsteig 2, 9500 Villach","lat":46.61695,"lon":13.84693,"h":"","p":[{"id":"AT*430*E0000395653*1","kw":22.0,"c":["Typ 2"],"s":"BLOCKED","pk":46.0,"pm":0.0},{"id":"AT*430*E0000395653*2","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":46.0,"pm":0.0}]},{"n":"Standort Villach - Ladestation 3+4","op":"ENIO","of":"ENIO GmbH","g":"Villach","a":"Kassinsteig 2, 9500 Villach","lat":46.61697,"lon":13.84723,"h":"","p":[{"id":"AT*430*E0000395654*1","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":46.0,"pm":0.0},{"id":"AT*430*E0000395654*2","kw":22.0,"c":["Typ 2"],"s":"CHARGING","pk":46.0,"pm":0.0}]},{"n":"Standort Villach - Ladestation 5+6","op":"ENIO","of":"ENIO GmbH","g":"Villach","a":"Kassinsteig 2, 9500 Villach","lat":46.61697,"lon":13.84723,"h":"","p":[{"id":"AT*430*E0000395655*1","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":46.0,"pm":0.0},{"id":"AT*430*E0000395655*2","kw":22.0,"c":["Typ 2"],"s":"CHARGING","pk":46.0,"pm":0.0}]},{"n":"Standort Villach - Ladestation 7+8","op":"ENIO","of":"ENIO GmbH","g":"Villach","a":"Kassinsteig 2, 9500 Villach","lat":46.61697,"lon":13.84723,"h":"","p":[{"id":"AT*430*E0000395656*1","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":46.0,"pm":0.0},{"id":"AT*430*E0000395656*2","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":46.0,"pm":0.0}]},{"n":"Tesla Supercharger Villach, Austria - Maria-Gailer-Straße","op":"Tesla","of":"Tesla Motors Austria GmbH","g":"Villach","a":"Maria-Gailer-Straße  38, 9500 Villach","lat":46.603921,"lon":13.869108,"h":"24/7","p":[{"id":"AT*TSL*E002SKW","kw":150.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":217.0},{"id":"AT*TSL*E002SKM","kw":125.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":217.0},{"id":"AT*TSL*E002SKU","kw":125.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":217.0},{"id":"AT*TSL*E002SKK","kw":125.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":217.0},{"id":"AT*TSL*E002SKQ","kw":150.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":217.0},{"id":"AT*TSL*E002SKO","kw":150.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":217.0},{"id":"AT*TSL*E002SKS","kw":125.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":217.0},{"id":"AT*TSL*E002SKY","kw":150.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":217.0},{"id":"AT*TSL*EA4RBIU","kw":150.0,"c":["CCS","Typ 2"],"s":"CHARGING","pk":null,"pm":177.0},{"id":"AT*TSL*EA4SV3K","kw":125.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":177.0},{"id":"AT*TSL*EA4SVEF","kw":125.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":177.0},{"id":"AT*TSL*EA4TATA","kw":150.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":177.0},{"id":"AT*TSL*EA4UC59","kw":125.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":177.0},{"id":"AT*TSL*EA4UCC1","kw":150.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":177.0},{"id":"AT*TSL*EA4UCF8","kw":125.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":177.0},{"id":"AT*TSL*EA6LE5C","kw":150.0,"c":["CCS","Typ 2"],"s":"AVAILABLE","pk":null,"pm":177.0}]},{"n":"Tesla Supercharger Villach, Austria - Ost","op":"Tesla","of":"Tesla Motors Austria GmbH","g":"Villach","a":"Kleinsattelstraße 2, 9500 Villach","lat":46.601818,"lon":13.883006,"h":"24/7","p":[{"id":"AT*TSL*E0R1UPK","kw":250.0,"c":["CCS"],"s":"CHARGING","pk":55.0,"pm":null},{"id":"AT*TSL*E0R1UXI","kw":250.0,"c":["CCS"],"s":"CHARGING","pk":55.0,"pm":null},{"id":"AT*TSL*E0R1UZU","kw":250.0,"c":["CCS"],"s":"CHARGING","pk":55.0,"pm":null},{"id":"AT*TSL*E0R1UVU","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":55.0,"pm":null},{"id":"AT*TSL*E0R1UYV","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":55.0,"pm":null},{"id":"AT*TSL*E0R1VT2","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":55.0,"pm":null}]},{"n":"Tesla Supercharger Villach, Austria - West","op":"Tesla","of":"Tesla Motors Austria GmbH","g":"Villach","a":"Badstubenweg 89, 9500 Villach","lat":46.630703,"lon":13.825751,"h":"24/7","p":[{"id":"AT*TSL*E1XGMRG","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XGQYJ","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XGTFJ","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XGVXF","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XH0DX","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XH29H","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XH492","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XH7QF","kw":250.0,"c":["CCS"],"s":"CHARGING","pk":39.0,"pm":null},{"id":"AT*TSL*E1XHDQ6","kw":250.0,"c":["CCS"],"s":"CHARGING","pk":39.0,"pm":null},{"id":"AT*TSL*E1XHGDN","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XHI24","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null},{"id":"AT*TSL*E1XHK6B","kw":250.0,"c":["CCS"],"s":"AVAILABLE","pk":39.0,"pm":null}]},{"n":"Thermenhof Warmbad Warmbad-Villach","op":"PKE","of":"PKE Electronics GmbH","g":"Villach","a":"Kumpfallee 93, 9504 Villach","lat":46.587235,"lon":13.83168,"h":"","p":[{"id":"AT*PKE*E3717184","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717183","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717162","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717179","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717185","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717176","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"BLOCKED","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717182","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"CHARGING","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717180","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0}]},{"n":"Twinbox Tiefgarage","op":"ChargePoint","of":"ChargePoint Austria GmbH","g":"Villach","a":"Tiroler Straße 2, 9500 Villach","lat":46.612992,"lon":13.841007,"h":"24/7","p":[{"id":"AT*HTB*E1021236","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":48.0,"pm":0.0},{"id":"AT*HTB*E1021235","kw":22.0,"c":["Typ 2"],"s":"AVAILABLE","pk":48.0,"pm":0.0}]},{"n":"UNIQA/ÖAMTC ServiceCenter Villach - AC1","op":"ÖAMTC","of":"ÖAMTC Verbandsbetriebe GmbH","g":"Villach","a":"Karawankenweg 2, 9500 Villach","lat":46.5999,"lon":13.84717,"h":"24/7","p":[{"id":"AT*120*E001553","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":44.0,"pm":0.0},{"id":"AT*120*E001554","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":44.0,"pm":0.0}]},{"n":"UNIQA/ÖAMTC ServiceCenter Villach - AC2","op":"ÖAMTC","of":"ÖAMTC Verbandsbetriebe GmbH","g":"Villach","a":"Karawankenweg 2, 9500 Villach","lat":46.5999,"lon":13.84717,"h":"24/7","p":[{"id":"AT*120*E001671","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":44.0,"pm":0.0},{"id":"AT*120*E001672","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":44.0,"pm":0.0}]},{"n":"VLAST GmbH","op":"SMATRICS","of":"SMATRICS GmbH und Co KG","g":"Villach","a":"St. Josefstraße 44, 9500 Villach","lat":46.59368,"lon":13.83898,"h":"24/7","p":[{"id":"AT*SMA*EAT0203416*001AC","kw":22.2,"c":["Typ 2"],"s":"AVAILABLE","pk":65.0,"pm":null},{"id":"AT*SMA*EAT0203416*002AC","kw":22.2,"c":["Typ 2"],"s":"AVAILABLE","pk":65.0,"pm":null}]},{"n":"Villach","op":"SMATRICS","of":"SMATRICS EnBW GmbH","g":"Villach","a":"Völkendorfer Straße 1, 9500 Villach","lat":46.61181,"lon":13.83974,"h":"24/7","p":[{"id":"AT*SMA*EAT0201560*001DC","kw":50.0,"c":["CHAdeMO"],"s":"AVAILABLE","pk":70.0,"pm":null},{"id":"AT*SMA*EAT0201560*001AC","kw":22.2,"c":["Typ 2 (Kabel)"],"s":"CHARGING","pk":65.0,"pm":null},{"id":"AT*SMA*EAT0201560*002DC","kw":50.0,"c":["CCS"],"s":"AVAILABLE","pk":70.0,"pm":null}]},{"n":"Villach - Ackerweg - Hofer","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Ackerweg 1, 9500 Villach","lat":46.596966,"lon":13.839182,"h":"Mo 07:15–19:30, Di 07:15–19:30, Mi 07:15–19:30, Do 07:15–19:30, Fr 07:15–19:30, Sa 07:15–18:00","p":[{"id":"AT*KEL*E007*71379","kw":50.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71380","kw":50.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71377","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71378","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71375","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71376","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0}]},{"n":"Villach - Auer-von-Welsbach - Spar","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Auer-von-Welsbach-Straße 22, 9500 Villach","lat":46.60443,"lon":13.850908,"h":"Mo 06:50–19:00, Di 06:50–19:00, Mi 06:50–19:00, Do 06:50–19:00, Fr 06:50–19:00, Sa 06:50–18:00","p":[{"id":"AT*KEL*E007*71441","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71442","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71439","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71440","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0}]},{"n":"Villach - Bahnhofsplatz","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Bahnhofplatz 10, 9500 Villach","lat":46.617687,"lon":13.847882,"h":"24/7","p":[{"id":"AT*KEL*E007*71061","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71062","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71063","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71064","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach - Bruno-Kreisky-Straße - Spar","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Bruno Kreisky-Straße 27, 9500 Villach","lat":46.605192,"lon":13.862525,"h":"Mo 06:50–19:00, Di 06:50–19:00, Mi 06:50–19:00, Do 06:50–19:00, Fr 06:50–19:00, Sa 06:50–18:00","p":[{"id":"AT*KEL*E007*71453","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71454","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71451","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71452","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71449","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71450","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0}]},{"n":"Villach - Dreschnigstraße -Spar","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Dreschnigstraße 34, 9500 Villach","lat":46.612198,"lon":13.855385,"h":"Mo 07:15–19:30, Di 07:15–19:30, Mi 07:15–19:30, Do 07:15–19:30, Fr 07:15–19:30, Sa 07:15–18:00","p":[{"id":"AT*KEL*E007*71521","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71522","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71519","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71520","kw":160.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0}]},{"n":"Villach - Europastraße","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Europastraße 7-12, 9524 Villach","lat":46.609686,"lon":13.886371,"h":"24/7","p":[{"id":"AT*KEL*E007*71206","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71207","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71208","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71209","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0}]},{"n":"Villach - Freihausgasse","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Freihausgasse 1-7, 9500 Villach","lat":46.61265,"lon":13.8474,"h":"24/7","p":[{"id":"AT*KEL*E007*70955","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"CHARGING","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70960","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach - Gewerbezeile - Frierss","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Gewerbezeile 2, 9500 Villach","lat":46.604946,"lon":13.869541,"h":"24/7","p":[{"id":"AT*KEL*E007*71066","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71067","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach - Kasernengasse - Flowserve","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Kasernengasse 6, 9524 Villach","lat":46.618674,"lon":13.872074,"h":"24/7","p":[{"id":"AT*KEL*E007*71091","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach - Kärtner Straße - Atrio","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Kärntner Straße 34, 9500 Villach","lat":46.596104,"lon":13.835149,"h":"Mo 08:00–20:00, Di 08:00–20:00, Mi 08:00–20:00, Do 08:00–20:00, Fr 08:00–20:00, Sa 08:00–18:00","p":[{"id":"AT*KEL*E007*71567","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71568","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71570","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71569","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71572","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71571","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71573","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71574","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71575","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71576","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0}]},{"n":"Villach - Maria-Gailer-Straße","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Maria-Gailer-Straße 40, 9500 Villach","lat":46.603988,"lon":13.869266,"h":"24/7","p":[{"id":"AT*KEL*E007*71366","kw":100.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71367","kw":100.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71003","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71004","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71005","kw":300.0,"c":["CCS"],"s":"CHARGING","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71006","kw":300.0,"c":["CCS"],"s":"CHARGING","pk":67.0,"pm":0.0}]},{"n":"Villach - Maria-Gailer-Straße - Hofer","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Maria-Gailer-Straße 30, 9500 Villach","lat":46.604651,"lon":13.865496,"h":"Mo 07:30–19:30, Di 07:30–19:30, Mi 07:30–19:30, Do 07:30–19:30, Fr 07:30–19:30, Sa 07:30–18:00","p":[{"id":"AT*KEL*E007*71287","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71288","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71289","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71290","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0}]},{"n":"Villach - Nikolaigasse","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Nikolaigasse 28, 9500 Villach","lat":46.61469,"lon":13.855529,"h":"24/7","p":[{"id":"AT*KEL*E007*70993","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70994","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach - Nikolaigasse - Spar","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Nikolaigasse 39, 9500 Villach","lat":46.615115,"lon":13.854764,"h":"24/7","p":[{"id":"AT*KEL*E007*71159","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71175","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach - Siemensstraße","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Siemensstraße 2, 9500 Villach","lat":46.595522,"lon":13.854021,"h":"24/7","p":[{"id":"AT*KEL*E007*71084","kw":3.7,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71090","kw":3.7,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70997","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70998","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70995","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70996","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach - St.Magdalener Straße","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"St. Magdalener Straße 81-83, 9524 Villach","lat":46.616928,"lon":13.875834,"h":"24/7","p":[{"id":"AT*KEL*E007*70845","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70850","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach - Tiroler Straße - Hofer","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Tiroler Straße 51, 9500 Villach","lat":46.614037,"lon":13.83066,"h":"Mo 07:15–19:30, Di 07:15–19:30, Mi 07:15–19:30, Do 07:15–19:30, Fr 07:15–19:30, Sa 07:15–18:00","p":[{"id":"AT*KEL*E007*71387","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71388","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71385","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0},{"id":"AT*KEL*E007*71386","kw":80.0,"c":["CCS"],"s":"AVAILABLE","pk":67.0,"pm":0.0}]},{"n":"Villach - Warmbader Straße","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Warmbader Straße 90, 9504 Villach","lat":46.58936,"lon":13.828135,"h":"24/7","p":[{"id":"AT*KEL*E007*70860","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70855","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"CHARGING","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70865","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"CHARGING","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*70870","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"Villach Congress-Center","op":"SMATRICS","of":"SMATRICS EnBW GmbH","g":"Villach","a":"Nikolaigasse 14, 9500 Villach","lat":46.61523,"lon":13.85149,"h":"24/7","p":[{"id":"AT*SMA*EAT0202861*102DC","kw":300.0,"c":["CCS"],"s":"CHARGING","pk":75.0,"pm":null},{"id":"AT*SMA*EAT0202861*101DC","kw":300.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null}]},{"n":"Villach, Mömax Ossiacher Zeile","op":"EVN","of":"EVN Energieservices GmbH","g":"Villach","a":"Ossiacher Zeile 6a, 9500 Villach","lat":46.603908,"lon":13.84339,"h":"24/7","p":[{"id":"AT*EVN*E5664*1","kw":100.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":0.0},{"id":"AT*EVN*E5664*2","kw":100.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":0.0},{"id":"AT*EVN*E5665*1","kw":100.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":0.0},{"id":"AT*EVN*E5665*2","kw":100.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":0.0}]},{"n":"Warmbader Thermenhotel Warmbad-Villach","op":"PKE","of":"PKE Electronics GmbH","g":"Villach","a":"Kadischenallee 22-24, 9504 Villach","lat":46.58893,"lon":13.82727,"h":"","p":[{"id":"AT*PKE*E3717332","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717335","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717333","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717342","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"BLOCKED","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717340","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717330","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"BLOCKED","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717336","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0},{"id":"AT*PKE*E3717337","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":39.0,"pm":0.0}]},{"n":"Wiegele Trucks - Villach","op":"da emobil","of":"da emobil GmbH","g":"Villach","a":"Handwerkstraße 21, 9500 Villach","lat":46.597821,"lon":13.848935,"h":"24/7","p":[{"id":"AT*DAS*E50000159","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*DAS*E50000161","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0},{"id":"AT*DAS*E50000160","kw":150.0,"c":["CCS"],"s":"AVAILABLE","pk":66.0,"pm":0.0}]},{"n":"Wohnanlage - Villach - Robert Musilstraße","op":"Kelag","of":"KELAG - Kärntner Elektrizitäts-Aktiengesellschaft","g":"Villach","a":"Robert Musilstraße -, 9500 Villach","lat":46.600346,"lon":13.850391,"h":"24/7","p":[{"id":"AT*KEL*E007*71096","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71097","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"OUTOFORDER","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71098","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0},{"id":"AT*KEL*E007*71099","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":60.0,"pm":0.0}]},{"n":"ZGONC Villach","op":"SMATRICS","of":"SMATRICS EnBW GmbH","g":"Villach","a":"Bruno-Kreisky-Straße 45, 9500 Villach","lat":46.602785,"lon":13.868474,"h":"24/7","p":[{"id":"AT*SMA*EAT4033143*001DC","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT4033143*004DC","kw":200.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT4033143*002DC","kw":400.0,"c":["CCS"],"s":"AVAILABLE","pk":75.0,"pm":null},{"id":"AT*SMA*EAT4033143*003DC","kw":200.0,"c":["CCS"],"s":"BLOCKED","pk":75.0,"pm":null}]},{"n":"ÖAMTC Raiffeisen Landskron Hertha-Firnberg-Weg","op":"ÖAMTC","of":"ÖAMTC Verbandsbetriebe GmbH","g":"Villach","a":"Ossiacher Straße 26, 9523 Villach/Landskron","lat":46.633986,"lon":13.8832,"h":"24/7","p":[{"id":"AT*120*E001965","kw":40.0,"c":["CCS"],"s":"AVAILABLE","pk":54.0,"pm":0.0},{"id":"AT*120*E001966","kw":40.0,"c":["CCS"],"s":"AVAILABLE","pk":54.0,"pm":0.0}]},{"n":"ÖAMTC Villach","op":"ÖAMTC","of":"ÖAMTC Verbandsbetriebe GmbH","g":"Villach","a":"Gewerbezeile 1, 9500 Villach","lat":46.604657,"lon":13.868855,"h":"Mo 07:00–18:00, Di 07:00–18:00, Mi 07:00–18:00, Do 07:00–18:00, Fr 07:00–18:00, Sa 09:00–13:00","p":[{"id":"AT*120*E0000225","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":44.0,"pm":0.0},{"id":"AT*120*E0000226","kw":11.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":44.0,"pm":0.0}]},{"n":"ÖAMTC/Autohaus Mayerhofer","op":"ÖAMTC","of":"ÖAMTC Verbandsbetriebe GmbH","g":"Villach","a":"Triglavstraße 31, 9500 Villach","lat":46.59012,"lon":13.839809,"h":"24/7","p":[{"id":"AT*120*EHY00157","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":44.0,"pm":0.0},{"id":"AT*120*EHY00158","kw":22.0,"c":["Typ 2 (Kabel)"],"s":"AVAILABLE","pk":44.0,"pm":0.0}]}];
+const GEMEINDEN = ["Villach","Finkenstein am Faaker See","Arnoldstein","Nötsch im Gailtal","Feistritz an der Gail","Hohenthurn"];
+const GEM_SHORT = {"Finkenstein am Faaker See":"Finkenstein","Nötsch im Gailtal":"Nötsch","Feistritz an der Gail":"Feistritz/Gail"};
+const FIXED = {"Kelag":"#0b7a43","STW eMobil (Energie Klagenfurt)":"#1f5fd1","Tesla":"#e3242b","SMATRICS":"#7c3aed","IONITY":"#212529","ÖAMTC":"#e0a800","Lidl":"#0050aa","Moon Power":"#00a6a6","da emobil":"#f08c00","ENIO":"#d6336c","ChargePoint":"#f76707","PKE":"#5c3d2e","KWMS":"#0c8599","Strombox":"#2f9e44","Plenitude (Eni)":"#c2185b","Shell Recharge":"#d4a017","OMV":"#00305e","JET":"#ff6b00","Allego":"#6a1b9a","Electra":"#3d5afe","EVN":"#9c36b5"};
+const OTHER = "#7b8794";
 
-<!-- REGELN -->
-<div class="pg" id="pg-regeln">
-  <div class="sec-title">IRON RULES <small>Täglich</small></div>
-  <div class="stats-row">
-    <div class="sbox"><div class="sn" id="rCnt" style="color:var(--green)">0</div><div class="sl">VON 12</div></div>
-    <div class="sbox"><div class="sn" id="rStreak" style="color:var(--gold)">0</div><div class="sl">STREAK</div></div>
-    <div class="sbox"><div class="sn" id="rTotal" style="color:var(--blue)">0</div><div class="sl">GESAMT</div></div>
-  </div>
-  <div class="card">
-    <div class="rules-list" id="rulesList"></div>
-  </div>
-  <div class="goal-wrap">
-    <div style="font-size:9px;color:#2a1a1a;letter-spacing:3px;margin-bottom:8px">ULTIMATIVES ZIEL</div>
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:clamp(14px,3.5vw,20px);color:var(--red);letter-spacing:3px;margin-bottom:10px">PEAK HUMAN · IVAN DRAGO LEVEL</div>
-    <div class="gnums">
-      <div><div class="gn" style="color:var(--red)">120kg</div><div class="gs">START</div></div>
-      <div class="garr">→</div>
-      <div><div class="gn" style="color:var(--gold)" id="curWt">—</div><div class="gs">AKTUELL</div></div>
-      <div class="garr">→</div>
-      <div><div class="gn" style="color:var(--green)">100kg</div><div class="gs">JULI</div></div>
-    </div>
-    <div style="font-size:10px;color:#2a1a1a;margin-top:8px;letter-spacing:2px;font-style:italic">"IF HE DIES, HE DIES"</div>
-  </div>
-</div>
-
-<!-- KALENDER -->
-<div class="pg" id="pg-kalender">
-  <div class="sec-title">KALENDER <small>Dein Fortschritt</small></div>
-  <div class="card">
-    <div class="cal-nav">
-      <button class="cal-arr" onclick="calNav(-1)">‹</button>
-      <div class="cal-mo" id="calMo"></div>
-      <button class="cal-arr" onclick="calNav(1)">›</button>
-    </div>
-    <div class="cal-grid" id="calGrid"></div>
-    <div class="cal-legend">
-      <div><span class="ldot" style="background:#071a0f;border:1px solid #39FF7A33"></span>Gym</div>
-      <div><span class="ldot" style="background:var(--gold);border-radius:50%"></span>Cardio</div>
-      <div><span class="ldot" style="background:transparent;border:1px solid var(--red)"></span>Heute</div>
-    </div>
-    <div class="cal-sum" id="calSum" style="display:none">
-      <div class="cal-sum-date" id="calSumDate"></div>
-      <div class="cal-sum-items" id="calSumItems"></div>
-    </div>
-  </div>
-</div>
-
-<!-- GEWICHT -->
-<div class="pg" id="pg-gewicht">
-  <div class="sec-title">GEWICHT <small>1× pro Woche</small></div>
-  <div class="card">
-    <div style="font-size:10px;color:#444;letter-spacing:2px;margin-bottom:9px">HEUTE EINTRAGEN</div>
-    <div class="w-row">
-      <input type="number" class="w-inp" id="wInp" placeholder="0" step="0.1" min="40" max="250">
-      <div style="font-family:'Bebas Neue',sans-serif;font-size:16px;color:#444">KG</div>
-      <button class="bsave" onclick="saveWeight()">SPEICHERN</button>
-    </div>
-  </div>
-  <div class="card">
-    <div style="font-size:10px;color:#444;letter-spacing:2px;margin-bottom:9px">VERLAUF</div>
-    <div id="wHistory"><div style="color:#333;text-align:center;padding:14px;font-size:12px">Noch keine Einträge</div></div>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
-
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
-import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-database.js";
-const FB = initializeApp({
-  apiKey:"AIzaSyBzrEOAFybuVPsfqYp9gaYsypTib50VcD8",
-  authDomain:"objek-3d3fa.firebaseapp.com",
-  databaseURL:"https://objek-3d3fa-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId:"objek-3d3fa",
-  storageBucket:"objek-3d3fa.firebasestorage.app",
-  messagingSenderId:"838823739880",
-  appId:"1:838823739880:web:49b09e58dae09ff19d645d"
+// ---- derived data
+DATA.forEach((s,i)=>{
+  s.i=i;
+  s.max=Math.max(...s.p.map(p=>p.kw||0));
+  s.np=s.p.length;
+  s.free=s.p.filter(p=>p.s==="AVAILABLE").length;
+  s.dc=s.p.some(p=>p.c.includes("CCS")||p.c.includes("CHAdeMO"));
+  s.txt=(s.n+" "+s.a+" "+s.op+" "+s.of).toLowerCase();
 });
-const db = getDatabase(FB);
+const opCount={};DATA.forEach(s=>{opCount[s.op]=(opCount[s.op]||0)+1});
+const OPS=Object.keys(opCount).sort((a,b)=>opCount[b]-opCount[a]||a.localeCompare(b,"de"));
+const EXTRA=["#8d6e63","#00897b","#ad1457","#5f7f00","#4527a0","#0277bd","#c0ca33"];let ex=0;
+const COLOR={};OPS.forEach(o=>{COLOR[o]=FIXED[o]||(opCount[o]>=2?EXTRA[ex++%EXTRA.length]:OTHER)});
 
-const KCAL_GOAL = 2200, PRO_GOAL = 180;
-const DN = ["MONTAG","DIENSTAG","MITTWOCH","DONNERSTAG","FREITAG","SAMSTAG","SONNTAG"];
-const DL = ["MO","DI","MI","DO","FR","SA","SO"];
-const DF = ["Push – Brust / Schulter / Trizeps","Pull – Rücken / Bizeps","Beine – Quad / Hinten / Waden","Push – Variation / Volumen","Pull – Variation / Volumen","Beine + Core – Intensiv","Aktive Erholung"];
-const DC = ["Stairmaster 30 Min · Stufe 9 · 300 Hm","HIIT 20 Min (30s Sprint / 90s Pause)","Stairmaster 30 Min · Stufe 9 · 300 Hm","30 Min Fahrrad mittlere Intensität","HIIT 20 Min","Stairmaster 40 Min · Stufe 9","Spazieren / Radfahren 45 Min"];
-const DCOL = ["#FF3333","#3D9FFF","#39FF7A","#FFB020","#C040FF","#FF3D8F","#3DDFFF"];
-
-const BASE_FOODS = [
-  {id:"f1",n:"Hähnchenbrust",g:"200g",k:220,p:46,c:0,f:2,cat:"PROTEIN 🥩"},
-  {id:"f2",n:"Magerquark",g:"300g",k:180,p:33,c:12,f:1,cat:"PROTEIN 🥩"},
-  {id:"f3",n:"Eier (4 Stk)",g:"240g",k:280,p:28,c:2,f:20,cat:"PROTEIN 🥩"},
-  {id:"f4",n:"Lachs",g:"150g",k:280,p:30,c:0,f:17,cat:"PROTEIN 🥩"},
-  {id:"f5",n:"Rinderhack 5%",g:"200g",k:240,p:42,c:0,f:8,cat:"PROTEIN 🥩"},
-  {id:"f6",n:"Thunfisch Dose",g:"200g",k:180,p:44,c:0,f:2,cat:"PROTEIN 🥩"},
-  {id:"f7",n:"Proteinpulver",g:"30g",k:120,p:25,c:3,f:1,cat:"PROTEIN 🥩"},
-  {id:"c1",n:"Haferflocken",g:"80g",k:290,p:10,c:50,f:5,cat:"CARBS 🍚"},
-  {id:"c2",n:"Reis (gekocht)",g:"200g",k:260,p:5,c:56,f:1,cat:"CARBS 🍚"},
-  {id:"c3",n:"Kartoffeln",g:"300g",k:240,p:6,c:52,f:0,cat:"CARBS 🍚"},
-  {id:"c4",n:"Süßkartoffel",g:"200g",k:172,p:3,c:40,f:0,cat:"CARBS 🍚"},
-  {id:"c5",n:"Vollkornbrot",g:"2 Scheiben",k:160,p:7,c:28,f:2,cat:"CARBS 🍚"},
-  {id:"c6",n:"Banane",g:"1 Stk",k:90,p:1,c:22,f:0,cat:"CARBS 🍚"},
-  {id:"g1",n:"Avocado",g:"½ Stk",k:120,p:1,c:2,f:11,cat:"FETTE 🥑"},
-  {id:"g2",n:"Olivenöl",g:"1 EL",k:120,p:0,c:0,f:14,cat:"FETTE 🥑"},
-  {id:"g3",n:"Mandeln",g:"30g",k:170,p:6,c:4,f:15,cat:"FETTE 🥑"},
-  {id:"g4",n:"Erdnussbutter",g:"2 EL",k:190,p:8,c:6,f:16,cat:"FETTE 🥑"},
-  {id:"v1",n:"Brokkoli",g:"200g",k:60,p:6,c:8,f:1,cat:"GEMÜSE 🥦"},
-  {id:"v2",n:"Spinat",g:"200g",k:40,p:4,c:4,f:1,cat:"GEMÜSE 🥦"},
-  {id:"v3",n:"Paprika",g:"200g",k:50,p:2,c:10,f:0,cat:"GEMÜSE 🥦"},
-  {id:"v4",n:"Zucchini",g:"200g",k:34,p:3,c:5,f:0,cat:"GEMÜSE 🥦"},
-  {id:"v5",n:"Gurke",g:"200g",k:24,p:1,c:4,f:0,cat:"GEMÜSE 🥦"},
-  {id:"x1",n:"Alkohol",g:"—",k:0,p:0,c:0,f:0,cat:"VERBOTEN 🚫",forbidden:true},
-  {id:"x2",n:"Zucker / Süßes",g:"—",k:0,p:0,c:0,f:0,cat:"VERBOTEN 🚫",forbidden:true},
-  {id:"x3",n:"Fast Food",g:"—",k:0,p:0,c:0,f:0,cat:"VERBOTEN 🚫",forbidden:true},
-  {id:"x4",n:"Softdrinks",g:"—",k:0,p:0,c:0,f:0,cat:"VERBOTEN 🚫",forbidden:true},
-  {id:"x5",n:"Weißbrot / Chips",g:"—",k:0,p:0,c:0,f:0,cat:"VERBOTEN 🚫",forbidden:true},
-  {id:"x6",n:"Eiscreme",g:"—",k:0,p:0,c:0,f:0,cat:"VERBOTEN 🚫",forbidden:true},
-];
-
-const TIMING_SLOTS = [
-  {label:"06:00–08:00",name:"MORGENS / FRÜHSTÜCK",items:[
-    {n:"Haferflocken",tag:"ok"},{n:"Magerquark",tag:"ok"},{n:"Eier",tag:"ok"},
-    {n:"Vollkornbrot",tag:"ok"},{n:"Beeren / Obst",tag:"ok"},{n:"Kaffee (schwarz)",tag:"ok"},
-    {n:"Zucker / Süßes",tag:"no"},{n:"Milch / Säfte",tag:"careful"},
-  ]},
-  {label:"10:00–11:30",name:"VOR DEM TRAINING",items:[
-    {n:"Reis / Kartoffeln",tag:"ok"},{n:"Hähnchen / Fleisch",tag:"ok"},
-    {n:"Haferflocken",tag:"ok"},{n:"Banane",tag:"ok"},
-    {n:"Schwere Fette",tag:"no"},{n:"Milchprodukte",tag:"careful"},
-  ]},
-  {label:"13:00–14:00",name:"DIREKT NACH TRAINING",items:[
-    {n:"Proteinshake",tag:"ok"},{n:"Magerquark + Honig",tag:"ok"},
-    {n:"Reis + Hähnchen",tag:"ok"},{n:"Banane",tag:"ok"},{n:"Fett (minimal)",tag:"careful"},
-  ]},
-  {label:"13:00–15:00",name:"MITTAGESSEN",items:[
-    {n:"Hähnchen / Fisch",tag:"ok"},{n:"Reis / Kartoffeln",tag:"ok"},
-    {n:"Gemüse (beliebig)",tag:"ok"},{n:"Vollkornbrot",tag:"ok"},
-    {n:"Fast Food",tag:"no"},{n:"Zucker / Süßes",tag:"no"},
-  ]},
-  {label:"16:00–17:30",name:"NACHMITTAGS-SNACK",items:[
-    {n:"Magerquark",tag:"ok"},{n:"Mandeln / Nüsse",tag:"ok"},
-    {n:"Obst (1 Portion)",tag:"careful"},{n:"Süßigkeiten",tag:"no"},
-    {n:"Chips / Fast Food",tag:"no"},
-  ]},
-  {label:"19:00–21:00",name:"ABENDESSEN",items:[
-    {n:"Lachs / Thunfisch",tag:"ok"},{n:"Rinderhack (mager)",tag:"ok"},
-    {n:"Eier",tag:"ok"},{n:"Gemüse (beliebig)",tag:"ok"},{n:"Avocado",tag:"ok"},
-    {n:"Viele Carbs (Reis/Kartoffeln)",tag:"careful"},{n:"Alkohol",tag:"no"},{n:"Zucker",tag:"no"},
-  ]},
-];
-
-const RULES = [
-  {i:"💧",n:"3–4 Liter Wasser",d:"Mindestens 3L täglich trinken"},
-  {i:"🚫",n:"Kein Alkohol",d:"0 Ausnahmen – sabotiert absolut alles"},
-  {i:"🍬",n:"Kein Zucker / Süßes",d:"Kein Haushaltszucker, keine Süßigkeiten"},
-  {i:"🍟",n:"Kein Fast Food",d:"Kein McDonald's, Döner, Pizza, Chips"},
-  {i:"📵",n:"Kein Softdrink",d:"Kein Cola, Limo, Energydrink – nur Wasser"},
-  {i:"😴",n:"8 Stunden Schlaf",d:"Muskeln wachsen NUR im Schlaf – Pflicht"},
-  {i:"🥩",n:"180g Protein erreicht",d:"Pflicht täglich – schützt deine Muskeln"},
-  {i:"🔥",n:"Unter 2200 kcal",d:"Kaloriendefizit halten – sonst kein Fortschritt"},
-  {i:"💪",n:"Gym Training gemacht",d:"Mindestens eine Gym-Session"},
-  {i:"🏃",n:"Cardio erledigt",d:"Stairmaster / HIIT / Spazieren absolviert"},
-  {i:"⏰",n:"Carbs nur vor/nach Training",d:"Carbs = Energie, nicht für die Couch"},
-  {i:"🧘",n:"Stress im Griff",d:"Cortisol = Fett bleibt – aktiv entspannen"},
-];
-
-let today = dKey(new Date());
-let dayIdx = ((new Date().getDay()+6)%7);
-let state = {}, globalData = {}, allDays = {};
-let calY = new Date().getFullYear(), calM = new Date().getMonth();
-
-function dKey(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-
-function sSync(s){
-  const dot=document.getElementById('syncDot'),txt=document.getElementById('syncTxt');
-  if(s==='ok'){dot.className='sync-dot ok';txt.textContent='SYNCED';txt.style.color='#39FF7A33';}
-  else if(s==='err'){dot.className='sync-dot err';txt.textContent='FEHLER';txt.style.color='#FF333333';}
-  else{dot.className='sync-dot load';txt.textContent='SYNC...';txt.style.color='#FFB02033';}
+// ---- state
+const state={gem:new Set(GEMEINDEN),ops:new Set(OPS),pw:"all",q:""};
+const PW=[["all","Alle"],["ac","AC bis 22 kW"],["dc","Schnell ≥ 50 kW"],["hpc","Ultra ≥ 150 kW"]];
+function pwOk(s){
+  if(state.pw==="all")return true;
+  if(state.pw==="ac")return s.p.some(p=>(p.kw||0)<50);
+  if(state.pw==="dc")return s.max>=50;
+  return s.max>=150;
 }
+function visible(s){return state.gem.has(s.g)&&state.ops.has(s.op)&&pwOk(s)&&(!state.q||s.txt.includes(state.q))}
 
-async function loadAll(){
-  sSync('load');
-  try{
-    const [ds,gs]=await Promise.all([get(ref(db,`masterplan/${today}`)),get(ref(db,'global'))]);
-    state=ds.exists()?ds.val():{ex:{},food:{},timing:{},rules:{},customEx:[]};
-    globalData=gs.exists()?gs.val():{customFoods:[],customTiming:[]};
-    if(!state.customEx) state.customEx=[];
-    if(!globalData.customFoods) globalData.customFoods=[];
-    if(!globalData.customTiming) globalData.customTiming=[];
-    sSync('ok');
-  }catch(e){
-    state={ex:{},food:{},timing:{},rules:{},customEx:[]};
-    globalData={customFoods:[],customTiming:[]};
-    sSync('err');
-  }
-  renderAll();
+// ---- map
+const map=L.map("map",{zoomControl:false,preferCanvas:false}).setView([46.60,13.80],11);
+L.control.zoom({position:"topright"}).addTo(map);
+const tiles={
+  "Hell (modern)":L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:20,subdomains:"abcd",attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>'}),
+  "basemap.at":L.tileLayer("https://mapsneu.wien.gv.at/basemap/bmapgrau/normal/google3857/{z}/{y}/{x}.png",{maxZoom:19,attribution:'&copy; <a href="https://basemap.at">basemap.at</a>'}),
+  "Luftbild":L.tileLayer("https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg",{maxZoom:19,attribution:'&copy; <a href="https://basemap.at">basemap.at</a>'})
+};
+tiles["Hell (modern)"].addTo(map);
+L.control.layers(tiles,null,{position:"topright"}).addTo(map);
+
+const legend=L.control({position:"bottomright"});
+legend.onAdd=()=>{const d=L.DomUtil.create("div","legendbox");d.innerHTML='<div class="lg"><i></i>AC (Zahl = max. kW)</div><div class="lg"><i class="dc"></i>Schnellladen ≥ 50 kW</div><div class="lg"><i class="hpc"></i>Ultra ≥ 150 kW</div><div style="margin-top:4px">Farbe = Betreiber</div>';return d};
+legend.addTo(map);
+
+const cluster=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:38,disableClusteringAtZoom:15,spiderfyOnMaxZoom:true,
+  iconCreateFunction:c=>{const n=c.getChildCount();const sz=n<10?34:n<30?40:48;return L.divIcon({html:`<div class="cl" style="width:${sz}px;height:${sz}px">${n}</div>`,className:"",iconSize:[sz,sz]})}});
+map.addLayer(cluster);
+
+function esc(t){return String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function fmtKw(k){return k==null?"–":(Math.round(k*10)/10).toString().replace(".",",")}
+function kwBadge(s){const c=s.max>=150?"hpc":s.max>=50?"dc":"";return `<span class="kw ${c}">${fmtKw(s.max)} kW</span>`}
+const ST={AVAILABLE:["#2f9e44","frei"],CHARGING:["#1f5fd1","lädt"],OCCUPIED:["#1f5fd1","belegt"],RESERVED:["#f08c00","reserviert"],BLOCKED:["#f08c00","blockiert"],INOPERATIVE:["#e03131","außer Betrieb"],OUTOFORDER:["#e03131","defekt"],UNKNOWN:["#adb5bd","unbekannt"]};
+function price(p){
+  const a=[];
+  if(p.pk)a.push((p.pk/100).toFixed(2).replace(".",",")+" €/kWh");
+  if(p.pm)a.push((p.pm/100).toFixed(2).replace(".",",")+" €/min");
+  return a.join(" + ")||"–";
 }
-
-async function saveDay(){ sSync('load'); try{await set(ref(db,`masterplan/${today}`),state);sSync('ok');}catch(e){sSync('err');} }
-async function saveGlobal(){ sSync('load'); try{await set(ref(db,'global'),globalData);sSync('ok');}catch(e){sSync('err');} }
-
-function renderAll(){ renderTraining(); renderFood(); renderTiming(); renderRules(); }
-
-/* TRAINING */
-function renderTraining(){
-  const col=DCOL[dayIdx];
-  document.getElementById('trainCard').style.borderLeftColor=col;
-  document.getElementById('dayName').textContent=DN[dayIdx];
-  document.getElementById('dayName').style.color=col;
-  document.getElementById('dayFocus').textContent=DF[dayIdx];
-  document.getElementById('cardioInfo').innerHTML=`🏃 ${DC[dayIdx]}`;
-  document.getElementById('cLabel').textContent=DC[dayIdx].split('·')[0].trim();
-  const cDone=(state.ex||{})[`cardio_${dayIdx}`]||false;
-  const cRow=document.getElementById('cardioRow'),circ=document.getElementById('cCircle');
-  cRow.className=`cardio-row ${cDone?'done':''}`;
-  cRow.style.borderColor=cDone?col+'44':'';
-  circ.innerHTML=cDone?'✓':'🏃';
-  circ.style.cssText=cDone?`background:${col};border-color:${col};color:#000`:'border-color:#333;color:#fff;background:none';
-  const exs=(state.customEx||[]).filter(e=>e.di===dayIdx);
-  const el=document.getElementById('exList');
-  el.innerHTML=exs.length===0
-    ?`<div style="color:#2a2a2a;font-size:11px;padding:8px;text-align:center;letter-spacing:1px">Füge deine Übungen hinzu ↑</div>`
-    :exs.map(ex=>{
-      const done=(state.ex||{})[`ex_${dayIdx}_${ex.id}`]||false;
-      return `<div class="ex-row ${done?'done':''}">
-        <button class="exbtn" onclick="togEx('${ex.id}')">${done?'✓':''}</button>
-        <div class="exnm">${ex.n}</div>
-        <div class="exst">${ex.s||''}</div>
-        <button class="delbtn" onclick="delEx('${ex.id}')">×</button>
-      </div>`;
-    }).join('');
-  const tot=exs.length,don=exs.filter(e=>(state.ex||{})[`ex_${dayIdx}_${e.id}`]).length;
-  document.getElementById('progFill').style.width=(tot?Math.round(don/tot*100):0)+'%';
-  document.getElementById('progTxt').textContent=`${don} / ${tot} Gym-Übungen erledigt`;
-  // Day btns
-  document.getElementById('dayBtns').innerHTML=DL.map((l,i)=>`
-    <button class="dbtn ${i===dayIdx?'on':''}" onclick="selDay(${i})"
-      style="${i===dayIdx?`background:${DCOL[i]};color:#000;border-color:${DCOL[i]}`:''}">
-      <span>${l}</span><span style="font-size:8px;color:${i===dayIdx?'#0007':'#2a2a2a'}">${i===dayIdx?'●':''}</span>
-    </button>`).join('');
+function popup(s){
+  const rows=s.p.slice().sort((a,b)=>(b.kw||0)-(a.kw||0)).map(p=>{const st=ST[p.s]||ST.UNKNOWN;return `<tr><td><span class="st" style="background:${st[0]}"></span><b>${fmtKw(p.kw)} kW</b> · ${esc(p.c.join(", "))}<br><span style="color:var(--muted)">${st[1]}</span></td><td>${price(p)}</td></tr>`}).join("");
+  return `<div class="pp"><h3>${esc(s.n)}</h3>
+  <span class="opn" style="background:${COLOR[s.op]}">${esc(s.op)}</span>
+  <div class="meta">${esc(s.a)}<br>${s.op!==s.of?esc(s.of)+"<br>":""}${s.h?"Öffnungszeiten: "+esc(s.h)+"<br>":""}${s.np} Ladepunkt${s.np>1?"e":""} · ${s.free} frei beim Export</div>
+  <table>${rows}</table>
+  <a class="route" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}" target="_blank" rel="noopener">Route planen ↗</a></div>`;
 }
-
-/* FOOD */
-function allFoods(){ return [...BASE_FOODS,...(globalData.customFoods||[])]; }
-function renderFood(){
-  const cats={};
-  allFoods().forEach(f=>{ if(!cats[f.cat]) cats[f.cat]=[]; cats[f.cat].push(f); });
-  let html='';
-  const ORDER=["PROTEIN 🥩","CARBS 🍚","FETTE 🥑","GEMÜSE 🥦","EIGENE 🙌","VERBOTEN 🚫"];
-  const sortedCats=Object.keys(cats).sort((a,b)=>{
-    const ai=ORDER.indexOf(a),bi=ORDER.indexOf(b);
-    return (ai===-1?99:ai)-(bi===-1?99:bi);
-  });
-  sortedCats.forEach(cat=>{
-    const isForbidden=cat.includes('VERBOTEN');
-    html+=`<div class="food-cat-wrap">
-      <div class="food-cat-hdr">
-        <div class="food-cat-name" style="color:${isForbidden?'#FF333355':'#555'}">${cat}</div>
-      </div>`;
-    cats[cat].forEach(f=>{
-      const eaten=(state.food||{})[f.id]||false;
-      const cls=f.forbidden?'food-item forbidden':eaten?'food-item eaten':'food-item';
-      html+=`<div class="${cls}" onclick="${f.forbidden?'forbiddenAlert()':'togFood(\''+f.id+'\')'}">
-        <div class="food-chk">${f.forbidden?'✗':eaten?'✓':''}</div>
-        <div style="flex:1"><div class="food-iname">${f.n}</div><div class="food-ig">${f.g}</div></div>
-        <div class="food-imeta">
-          ${f.forbidden?`<div class="f-badge">VERBOTEN</div>`:
-          `<div class="food-ikcal">${f.k} kcal</div><div class="food-ipro" style="color:#FF333377">${f.p}g P</div>`}
-        </div>
-      </div>`;
-    });
-    html+=`</div>`;
-  });
-  document.getElementById('foodCats').innerHTML=html;
-  calcKcal();
-}
-
-function calcKcal(){
-  const foods=allFoods();
-  let tk=0,tp=0,tc=0,tf=0;
-  Object.keys(state.food||{}).forEach(id=>{
-    if(!state.food[id]) return;
-    const f=foods.find(x=>x.id===id);
-    if(f&&!f.forbidden){tk+=f.k||0;tp+=f.p||0;tc+=f.c||0;tf+=f.f||0;}
-  });
-  const rem=KCAL_GOAL-tk, pct=Math.min(100,Math.round(tk/KCAL_GOAL*100));
-  document.getElementById('kcalNum').textContent=tk;
-  const re=document.getElementById('kcalRemain');
-  re.textContent=rem>=0?`${rem} übrig`:`${Math.abs(rem)} zu viel!`;
-  re.className=`kcal-remain ${rem<0?'over':'ok'}`;
-  const bar=document.getElementById('kcalBar');
-  bar.style.width=pct+'%';
-  bar.style.background=pct>100?'#FF3333':pct>85?'#FFB020':'#39FF7A';
-  document.getElementById('mPro').textContent=tp+'g';
-  document.getElementById('mCarb').textContent=tc+'g';
-  document.getElementById('mFat').textContent=tf+'g';
-  const pl=PRO_GOAL-tp;
-  const ps=document.getElementById('mProSub');
-  ps.textContent=pl>0?`${pl}g fehlt noch`:'✓ Ziel erreicht!';
-  ps.style.color=pl<=0?'#39FF7A':'#444';
-}
-
-window.togFood=function(id){
-  if(!state.food) state.food={};
-  state.food[id]=!state.food[id];
-  renderFood(); saveDay();
-};
-window.forbiddenAlert=function(){ toast('🚫 Das ist verboten – bleib hart!'); };
-window.toggleCFF=function(){ document.getElementById('cffForm').classList.toggle('open'); };
-window.addCustomFood=function(){
-  const n=V('cfName'),k=N('cfKcal'),p=N('cfPro'),c=N('cfCarb'),f=N('cfFat'),g=V('cfPortion')||'—';
-  const cat=document.getElementById('cfCat').value;
-  if(!n||!k){toast('❌ Name + Kalorien pflicht');return;}
-  const id='cf_'+Date.now().toString(36);
-  globalData.customFoods.push({id,n,k,p,c,f,g,cat});
-  ['cfName','cfKcal','cfPro','cfCarb','cfFat','cfPortion'].forEach(x=>document.getElementById(x).value='');
-  document.getElementById('cffForm').classList.remove('open');
-  saveGlobal(); renderFood(); toast(`✓ ${n} gespeichert`);
-};
-
-/* TIMING */
-function allTimingSlots(){
-  return TIMING_SLOTS.map((s,si)=>({
-    ...s,
-    items:[...s.items,...(globalData.customTiming||[]).filter(x=>x.slot==si).map(x=>({n:x.n,tag:x.tag}))]
-  }));
-}
-function renderTiming(){
-  const html=allTimingSlots().map((s,si)=>{
-    const items=s.items.map((item,ii)=>{
-      const key=`t_${si}_${ii}`;
-      const done=(state.timing||{})[key]||false;
-      const isNo=item.tag==='no';
-      const tagCls=item.tag==='ok'?'t-ok':item.tag==='careful'?'t-careful':'t-no';
-      const tagTxt=item.tag==='ok'?'✓ OK':item.tag==='careful'?'⚠ Wenig':'✗ NICHT';
-      return `<div class="time-item ${done&&!isNo?'ticked':''} ${isNo?'nope':''}" onclick="${isNo?`toast('🚫 Zu dieser Zeit nicht!')`:  `togTiming(${si},${ii})`}">
-        <div class="time-chk">${done&&!isNo?'✓':''}</div>
-        <div class="time-iname">${item.n}</div>
-        <span class="t-tag ${tagCls}">${tagTxt}</span>
-      </div>`;
-    }).join('');
-    return `<div class="time-slot">
-      <div class="time-hdr">
-        <div class="time-clock">${s.label}</div>
-        <div class="time-label">${s.name}</div>
-      </div>${items}
-    </div>`;
-  }).join('');
-  document.getElementById('timingSlots').innerHTML=html;
-}
-window.togTiming=function(si,ii){
-  const key=`t_${si}_${ii}`;
-  if(!state.timing) state.timing={};
-  state.timing[key]=!state.timing[key];
-  renderTiming(); saveDay();
-};
-window.toggleCTF=function(){ document.getElementById('ctfForm').classList.toggle('open'); };
-window.addCustomTiming=function(){
-  const n=V('ctName'),slot=parseInt(document.getElementById('ctSlot').value),tag=document.getElementById('ctTag').value;
-  if(!n){toast('❌ Name eingeben');return;}
-  globalData.customTiming.push({n,slot,tag});
-  document.getElementById('ctName').value='';
-  document.getElementById('ctfForm').classList.remove('open');
-  saveGlobal(); renderTiming(); toast(`✓ ${n} hinzugefügt`);
-};
-
-/* RULES */
-function renderRules(){
-  let cnt=0;
-  document.getElementById('rulesList').innerHTML=RULES.map((r,i)=>{
-    const done=(state.rules||{})[`r${i}`]||false;
-    if(done) cnt++;
-    return `<div class="rule-row ${done?'done':''}" onclick="togRule(${i})">
-      <div class="rule-chk">${done?'✓':''}</div>
-      <div class="rule-ico">${r.i}</div>
-      <div class="rule-info"><div class="rule-name">${r.n}</div><div class="rule-desc">${r.d}</div></div>
-    </div>`;
-  }).join('');
-  document.getElementById('rCnt').textContent=cnt;
-}
-window.togRule=function(i){
-  if(!state.rules) state.rules={};
-  state.rules[`r${i}`]=!state.rules[`r${i}`];
-  renderRules(); saveDay();
-  if(state.rules[`r${i}`]) toast('⚡ Regel ✓ – Respect!');
-};
-
-/* CALENDAR */
-const MNS=["JANUAR","FEBRUAR","MÄRZ","APRIL","MAI","JUNI","JULI","AUGUST","SEPTEMBER","OKTOBER","NOVEMBER","DEZEMBER"];
-async function loadCalendar(){
-  try{const snap=await get(ref(db,'masterplan'));allDays=snap.exists()?snap.val():{};}catch(e){allDays={};}
-  renderCalendar();
-}
-function renderCalendar(){
-  document.getElementById('calMo').textContent=`${MNS[calM]} ${calY}`;
-  const first=new Date(calY,calM,1),startDow=(first.getDay()+6)%7,dim=new Date(calY,calM+1,0).getDate(),todayKey=dKey(new Date());
-  let html=['MO','DI','MI','DO','FR','SA','SO'].map(d=>`<div class="cal-dow">${d}</div>`).join('');
-  for(let i=0;i<startDow;i++) html+=`<div class="cal-day empty"></div>`;
-  for(let d=1;d<=dim;d++){
-    const k=`${calY}-${String(calM+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-    const isToday=k===todayKey, data=allDays[k]||{};
-    const exCnt=data.ex?Object.keys(data.ex).filter(x=>x.startsWith('ex_')&&data.ex[x]).length:0;
-    const hasCardio=data.ex?Object.keys(data.ex).some(x=>x.startsWith('cardio_')&&data.ex[x]):false;
-    let cls='cal-day';
-    if(isToday) cls+=' today';
-    if(exCnt>0) cls+=' had-gym';
-    if(hasCardio) cls+=' had-cardio';
-    html+=`<div class="${cls}" onclick="calClick('${k}')">
-      <div style="font-size:11px;font-weight:700">${d}</div>
-      ${exCnt>0?`<div class="cal-exc">${exCnt}×</div>`:''}
-      <div class="cal-cdot"></div>
-    </div>`;
-  }
-  document.getElementById('calGrid').innerHTML=html;
-}
-window.calClick=function(k){
-  const data=allDays[k],sum=document.getElementById('calSum');
-  if(!data){sum.style.display='none';return;}
-  const exCnt=data.ex?Object.keys(data.ex).filter(x=>x.startsWith('ex_')&&data.ex[x]).length:0;
-  const hasC=data.ex?Object.keys(data.ex).some(x=>x.startsWith('cardio_')&&data.ex[x]):false;
-  const rCnt=data.rules?Object.values(data.rules).filter(v=>v).length:0;
-  const fCnt=data.food?Object.values(data.food).filter(v=>v).length:0;
-  document.getElementById('calSumDate').textContent=k;
-  document.getElementById('calSumItems').innerHTML=`<span>💪 ${exCnt} Übungen</span><span>${hasC?'🏃 Cardio ✓':'—'}</span><span>⚡ ${rCnt}/12 Regeln</span><span>🥩 ${fCnt} Foods</span>`;
-  sum.style.display='block';
-};
-window.calNav=function(dir){ calM+=dir;if(calM<0){calM=11;calY--;}if(calM>11){calM=0;calY++;}loadCalendar(); };
-
-/* WEIGHT */
-window.saveWeight=async function(){
-  const val=parseFloat(document.getElementById('wInp').value);
-  if(!val||val<30||val>300){toast('❌ Ungültig');return;}
-  sSync('load');
-  try{
-    await set(ref(db,`weights/${today}`),{kg:val,date:today});
-    document.getElementById('wInp').value='';
-    loadWH(); sSync('ok'); toast(`✓ ${val} kg gespeichert`);
-    updWt(val);
-  }catch(e){sSync('err');}
-};
-async function loadWH(){
-  try{
-    const snap=await get(ref(db,'weights'));
-    const el=document.getElementById('wHistory');
-    if(!snap.exists()){el.innerHTML='<div style="color:#333;text-align:center;padding:14px;font-size:12px">Noch keine Einträge</div>';return;}
-    const entries=Object.values(snap.val()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
-    el.innerHTML=entries.map(e=>`<div class="w-entry"><span class="wd">${e.date}</span><span class="wkg">${e.kg} kg</span></div>`).join('');
-    if(entries.length>0) updWt(entries[0].kg);
-  }catch(e){}
-}
-function updWt(kg){
-  const el=document.getElementById('curWt');
-  if(el){el.textContent=kg+'kg';el.style.color=kg<110?'#39FF7A':'#FFB020';}
-}
-
-/* TRAINING HELPERS */
-window.selDay=function(i){dayIdx=i;renderTraining();};
-window.toggleAddEx=function(){document.getElementById('addExForm').classList.toggle('open');if(document.getElementById('addExForm').classList.contains('open'))document.getElementById('exName').focus();};
-window.addEx=function(){
-  const n=V('exName'),s=V('exSets');
-  if(!n)return;
-  if(!state.customEx) state.customEx=[];
-  state.customEx.push({id:Date.now().toString(36),n,s,di:dayIdx});
-  document.getElementById('exName').value='';document.getElementById('exSets').value='';
-  document.getElementById('addExForm').classList.remove('open');
-  renderTraining();saveDay();toast(`✓ ${n}`);
-};
-window.togEx=function(id){
-  const k=`ex_${dayIdx}_${id}`;
-  if(!state.ex) state.ex={};
-  state.ex[k]=!state.ex[k];
-  renderTraining();saveDay();
-  toast(state.ex[k]?'💪 Done!':'↩');
-};
-window.delEx=function(id){
-  state.customEx=(state.customEx||[]).filter(e=>e.id!==id);
-  if(state.ex) delete state.ex[`ex_${dayIdx}_${id}`];
-  renderTraining();saveDay();
-};
-window.toggleCardio=function(){
-  const k=`cardio_${dayIdx}`;
-  if(!state.ex) state.ex={};
-  state.ex[k]=!state.ex[k];
-  renderTraining();saveDay();
-  toast(state.ex[k]?'🏃 Cardio ✓ 🔥':'↩');
-};
-
-/* TABS */
-const TCOL={training:'#FF3333',essen:'#39FF7A',timing:'#FFB020',regeln:'#C040FF',kalender:'#3D9FFF',gewicht:'#3DDFFF'};
-window.tab=function(t){
-  document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));
-  document.querySelectorAll('.tb').forEach(b=>{b.classList.remove('on');b.style.cssText='';});
-  document.getElementById('pg-'+t).classList.add('on');
-  const btn=document.getElementById('tb-'+t);
-  btn.classList.add('on');
-  btn.style.background=TCOL[t];btn.style.color='#000';btn.style.borderColor=TCOL[t];
-  if(t==='kalender') loadCalendar();
-};
-
-/* TOAST */
-window.toast=function(msg){
-  const el=document.getElementById('toast');
-  el.textContent=msg;el.classList.add('show');
-  setTimeout(()=>el.classList.remove('show'),2200);
-};
-
-/* UTILS */
-function V(id){return document.getElementById(id).value.trim();}
-function N(id){return parseFloat(document.getElementById(id).value)||0;}
-
-/* ENTER shortcuts */
-document.addEventListener('keydown',e=>{
-  if(e.key==='Enter'){
-    if(['exName','exSets'].includes(document.activeElement.id)) window.addEx();
-    if(document.activeElement.id==='cfName') document.getElementById('cfKcal').focus();
-    if(document.activeElement.id==='ctName') window.addCustomTiming();
-  }
+const markers=DATA.map(s=>{
+  const big=s.max>=50, sz=big?34:28, cls=s.max>=150?"hpc":big?"dc":"";
+  const icon=L.divIcon({className:"",html:`<div class="pin ${cls}" style="width:${sz}px;height:${sz}px;background:${COLOR[s.op]}">${Math.round(s.max)}</div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2],popupAnchor:[0,-sz/2]});
+  const m=L.marker([s.lat,s.lon],{icon,title:s.n+" – "+s.op});
+  m.bindPopup(()=>popup(s),{maxWidth:340});
+  m.bindTooltip(`${esc(s.op)} · ${fmtKw(s.max)} kW`,{direction:"top",offset:[0,-sz/2]});
+  return m;
 });
 
-/* INIT */
-document.getElementById('hdrDate').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}).toUpperCase();
-loadAll();
-loadWH();
+// ---- UI
+const $=id=>document.getElementById(id);
+function renderChips(){
+  const gc={};DATA.forEach(s=>{if(state.ops.has(s.op)&&pwOk(s))gc[s.g]=(gc[s.g]||0)+1});
+  $("gemChips").innerHTML=GEMEINDEN.map(g=>`<button class="chip ${state.gem.has(g)?"on":""} ${gc[g]?"":"zero"}" data-g="${g}">${GEM_SHORT[g]||g}<span class="n">${gc[g]||0}</span></button>`).join("");
+  $("pwChips").innerHTML=PW.map(([k,l])=>`<button class="chip ${state.pw===k?"on":""}" data-pw="${k}">${l}</button>`).join("");
+}
+function renderOps(vis){
+  const base={},pts={};DATA.forEach(s=>{if(state.gem.has(s.g)&&pwOk(s)&&(!state.q||s.txt.includes(state.q))){base[s.op]=(base[s.op]||0)+1;pts[s.op]=(pts[s.op]||0)+s.np}});
+  const max=Math.max(1,...Object.values(base));
+  const list=OPS.filter(o=>base[o]).sort((a,b)=>(base[b]-base[a])||a.localeCompare(b,"de"));
+  $("ops").innerHTML=(list.length?list.map(o=>`<div class="op ${state.ops.has(o)?"":"off"}" data-op="${esc(o)}"><span class="sw" style="background:${COLOR[o]}"></span><div class="nm">${esc(o)}<div class="bar"><i style="width:${base[o]/max*100}%;background:${COLOR[o]}"></i></div></div><div class="ct">${base[o]} Standort${base[o]>1?"e":""}<br>${pts[o]||0} Punkte</div></div>`).join(""):'<div class="empty">Keine Ladestellen für diese Auswahl.</div>')
+   +`<div style="display:flex;gap:8px;padding:8px 8px 0"><button class="chip" id="opAll">Alle Betreiber</button><button class="chip" id="opNone">Keine</button></div>`;
+}
+function renderList(vis){
+  const l=vis.slice().sort((a,b)=>a.g.localeCompare(b.g,"de")||b.max-a.max||a.n.localeCompare(b.n,"de"));
+  $("list").innerHTML=l.length?l.map(s=>`<div class="item" data-i="${s.i}"><span class="dot" style="background:${COLOR[s.op]}"></span><div><div class="t">${esc(s.n)}</div><div class="s">${esc(s.op)} · ${esc(s.a)}</div></div><div class="r">${kwBadge(s)}<div class="s">${s.np}× · ${s.free} frei</div></div></div>`).join(""):'<div class="empty">Keine Ladestellen für diese Auswahl.<br>Hohenthurn hat laut ladestellen.at derzeit keine öffentliche Ladestelle.</div>';
+}
+let lastVis=[];
+function update(fit){
+  const vis=DATA.filter(visible);lastVis=vis;
+  cluster.clearLayers();cluster.addLayers(vis.map(s=>markers[s.i]));
+  $("sLoc").textContent=vis.length;
+  $("sPts").textContent=vis.reduce((a,s)=>a+s.np,0);
+  $("sOps").textContent=new Set(vis.map(s=>s.op)).size;
+  renderChips();renderOps(vis);renderList(vis);
+  if(fit&&vis.length){map.fitBounds(L.latLngBounds(vis.map(s=>[s.lat,s.lon])).pad(0.08),{maxZoom:15})}
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-g],[data-pw],[data-op],[data-i],[data-tab],#opAll,#opNone,#gAll,#csv,#toggle");if(!t)return;
+  if(t.dataset.g){const g=t.dataset.g;
+    // click = only this gemeinde; ctrl/shift-click = toggle
+    if(e.ctrlKey||e.metaKey||e.shiftKey){state.gem.has(g)?state.gem.delete(g):state.gem.add(g)}
+    else if(state.gem.size===1&&state.gem.has(g)){GEMEINDEN.forEach(x=>state.gem.add(x))}
+    else{state.gem.clear();state.gem.add(g)}
+    update(true);}
+  else if(t.id==="gAll"){GEMEINDEN.forEach(x=>state.gem.add(x));update(true)}
+  else if(t.dataset.pw){state.pw=t.dataset.pw;update(false)}
+  else if(t.dataset.op){const o=t.dataset.op;
+    if(e.ctrlKey||e.metaKey||e.shiftKey){state.ops.clear();state.ops.add(o)}
+    else state.ops.has(o)?state.ops.delete(o):state.ops.add(o);
+    update(false)}
+  else if(t.id==="opAll"){OPS.forEach(o=>state.ops.add(o));update(false)}
+  else if(t.id==="opNone"){state.ops.clear();update(false)}
+  else if(t.dataset.i){const s=DATA[+t.dataset.i];cluster.zoomToShowLayer(markers[s.i],()=>markers[s.i].openPopup());if(innerWidth<=820)$("panel").classList.remove("open")}
+  else if(t.dataset.tab){document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b===t));$("ops").hidden=t.dataset.tab!=="ops";$("list").hidden=t.dataset.tab!=="list"}
+  else if(t.id==="toggle"){$("panel").classList.toggle("open")}
+  else if(t.id==="csv"){
+    const head=["Gemeinde","Standort","Betreiber","Betreiber (voll)","Adresse","Lat","Lon","Ladepunkte","frei beim Export","max kW","Stecker"];
+    const rows=lastVis.map(s=>[s.g,s.n,s.op,s.of,s.a,s.lat,s.lon,s.np,s.free,s.max,[...new Set(s.p.flatMap(p=>p.c))].join(" / ")]);
+    const csv="﻿"+[head,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";")).join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="ladestellen_villach_umgebung.csv";document.body.appendChild(a);a.click();a.remove();
+  }
+});
+let qt;$("q").addEventListener("input",e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value.trim().toLowerCase();update(false)},120)});
+update(true);
 </script>
 </body>
 </html>
