@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oQp8Z4tXZN4Ch0PkRIB59W8tngAMxpkUgqo5RG+I5w0='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="format-detection" content="telephone=no">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Diesel Kalkulation – Trans-Oil</title>
@@ -225,10 +229,127 @@ body.deckL .lbl{margin:0 4px!important}
 body.deckL .tile{margin:0!important;padding:clamp(10px,1.8dvh,16px)}
 body.deckL footer{margin-top:4px}
 @media (min-width:980px){body.deckL .app{display:grid;align-content:center}}
+
+/* ===== LKW-Animation ===== */
+.ts-defs{position:absolute;width:0;height:0;overflow:hidden}
+.road{flex:0 0 auto;position:relative;height:clamp(52px,9dvh,104px);overflow:hidden;background:#fff;border-top:1px solid rgba(157,162,179,.35)}
+.road svg.scene{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}
+.scene .trk{cursor:pointer}
+.scene .trkhit{fill:transparent}
+#load .road{position:absolute;left:0;right:0;bottom:calc(44px + env(safe-area-inset-bottom));height:clamp(64px,13vh,130px);background:transparent;border:0}
+.loadhint{display:none}
+#privacy{position:fixed;inset:0;z-index:90;display:none;background:rgba(0,0,0,0);transition:background .9s ease;cursor:pointer;overflow:hidden}
+#privacy.show{display:block}
+#privacy.dark{background:#000}
+#privacy svg{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;overflow:visible}
+#privacy .rot{animation:tsspin .45s linear infinite;transform-box:fill-box;transform-origin:center}
+#privacy .pvhint{position:absolute;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));text-align:center;color:#9DA2B3;font-size:13px;font-weight:600;opacity:0;transition:opacity .6s .9s}
+#privacy.dark .pvhint{opacity:1}
+@keyframes tsspin{to{transform:rotate(360deg)}}
+body.deck .secbar{padding-top:2px}
+@media (prefers-reduced-motion:reduce){#privacy,#privacy .pvhint{transition:none}#privacy .rot{animation:none}}
+
+@media (max-height:820px) and (min-width:701px){body>.road{height:50px!important}}
+@media (max-height:760px) and (max-width:700px){
+ body>.road{height:44px!important}
+ .secbar{padding:2px 8px calc(3px + env(safe-area-inset-bottom))!important}
+ .secbar .sec{font-size:10.5px!important}
+ .tabs{padding:6px 12px 5px!important}
+ .tabs button{padding:4px 12px!important}
+ body.deck .wip div{padding:4px 10px!important;font-size:11.5px!important}
+ body.deck .wip b{font-size:11.5px!important}
+ .panel .card{padding:7px 10px!important;margin-bottom:6px!important}
+ .panel .lbl{margin-bottom:5px!important}
+ .panel .logo{height:40px!important;padding:4px!important}
+ .panel .field input{padding:6px 0!important}
+ .panel .field.big input{font-size:21px!important}
+ .panel .go{padding:11px!important;font-size:17px!important}
+}
+
+/* Sicherheitshinweis */
+.sec{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--dg)}
+.sec svg{color:currentColor}
+.sec.ok svg{color:#000}
+.secbar{flex:0 0 auto;text-align:center;padding:4px 8px calc(6px + env(safe-area-inset-bottom));background:#fff}
+#load .sec{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));justify-content:center;color:#9DA2B3}
+#load .sec.ok svg{color:#F7F635}
+footer .sec{display:flex;justify-content:center;margin-top:4px}
 </style>
 </head>
-<body>
-<div id="load">
+<body><svg class="ts-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><symbol id="ts-wheel" viewBox="-18 -18 36 36" overflow="visible">
+<circle r="17" fill="#141414"/><circle r="15.6" fill="none" stroke="#2a2a2a" stroke-width="1.4"/>
+<circle r="10.6" fill="#F7F635" stroke="#000" stroke-width="1"/><circle r="7.6" fill="none" stroke="#c9c81a" stroke-width="1"/>
+<g fill="#000"><circle cx="5.4" cy="0" r="1.15"/><circle cx="2.7" cy="4.68" r="1.15"/><circle cx="-2.7" cy="4.68" r="1.15"/><circle cx="-5.4" cy="0" r="1.15"/><circle cx="-2.7" cy="-4.68" r="1.15"/><circle cx="2.7" cy="-4.68" r="1.15"/></g>
+<circle r="3.2" fill="#6E7180" stroke="#000" stroke-width=".8"/><rect x="-1" y="-15.6" width="2" height="4" fill="#3a3a3a"/>
+</symbol><symbol id="ts-truck" viewBox="0 0 612 152" overflow="visible">
+<defs>
+<linearGradient id="tsTank" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffda8"/><stop offset=".28" stop-color="#F7F635"/><stop offset=".78" stop-color="#e8e722"/><stop offset="1" stop-color="#c9c81a"/></linearGradient>
+<linearGradient id="tsCab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffb7a"/><stop offset=".35" stop-color="#F7F635"/><stop offset="1" stop-color="#dcdb1e"/></linearGradient>
+<linearGradient id="tsChrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f5f8"/><stop offset=".45" stop-color="#9DA2B3"/><stop offset=".55" stop-color="#6E7180"/><stop offset="1" stop-color="#d4d6de"/></linearGradient>
+<linearGradient id="tsGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3d47"/><stop offset=".5" stop-color="#15161a"/><stop offset="1" stop-color="#2b2d35"/></linearGradient>
+</defs>
+<!-- ===== Auflieger (Tank) ===== -->
+<rect x="58" y="110" width="372" height="8" fill="#111"/>
+<rect x="24" y="26" width="406" height="84" rx="24" ry="42" fill="url(#tsTank)" stroke="#000" stroke-width="2"/>
+<rect x="44" y="33" width="370" height="6" rx="3" fill="#fff" opacity=".55"/>
+<rect x="34" y="92" width="388" height="10" rx="5" fill="#000" opacity=".08"/>
+<g stroke="#000" stroke-width="2" opacity=".16"><line x1="104" y1="27" x2="104" y2="109"/><line x1="186" y1="27" x2="186" y2="109"/><line x1="268" y1="27" x2="268" y2="109"/><line x1="350" y1="27" x2="350" y2="109"/></g>
+<g fill="#6E7180" stroke="#000" stroke-width=".8"><rect x="132" y="20" width="24" height="7" rx="2"/><rect x="214" y="20" width="24" height="7" rx="2"/><rect x="296" y="20" width="24" height="7" rx="2"/></g>
+<g stroke="#6E7180" stroke-width="2" fill="none"><line x1="118" y1="14" x2="372" y2="14"/><line x1="118" y1="14" x2="118" y2="27"/><line x1="178" y1="14" x2="178" y2="26"/><line x1="245" y1="14" x2="245" y2="26"/><line x1="312" y1="14" x2="312" y2="26"/><line x1="372" y1="14" x2="372" y2="27"/></g>
+<g stroke="#6E7180" stroke-width="2"><line x1="30" y1="34" x2="30" y2="118"/><line x1="40" y1="34" x2="40" y2="118"/><line x1="30" y1="46" x2="40" y2="46"/><line x1="30" y1="60" x2="40" y2="60"/><line x1="30" y1="74" x2="40" y2="74"/><line x1="30" y1="88" x2="40" y2="88"/><line x1="30" y1="102" x2="40" y2="102"/></g>
+<rect x="148" y="50" width="176" height="34" rx="4" fill="#F7F635" stroke="#000" stroke-width="2.6"/>
+<text x="236" y="75" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="23" letter-spacing="1" fill="#000">TRANS-OIL</text>
+<text x="236" y="96" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="8.5" fill="#000">www.trans-oil.com</text>
+<rect x="378" y="58" width="22" height="16" rx="1.5" fill="#F7F635" stroke="#000" stroke-width="1.6"/><line x1="378" y1="66" x2="400" y2="66" stroke="#000" stroke-width="1.2"/>
+<rect x="196" y="112" width="96" height="20" rx="2" fill="#F7F635" stroke="#000" stroke-width="1.6"/>
+<line x1="244" y1="112" x2="244" y2="132" stroke="#000" stroke-width="1.2"/><rect x="214" y="120" width="12" height="2.4" rx="1" fill="#000"/><rect x="262" y="120" width="12" height="2.4" rx="1" fill="#000"/>
+<rect x="292" y="123" width="76" height="5" fill="#F7F635" stroke="#000" stroke-width="1"/>
+<rect x="336" y="112" width="6" height="26" fill="#6E7180"/><rect x="332" y="136" width="14" height="4" rx="1" fill="#000"/>
+<path d="M58 118 h134 v-6 h-134z" fill="#000"/>
+<path d="M62 118 a20 20 0 0 1 40 0 M102 118 a20 20 0 0 1 40 0 M142 118 a20 20 0 0 1 40 0" fill="none" stroke="#000" stroke-width="3"/>
+<rect x="44" y="118" width="7" height="24" rx="1" fill="#000"/>
+<rect x="16" y="126" width="20" height="7" rx="1.5" fill="#000"/>
+<rect x="14" y="114" width="7" height="10" rx="1.5" fill="#d33"/><rect x="14" y="108" width="7" height="5" rx="1" fill="#F7F635" stroke="#000" stroke-width=".6"/>
+<!-- ===== Zugmaschine ===== -->
+<rect x="404" y="116" width="190" height="8" fill="#111"/>
+<rect x="412" y="108" width="52" height="8" rx="1" fill="#6E7180" stroke="#000" stroke-width=".8"/>
+<path d="M416 120 a24 24 0 0 1 48 0" fill="none" stroke="#000" stroke-width="5"/>
+<rect x="470" y="112" width="46" height="20" rx="6" fill="url(#tsChrome)" stroke="#6E7180" stroke-width="1"/><line x1="482" y1="112" x2="482" y2="132" stroke="#6E7180" stroke-width="1"/><line x1="504" y1="112" x2="504" y2="132" stroke="#6E7180" stroke-width="1"/>
+<rect x="480" y="24" width="7" height="90" rx="2" fill="url(#tsChrome)" stroke="#6E7180" stroke-width=".8"/><rect x="479" y="20" width="9" height="7" rx="1.5" fill="#6E7180"/>
+<path d="M492 124 V34 Q492 16 510 15 H578 Q594 15 596 32 L598 104 Q598 124 586 124 Z" fill="url(#tsCab)" stroke="#000" stroke-width="2"/>
+<path d="M496 15 Q500 8 512 8 H582 Q592 8 594 15 Z" fill="#F7F635" stroke="#000" stroke-width="1.6"/>
+<rect x="574" y="10" width="26" height="6" rx="2" fill="#111"/>
+<rect x="503" y="26" width="30" height="24" rx="3" fill="url(#tsGlass)"/>
+<path d="M546 24 H588 Q592 24 592 30 V60 H548 Q544 60 544 56 V28 Q544 24 546 24 Z" fill="url(#tsGlass)"/>
+<path d="M550 28 L572 28 L556 56 L550 56 Z" fill="#fff" opacity=".08"/>
+<line x1="568" y1="24" x2="566" y2="60" stroke="#000" stroke-width="1.4"/>
+<path d="M592 24 Q597 26 597 34 V62 L592 62 Z" fill="#000" opacity=".75"/>
+<rect x="541" y="21" width="51" height="98" rx="5" fill="none" stroke="#000" stroke-width="1.3" opacity=".45"/>
+<rect x="547" y="70" width="12" height="3" rx="1" fill="#000"/>
+<polygon points="492,82 506,82 540,122 526,122" fill="#000"/><polygon points="514,82 528,82 562,122 548,122" fill="#000"/>
+<polygon points="540,82 598,82 598,90 547,90" fill="#000"/>
+<text x="518" y="68" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="9" fill="#000">TRANS-OIL</text>
+<rect x="592" y="64" width="7" height="34" rx="1" fill="#111"/><g stroke="#6E7180" stroke-width="1"><line x1="593" y1="70" x2="598" y2="70"/><line x1="593" y1="76" x2="598" y2="76"/><line x1="593" y1="82" x2="598" y2="82"/><line x1="593" y1="88" x2="598" y2="88"/></g>
+<rect x="588" y="100" width="12" height="8" rx="2" fill="#fff" stroke="#000" stroke-width="1"/><rect x="595" y="101.5" width="4" height="5" rx="1" fill="#F7F635"/>
+<rect x="576" y="110" width="26" height="14" rx="3" fill="#111"/>
+<line x1="592" y1="34" x2="604" y2="32" stroke="#000" stroke-width="2"/><rect x="602" y="24" width="6" height="26" rx="2.5" fill="#111"/>
+<rect x="552" y="120" width="20" height="3" rx="1" fill="#6E7180"/><rect x="554" y="128" width="18" height="3" rx="1" fill="#6E7180"/>
+<path d="M534 122 a26 26 0 0 1 52 0" fill="none" stroke="#000" stroke-width="5"/>
+<g fill="#F7F635" stroke="#000" stroke-width=".6"><rect x="520" y="10.5" width="6" height="3" rx="1"/><rect x="540" y="10.5" width="6" height="3" rx="1"/><rect x="560" y="10.5" width="6" height="3" rx="1"/></g>
+</symbol><symbol id="ts-station" viewBox="0 0 300 152" overflow="visible">
+<rect x="-6" y="146" width="300" height="5" fill="#9DA2B3" opacity=".45"/>
+<rect x="40" y="40" width="9" height="108" fill="#F7F635" stroke="#000" stroke-width="1.5"/><rect x="200" y="40" width="9" height="108" fill="#F7F635" stroke="#000" stroke-width="1.5"/>
+<g><rect x="96" y="96" width="24" height="52" rx="2" fill="#F7F635" stroke="#000" stroke-width="1.5"/><rect x="100" y="102" width="16" height="11" rx="1" fill="#111"/><rect x="101" y="118" width="6" height="8" rx="1" fill="#000"/><path d="M120 108 q10 4 8 22" fill="none" stroke="#000" stroke-width="1.6"/></g>
+<g><rect x="150" y="96" width="24" height="52" rx="2" fill="#F7F635" stroke="#000" stroke-width="1.5"/><rect x="154" y="102" width="16" height="11" rx="1" fill="#111"/><rect x="155" y="118" width="6" height="8" rx="1" fill="#000"/><path d="M174 108 q10 4 8 22" fill="none" stroke="#000" stroke-width="1.6"/></g>
+<rect x="0" y="18" width="250" height="22" rx="1" fill="#F7F635" stroke="#000" stroke-width="2"/>
+<rect x="3" y="40" width="244" height="4" fill="#000" opacity=".18"/>
+<text x="125" y="34" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="13" letter-spacing="1" fill="#000">TRANS-OIL</text>
+<rect x="268" y="52" width="6" height="96" fill="#6E7180"/>
+<rect x="252" y="6" width="38" height="52" rx="5" fill="#F7F635" stroke="#000" stroke-width="1.8"/>
+<path d="M271 14 q-9 10 -9 16 a9 9 0 0 0 18 0 q0 -6 -9 -16z" fill="none" stroke="#000" stroke-width="3"/>
+<text x="271" y="53" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="5.6" fill="#000">TRANS-OIL</text>
+</symbol></defs></svg>
+<div id="load"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="road " aria-label="Trans-Oil Tank-LKW. Antippen für Sichtschutz." role="button" tabindex="0"></div>
   <video id="vid" muted playsinline autoplay loop preload="auto">
   </video>
   <div class="fb"><div class="fdrop"></div><div class="brand"><b>TRANS</b><span>OIL</span></div></div>
@@ -274,7 +395,11 @@ body.deckL footer{margin-top:4px}
   <div id="tip"></div>
 </div>
 </div>
+<div class="road bottom" aria-label="Trans-Oil Tank-LKW. Antippen für Sichtschutz." role="button" tabindex="0"></div>
+<div class="secbar"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div></div>
 <script>
+if(window.top!==window.self){try{window.top.location=window.location.href;}catch(e){document.documentElement.style.display='none';}}
+
 /*CALC-START*/
 const FACT = { // aus THG-Hilfe und ETS2
   E_FAME:33, E_ETH:21, E_HVO:34, E_DK:36, E_OK:32, G_DK:95.1, G_OK:93.3,
@@ -645,6 +770,120 @@ document.querySelectorAll('a.tile,a.back').forEach(a=>a.addEventListener('click'
   // Eingabefeld fokussiert: Eingabe-Tab zeigen
   p1.addEventListener('focusin',()=>{if(panels[0].p.getAttribute('aria-hidden')==='true')go(0);});
 })();
+
+// ===== LKW-Animation: Straße läuft unter dem LKW, Stopp an Tankstellen =====
+(function(){
+  const RMt=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const NS='http://www.w3.org/2000/svg',H=170,VMAX=250,ACC=170,WHEELS=[82, 122, 162, 440, 560];
+  const TRUCK_G='<g class="trk"><use href="#ts-truck" width="612" height="152"/><g transform="translate(82,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g><g transform="translate(122,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g><g transform="translate(162,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g><g transform="translate(440,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g><g transform="translate(560,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g></g>';
+  function el(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;}
+  const scenes=[];
+  function Scene(host,dark){
+    this.host=host;this.dark=dark;this.o=0;this.v=VMAX;this.state='drive';this.wait=0;this.acc=ACC;this.park=false;
+    const s=el('svg',{class:'scene',preserveAspectRatio:'xMidYMax meet','aria-hidden':'true'});this.svg=s;
+    const c=dark?{hill:'#6E7180',hillO:'.22',rail:'#6E7180',road:'#2a2b30',dash:'#9DA2B3',edge:'#6E7180'}:{hill:'#9DA2B3',hillO:'.22',rail:'#9DA2B3',road:'#6E7180',dash:'#ffffff',edge:'#9DA2B3'};
+    this.hills=el('g',{});this.rail=el('g',{});this.dash=el('g',{});this.st=el('g',{});
+    this.roadR=el('rect',{y:140,height:30,fill:c.road});this.edge=el('rect',{y:140,height:2,fill:c.edge});
+    s.append(this.hills,this.st,this.rail,this.roadR,this.edge,this.dash);
+    this.c=c;
+    this.shadow=el('ellipse',{ry:4,fill:'#000',opacity:dark?'.5':'.25'});s.appendChild(this.shadow);
+    this.tg=el('g',{});this.tg.innerHTML=TRUCK_G;s.appendChild(this.tg);
+    this.hit=el('rect',{class:'trkhit',x:10,y:0,width:600,height:160});this.tg.appendChild(this.hit);
+    this.rots=[...this.tg.querySelectorAll('.rot')];
+    host.appendChild(s);this.stations=[];this.resize();
+    const open=e=>{e.preventDefault();openPrivacy(this);};
+    host.addEventListener('click',open);host.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')open(e);});
+    scenes.push(this);
+  }
+  Scene.prototype.resize=function(){
+    const r=this.host.getBoundingClientRect();if(!r.height)return;
+    const W=Math.max(1000,Math.round(H*r.width/r.height));if(W===this.W)return;this.W=W;
+    this.svg.setAttribute('viewBox','0 0 '+W+' '+H);this.roadR.setAttribute('width',W);this.edge.setAttribute('width',W);
+    this.tx=Math.round(Math.max(24,W*0.5-466));this.stopX=this.tx+612;
+    this.tg.setAttribute('transform','translate('+this.tx+',10)');this.shadow.setAttribute('cx',this.tx+310);this.shadow.setAttribute('cy',161);this.shadow.setAttribute('rx',300);
+    const fill=(g,period,make)=>{g.innerHTML='';for(let x=-period;x<W+period*2;x+=period)g.appendChild(make(x));};
+    fill(this.hills,600,x=>el('path',{d:`M${x} 140 C${x+80} 96 ${x+150} 92 ${x+230} 118 S${x+360} 82 ${x+450} 106 S${x+560} 126 ${x+600} 140 Z`,fill:this.c.hill,opacity:this.c.hillO}));
+    fill(this.rail,64,x=>{const g=el('g',{});g.append(el('rect',{x:x,y:126,width:64,height:4,fill:this.c.rail}),el('rect',{x:x+30,y:126,width:3,height:14,fill:this.c.rail}));return g;});
+    fill(this.dash,90,x=>el('rect',{x:x,y:157,width:44,height:3,rx:1.5,fill:this.c.dash}));
+    if(!this.stations.length)this.stations=[{x:this.o+this.stopX+W*0.75}];
+    this.render();
+  };
+  Scene.prototype.nextStation=function(){const last=this.stations[this.stations.length-1];this.stations.push({x:last.x+this.W*(1.7+Math.random()*0.9)+900});};
+  Scene.prototype.arriveIn=function(ms){ // in ms an der Tankstelle ankommen und stehen bleiben
+    const T=Math.max(.6,ms/1000),tb=Math.min(1.1,T*0.45);this.acc=VMAX/tb;this.v=VMAX;this.state='drive';this.park=true;
+    const d0=VMAX*(T-tb)+VMAX*tb/2;this.stations=[{x:this.o+this.stopX+d0}];this.render();};
+  Scene.prototype.parkNow=function(){this.stations=[{x:this.o+this.stopX}];this.v=0;this.state='wait';this.wait=Infinity;this.render();};
+  Scene.prototype.step=function(dt){
+    const nx=this.stations.find(s=>!s.done);
+    if(this.state==='wait'){this.wait-=dt;if(this.wait<=0){this.state='drive';this.acc=ACC;this.nextStation();}}
+    else if(nx){const d=nx.x-this.o-this.stopX,brake=this.v*this.v/(2*this.acc);
+      if(d<=brake+0.5){this.v=Math.sqrt(Math.max(0,2*this.acc*Math.max(0,d)));if(d<=0.6||this.v<4){this.o=nx.x-this.stopX;this.v=0;nx.done=true;this.state='wait';this.wait=this.park?Infinity:3;}}
+      else this.v=Math.min(VMAX,this.v+this.acc*dt);}
+    this.o+=this.v*dt;
+    this.stations=this.stations.filter(s=>s.x-this.o>-400||!s.done);
+    this.render();
+  };
+  Scene.prototype.render=function(){
+    const o=this.o,m=(p,f)=>-((o*f)%p);
+    this.hills.setAttribute('transform','translate('+m(600,.18)+',0)');
+    this.rail.setAttribute('transform','translate('+m(64,.85)+',0)');
+    this.dash.setAttribute('transform','translate('+m(90,1)+',0)');
+    let h='';for(const s of this.stations){const x=s.x-o;if(x>-320&&x<this.W+20)h+=`<use href="#ts-station" x="${x.toFixed(1)}" y="-17" width="300" height="152"/>`;}
+    if(h!==this._h){this.st.innerHTML=h;this._h=h;}
+    const a='rotate('+((o/17)*57.2958%360).toFixed(1)+')';this.rots.forEach(r=>r.setAttribute('transform',a));
+  };
+  // Szenen anlegen
+  document.querySelectorAll('.road').forEach(h=>{const sc=new Scene(h,!!h.closest('#load'));h._scene=sc;});
+  const loadSc=scenes.find(s=>s.dark);
+  // Ladebildschirm: LKW kommt genau am Ende an der Tankstelle an
+  if(loadSc){
+    if(typeof loader==='function'){const orig=loader;loader=function(ms,from){loadSc.arriveIn(ms);return orig(ms,from);};}
+    loadSc.arriveIn(3000);
+  }
+  if(RMt){scenes.forEach(s=>s.parkNow());}
+  else{
+    let last=performance.now();
+    (function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+      if(!document.hidden)for(const s of scenes){const L=s.host.closest('#load');if(L&&L.classList.contains('hide'))continue;s.step(dt);}
+      requestAnimationFrame(loop);})(last);
+  }
+  addEventListener('resize',()=>scenes.forEach(s=>s.resize()));
+  // ===== Sichtschutz: LKW fährt nach vorne und füllt den Bildschirm =====
+  const pv=document.createElement('div');pv.id='privacy';pv.setAttribute('role','button');pv.setAttribute('aria-label','Sichtschutz. Antippen zum Zurückkehren.');
+  pv.innerHTML='<svg viewBox="0 0 612 160" preserveAspectRatio="xMidYMid meet">'+TRUCK_G+'</svg><div class="pvhint">Sichtschutz aktiv · Antippen zum Zurückkehren</div>';
+  document.body.appendChild(pv);const pvs=pv.querySelector('svg');let pvFrom=null,busy=false;
+  function openPrivacy(sc){
+    if(busy||pv.classList.contains('show'))return;busy=true;
+    const r=sc.tg.getBoundingClientRect(),hr=sc.hit.getBoundingClientRect();const box=hr.width?hr:r;
+    pvFrom=sc;pvs.style.width=box.width+'px';pvs.style.height=(box.width*160/612)+'px';
+    const top=box.bottom-box.width*160/612;
+    const from=`translate(${box.left}px,${top}px) scale(1)`;
+    const s=Math.max(innerHeight*1.12/(box.width*160/612),innerWidth*1.05/(box.width*0.55));
+    const lx=236/612*box.width,ly=67/160*(box.width*160/612);
+    const to=`translate(${innerWidth/2-lx*s}px,${innerHeight/2-ly*s}px) scale(${s})`;
+    pv.classList.add('show');void pv.offsetWidth;pv.classList.add('dark');sc.tg.style.opacity=0;
+    if(RMt){pvs.style.transform=to;busy=false;return;}
+    const a=pvs.animate([{transform:from},{transform:`translate(${(box.left+innerWidth/2-lx*s)/2}px,${(top+innerHeight/2-ly*s)/2-20}px) scale(${(1+s)/2.6})`,offset:.55},{transform:to}],{duration:1300,easing:'cubic-bezier(.55,0,.25,1)',fill:'forwards'});
+    a.onfinish=()=>{pvs.style.transform=to;busy=false;};
+  }
+  function closePrivacy(){
+    if(busy||!pv.classList.contains('show'))return;busy=true;const sc=pvFrom;
+    const box=sc.hit.getBoundingClientRect();const top=box.bottom-box.width*160/612;const to=`translate(${box.left}px,${top}px) scale(1)`;
+    pv.classList.remove('dark');
+    const done=()=>{pv.classList.remove('show');sc.tg.style.opacity=1;busy=false;};
+    if(RMt){done();return;}
+    const a=pvs.animate([{transform:pvs.style.transform},{transform:to}],{duration:900,easing:'cubic-bezier(.45,0,.2,1)',fill:'forwards'});
+    a.onfinish=done;
+  }
+  pv.addEventListener('click',closePrivacy);
+  addEventListener('keydown',e=>{if(e.key==='Escape')closePrivacy();});
+})();
+
+// Sicherheitshinweis: zeigt nur, was wirklich zutrifft
+(function(){const https=location.protocol==='https:';
+  const gh=/\.github\.io$/i.test(location.hostname);
+  const txt=https?(gh?'Sicher gehostet über GitHub · HTTPS-verschlüsselt':'HTTPS-verschlüsselt'):(location.protocol==='file:'?'Lokale Datei':'Unverschlüsselte Verbindung');
+  document.querySelectorAll('.sec').forEach(e=>{e.querySelector('span').textContent=txt;e.classList.toggle('ok',https);e.querySelector('svg').style.display=https?'':'none';e.title=https?(gh?'Die Seite wird über GitHub Pages aus einem GitHub-Repository ausgeliefert, per HTTPS verschlüsselt. ':'Verbindung per HTTPS verschlüsselt. ')+'Strenge Content-Security-Policy aktiv, keine externen Skripte.':'';});})();
 </script>
 </body>
 </html>
