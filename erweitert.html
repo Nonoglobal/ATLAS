@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trans-Oil Dieselpreis-Rechner</title>
+<style>
+:root{color-scheme:light;--green:#00463c;--lime:#e6f5c8;--ink:#14201d;--mute:#5a6a66;--line:#dfe6e3;--card:#f5f8f6;--yellow:#fff8d6;--orange:#ffe1c7;--coral:#d9472f}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--green);color:#fff;padding:18px 20px}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;color:#cfe3dc;font-size:14px}
+.best{margin-top:12px;display:inline-block;background:var(--lime);color:var(--green);border-radius:8px;padding:8px 14px;font-weight:600}
+main{padding:16px 20px 40px;max-width:1600px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+button{font:inherit;border:1px solid var(--green);background:#fff;color:var(--green);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--green);color:#fff}
+button.x{border:none;color:var(--mute);padding:0 4px;font-size:16px}
+.hint{color:var(--mute);font-size:13px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th.l,td.l{text-align:left}
+.lbl{position:sticky;left:0;background:#fff;text-align:left;font-weight:500;min-width:200px;z-index:1}
+.unit{color:var(--mute);font-size:12px;text-align:left;min-width:60px}
+tr.sec td{background:var(--green);color:#fff;font-weight:600;text-align:left}
+tr.sec td.lbl{background:var(--green)}
+tr.total td{background:var(--lime);font-weight:700;color:var(--green)}
+tr.total td.lbl{background:var(--lime)}
+thead th{background:var(--card);position:sticky;top:0}
+input,select{font:inherit;width:110px;padding:3px 5px;border:1px solid #d8d2a8;border-radius:4px;background:var(--yellow);text-align:right}
+input.t,select{text-align:left}
+select[data-ov]{width:160px}
+input.dev{background:var(--orange);border-color:#e9a66b}
+input::placeholder{color:#9a957a}
+td.rank1{color:#fff;background:var(--green)!important}
+details{margin-top:22px;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600;color:var(--green)}
+.params{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:6px 24px;margin-top:10px}
+.params label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.params .ro{min-width:110px;text-align:right;padding-right:6px}
+small.u{color:var(--mute);min-width:56px}
+h3{margin:14px 0 4px;font-size:15px}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dieselpreis-Rechner</h1>
+  <p>Angebotsrechner Spotpreise · alle Preise je Liter · gelb = Eingabe, orange = Abweichung vom Standardwert</p>
+  <div class="best" id="best">Spotpreis eingeben, dann erscheint der Angebotspreis.</div>
+</header>
+<main>
+  <div class="bar">
+    <button class="primary" id="add">+ Angebot</button>
+    <button id="reset">Alles auf Excel-Werte zurücksetzen</button>
+    <span class="hint">Zahlen mit Komma oder Punkt. Prozent als Prozent eingeben (6,6 = 6,6 %). Leeres Feld = Standardwert aus „Kraftstoffe“ bzw. „Parameter“. Eingaben bleiben in diesem Browser gespeichert.</span>
+  </div>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details id="pdet">
+    <summary>Parameter (gelten für alle Angebote)</summary>
+    <div class="params" id="params"></div>
+    <h3>Ziele KVO 2012</h3>
+    <div class="scroll" style="max-width:420px"><table id="ziele"></table></div>
+    <h3>Faktoren aus den offiziellen Berechnungshilfen</h3>
+    <div class="params" id="faktoren"></div>
+  </details>
+
+  <details>
+    <summary>Kraftstoffe (Standardwerte je Sorte)</summary>
+    <p class="note">Jede Zeile ist eine Kraftstoffsorte. Sie ist dann oben im Feld „Produkt“ auswählbar.</p>
+    <div class="bar"><button id="addFuel">+ Kraftstoff</button></div>
+    <div class="scroll"><table id="fuels"></table></div>
+  </details>
+  <p class="note">Rechenweg wie in Diesel_Kalkulation.xlsx (Blatt „Übersicht“ und „Rechenkern“). Paritätsrechner und Matrix sind hier nicht enthalten.</p>
+</main>
+
+<script>
+/*CALC-START*/
+const FACT = { // aus THG-Hilfe und ETS2
+  E_FAME:33, E_ETH:21, E_HVO:34, E_DK:36, E_OK:32, G_DK:95.1, G_OK:93.3,
+  EF_DK:0.0026395, EF_FAME:0.0024368, EF_HVO:0.0026729, EF_OK:0.002346, EF_ETH:0.0015353
+};
+const ZIELE = [[2023,.06,.002],[2024,.07,.002],[2025,.075,.01],[2026,.08,.01],[2027,.09,.01],[2028,.10,.01],[2029,.11,.01],[2030,.13,.035]];
+const BASIS = ['€/l','€/m³','€/t','Platts + Prämie €/t'];
+
+function zielFor(year){const r=ZIELE.find(z=>z[0]===year);return r?r[1]:NaN;} // INDEX/MATCH exakt
+function q6For(year){let v=NaN;for(const z of ZIELE){if(z[0]<=year)v=z[2];}return v;} // LOOKUP
+const has=v=>v!==null&&v!==undefined&&v!=='';
+const num=v=>has(v)&&!isNaN(v)?Number(v):0; // Excel N()
+
+// Ein Angebot durchrechnen (Übersicht + Rechenkern-Spalte)
+function calcOffer(o, P, fuels){
+  const r={};
+  const fuel=fuels.find(f=>f.name===o.produkt);
+  const ok=has(o.lieferant)&&has(o.produkt);
+  r.art=fuel?(fuel.art||''):'';
+  const pick=(key)=>{ if(!ok) return ''; if(has(o.ov[key])) return o.ov[key]; return fuel?(has(fuel[key])?fuel[key]:0):''; };
+  r.dichte=pick('dichte');
+  r.basis=(!ok||!has(o.spot))?'':(()=>{const S=Number(o.spot),d=num(r.dichte);switch(o.einheit){
+      case '€/l':return S; case '€/m³':return S/1000; case '€/t':return S*d/1000; default:return (S+num(o.praemie))*d/1000;}})();
+  r.fame=pick('fame');r.hvo=pick('hvo');r.eth=pick('eth');r.adv=pick('adv');
+  r.thgArt=pick('thgArt');r.thgMind=pick('thgMind');r.bioEm=pick('bioEm');
+  r.fracht=!ok?'':(has(o.ov.fracht)?o.ov.fracht:P.fracht);
+  r.pnr=ok?P.pnr:'';
+  r.moest=pick('moest');r.marge=pick('marge');
+  r.aktiv=typeof r.basis==='number'&&isFinite(r.basis);
+  // Rechenkern
+  const k={spot:num(r.basis),fame:num(r.fame),hvo:num(r.hvo),eth:num(r.eth),adv:num(r.adv),
+    thgArt:''+(r.thgArt??''),thgMind:num(r.thgMind),bioEm:num(r.bioEm),fracht:num(r.fracht),
+    moest:num(r.moest),marge:num(r.marge),pnr:P.pnr,co2:P.co2,p5:P.p5,p6:P.p6,p7:P.p7,ziel:zielFor(P.jahr)};
+  const F=FACT, art=r.art, REF=P.ref, Q6=q6For(P.jahr);
+  const volDK=art==='Diesel'?1-k.fame-k.hvo:0;
+  const volOK=art==='Benzin'?1-k.eth:0;
+  const eF=k.fame*F.E_FAME,eH=k.hvo*F.E_HVO,eE=k.eth*F.E_ETH,eDK=volDK*F.E_DK,eOK=volOK*F.E_OK;
+  const eBio=eF+eH+eE,eFos=eDK+eOK,eGes=eBio+eFos;
+  const sGF=eDK*F.G_DK+eOK*F.G_OK;
+  const bioAng=k.thgArt==='THG %'?(eBio>0?((1-k.thgMind)*REF*eGes-sGF)/eBio:0):k.bioEm;
+  const realEF=eGes>0?(sGF+bioAng*eBio)/eGes:0;
+  const thgReal=eGes>0?1-realEF/REF:0;
+  const thgDelta=(sGF+bioAng*eBio-eGes*REF*(1-k.ziel))/1000;
+  const u5=art==='Diesel'?P.q5d*eDK-eF-eH:(art==='Benzin'?P.q5b*eOK-eE:0);
+  const s6=Q6*eFos-k.adv*(art==='Benzin'?F.E_ETH:F.E_FAME);
+  const gut=P.gut==='ja';
+  const a5=k.p5*Math.max(0,u5), a6=k.p6*(gut?s6:Math.max(0,s6)), a7=k.p7*(gut?thgDelta:Math.max(0,thgDelta));
+  const hvoNein=P.hvored==='Nein';
+  const etsFos=volDK*1000*F.EF_DK+volOK*1000*F.EF_OK+(hvoNein?k.hvo*1000*F.EF_HVO:0);
+  const etsBio=k.fame*1000*F.EF_FAME+k.eth*1000*F.EF_ETH+(hvoNein?0:k.hvo*1000*F.EF_HVO);
+  const etsGes=etsFos+etsBio;
+  const round=(x,n)=>Math.round(x*10**n)/10**n;
+  const spezEF=round(etsGes/1000,7), fosAnt=etsGes>0?round(etsFos/etsGes*100,4):0;
+  const fosEm=1000*spezEF*fosAnt/100, co2Auf=k.co2*fosEm;
+  const ek=k.spot+(a5+a6+a7)/1000;
+  const preis=ek+k.fracht+co2Auf/1000+k.pnr+k.moest+k.marge;
+  Object.assign(r,{bioAng,thgReal,a5:a5/1000,a6:a6/1000,a7:a7/1000,einkauf:ek,co2:co2Auf/1000,preis,kernPreis:preis});
+  if(!r.aktiv){for(const x of ['bioAng','thgReal','a5','a6','a7','einkauf','co2','preis'])r[x]='';}
+  return r;
+}
+function calcAll(state){
+  const res=state.offers.map(o=>calcOffer(o,state.params,state.fuels));
+  const prices=res.filter(r=>r.aktiv).map(r=>r.preis);
+  res.forEach(r=>{r.rang=r.aktiv?1+prices.filter(p=>p<r.preis).length:'';});
+  return res;
+}
+/*CALC-END*/
+
+const DEFAULT_STATE={
+  params:{jahr:2026,co2:55,p7:120,p6:15,p5:2,q5d:.063,q5b:.034,ref:94.1,gut:'ja',hvored:'Ja',pnr:.01,fracht:0},
+  fuels:[
+    {name:'B7',art:'Diesel',dichte:.845,fame:.066,hvo:0,eth:0,adv:0,thgArt:'gCO2/MJ',thgMind:.032,bioEm:29,moest:.33,marge:.02},
+    {name:'B0',art:'Diesel',dichte:.845,fame:0,hvo:0,eth:0,adv:0,thgArt:'gCO2/MJ',thgMind:0,bioEm:29,moest:.425,marge:.0221},
+    {name:'B7 ADV',art:'Diesel',dichte:.845,fame:.066,hvo:0,eth:0,adv:.066,thgArt:'THG %',thgMind:.043,bioEm:12.149,moest:.33,marge:.02},
+    {name:'B7 HVO',art:'Diesel',dichte:.845,fame:0,hvo:.066,eth:0,adv:0,thgArt:'THG %',thgMind:.04822,bioEm:6.594,moest:.33,marge:.02},
+    {name:'B7 POLAR',art:'',dichte:'',fame:'',hvo:0,eth:0,adv:0,thgArt:'gCO2/MJ',thgMind:.032,bioEm:29,moest:.33,marge:.02},
+    {name:'B0 POLAR',art:'',dichte:'',fame:'',hvo:0,eth:0,adv:0,thgArt:'gCO2/MJ',thgMind:0,bioEm:29,moest:.425,marge:.0221}
+  ],
+  offers:[
+    {lieferant:'Gunvor',produkt:'B7 ADV',einheit:'€/l',spot:'',praemie:'',ov:{fame:.066,hvo:0,eth:0,adv:.066,thgMind:.043,bioEm:12.15,moest:.382,marge:.0151}},
+    {lieferant:'Petrol',produkt:'B7',einheit:'€/l',spot:'',praemie:'',ov:{fame:.0671,hvo:0,eth:0,adv:0,thgMind:.0327,bioEm:29.2,moest:.382,marge:.0073}},
+    {lieferant:'Petrol',produkt:'B0',einheit:'€/l',spot:'',praemie:'',ov:{fame:0,hvo:0,eth:0,adv:0,bioEm:0,moest:.425,marge:.0078}},
+    {lieferant:'San Marco',produkt:'B7',einheit:'€/l',spot:'',praemie:'',ov:{fame:.069,hvo:0,eth:0,adv:0,bioEm:33.285,moest:.382,marge:.0071}},
+    {lieferant:'Ludoil',produkt:'B7',einheit:'€/l',spot:'',praemie:'',ov:{fame:.069,hvo:0,eth:0,adv:0,moest:.382,marge:.0073}},
+    {lieferant:'Ludoil',produkt:'B0',einheit:'€/l',spot:'',praemie:'',ov:{fame:0,hvo:0,eth:0,adv:0,moest:.425,marge:.0092}},
+    {lieferant:'',produkt:'B7 POLAR',einheit:'€/l',spot:'',praemie:'',ov:{fame:.0671,hvo:0,eth:0,adv:0,thgMind:.0327,bioEm:29.2,moest:.382,marge:.0056}},
+    {lieferant:'',produkt:'B0 POLAR',einheit:'€/l',spot:'',praemie:'',ov:{fame:0,hvo:0,eth:0,adv:0,bioEm:0,moest:.425,marge:.0032}}
+  ]
+};
+const KEY='transoil-dieselrechner-v1';
+let state;
+state=null;try{localStorage.removeItem(KEY);}catch(e){}
+if(!state)state=structuredClone(DEFAULT_STATE);
+const save=()=>{};
+
+// Zahlen lesen/schreiben (deutsch)
+function parseNum(s){s=String(s).trim().replace(/\s/g,'');if(s==='')return '';if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=Number(s);return isNaN(n)?'':n;}
+function fmt(v,d){if(v===''||v===null||v===undefined||!isFinite(v))return '';return Number(v).toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function fmtIn(v,pct){if(!has(v))return '';const x=pct?v*100:v;return String(+x.toPrecision(10)).replace('.',',');}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// Tabellenzeilen: [Label, Einheit, Typ, Schlüssel, Nachkommastellen, Prozent?]
+const ROWS=[
+  ['sec','01  BASISPREIS'],
+  ['in','Lieferant','','text','lieferant'],
+  ['in','Produkt','','produkt','produkt'],
+  ['out','Kraftstoffart','','art','art'],
+  ['in','Preisbasis','','einheit','einheit'],
+  ['in','Spotpreis bzw. Platts','lt. Basis','num','spot'],
+  ['in','Prämie (nur Platts)','€/t','num','praemie'],
+  ['ov','Dichte','kg/l','dichte',3,false],
+  ['out','Basispreis','€/l','basis',4],
+  ['sec','02  BIO, THG & KVO'],
+  ['ov','FAME-Anteil','Vol-%','fame',2,true],
+  ['ov','HVO-Anteil','Vol-%','hvo',2,true],
+  ['ov','Ethanol-Anteil','Vol-%','eth',2,true],
+  ['ov','Advanced-Anteil (§6)','Vol-%','adv',2,true],
+  ['ovsel','THG-Angabe des Lieferanten','','thgArt'],
+  ['ov','THG-Minderung lt. Lieferant','%','thgMind',2,true],
+  ['ov','Bio-Emissionswert','gCO2/MJ','bioEm',3,false],
+  ['out','Bio-Emission angesetzt','gCO2/MJ','bioAng',3],
+  ['outp','THG-Minderung real','%','thgReal',2],
+  ['out','Aufschlag §5 Bioquote','€/l','a5',4],
+  ['out','Aufschlag §6 Advanced','€/l','a6',4],
+  ['out','Aufschlag §7 THG','€/l','a7',4],
+  ['tot','EINKAUFSPREIS','€/l','einkauf',4],
+  ['sec','03  FRACHT, ABGABEN & MARGE'],
+  ['ovp','Fracht','€/l','fracht',4,false],
+  ['out','CO2 (ETS2)','€/l','co2',4],
+  ['out','PNR','€/l','pnr',4],
+  ['ov','MÖSt','€/l','moest',4,false],
+  ['ov','Marge','€/l','marge',4,false],
+  ['tot','ANGEBOTSPREIS','€/l','preis',4],
+  ['rank','Rang (1 = günstigstes Angebot)','','rang']
+];
+
+function fuelDefault(o,key){
+  if(key==='fracht')return state.params.fracht;
+  const f=state.fuels.find(f=>f.name===o.produkt);if(!f)return '';
+  return has(f[key])?f[key]:0;
+}
+
+function buildTable(){
+  const t=document.getElementById('tbl');
+  let h='<thead><tr><th class="lbl"></th><th class="unit"></th>';
+  state.offers.forEach((o,i)=>{h+=`<th>Angebot ${i+1} <button class="x" data-del="${i}" title="Angebot entfernen">×</button></th>`;});
+  h+='</tr></thead><tbody>';
+  for(const row of ROWS){
+    const [typ,label,unit,kind,a,b]=row;const key=a,dec=a,pct=b;
+    if(typ==='sec'){h+=`<tr class="sec"><td class="lbl">${label}</td><td colspan="${state.offers.length+1}"></td></tr>`;continue;}
+    const cls=typ==='tot'?' class="total"':'';
+    h+=`<tr${cls}><td class="lbl">${label}</td><td class="unit">${unit}</td>`;
+    state.offers.forEach((o,i)=>{
+      let c='';
+      if(typ==='in'){
+        if(kind==='text')c=`<input class="t" data-i="${i}" data-f="${key}" value="${esc(o[key])}">`;
+        else if(kind==='produkt')c=`<select data-i="${i}" data-f="produkt"><option value=""></option>${state.fuels.filter(f=>f.name).map(f=>`<option${f.name===o.produkt?' selected':''}>${esc(f.name)}</option>`).join('')}</select>`;
+        else if(kind==='einheit')c=`<select data-i="${i}" data-f="einheit">${BASIS.map(b=>`<option${b===o.einheit?' selected':''}>${b}</option>`).join('')}</select>`;
+        else c=`<input inputmode="decimal" data-i="${i}" data-f="${key}" value="${fmtIn(o[key],false)}">`;
+      }else if(typ==='ov'||typ==='ovp'){
+        c=`<input inputmode="decimal" data-i="${i}" data-ov="${kind}" data-pct="${pct?1:0}" value="${fmtIn(o.ov[kind],pct)}">`;
+      }else if(typ==='ovsel'){
+        const v=o.ov.thgArt||'';
+        c=`<select data-i="${i}" data-ov="thgArt"><option value="">Standard</option><option${v==='gCO2/MJ'?' selected':''}>gCO2/MJ</option><option${v==='THG %'?' selected':''}>THG %</option></select>`;
+      }else{
+        c=`<span data-o="${i}" data-k="${kind}" data-d="${dec??''}" data-t="${typ}"></span>`;
+      }
+      h+=`<td data-cell="${i}-${kind}">${c}</td>`;
+    });
+    h+='</tr>';
+  }
+  t.innerHTML=h+'</tbody>';
+}
+
+function update(){
+  const res=calcAll(state);
+  document.querySelectorAll('#tbl span[data-o]').forEach(s=>{
+    const r=res[+s.dataset.o],k=s.dataset.k,t=s.dataset.t,d=+s.dataset.d;
+    let v=r[k];
+    if(t==='outp')v=has(v)?fmt(v*100,d)+' %':'';
+    else if(t==='rank'||k==='art')v=has(v)?v:'';
+    else v=fmt(v,d);
+    s.textContent=v;
+    const td=s.parentElement;td.classList.toggle('rank1',t==='rank'&&r.rang===1);
+  });
+  // Platzhalter = Standardwert, orange = Abweichung
+  document.querySelectorAll('#tbl [data-ov]').forEach(el=>{
+    const o=state.offers[+el.dataset.i],k=el.dataset.ov;
+    if(el.tagName==='SELECT'){
+      const f=state.fuels.find(f=>f.name===o.produkt);
+      el.options[0].textContent='Standard'+(f&&f.thgArt?' ('+f.thgArt+')':'');
+      el.classList.toggle('dev',has(o.ov.thgArt)&&f&&o.ov.thgArt!==f.thgArt);return;
+    }
+    const pct=el.dataset.pct==='1',def=fuelDefault(o,k);
+    el.placeholder=has(def)?fmtIn(def,pct):'';
+    el.classList.toggle('dev',has(o.ov[k])&&has(def)&&Math.abs(o.ov[k]-def)>1e-12);
+  });
+  document.querySelectorAll('#tbl [data-f=praemie]').forEach(el=>{el.disabled=state.offers[+el.dataset.i].einheit!=='Platts + Prämie €/t';});
+  const best=res.map((r,i)=>({r,i})).filter(x=>x.r.rang===1)[0];
+  document.getElementById('best').textContent=best
+    ?`Günstigstes Angebot: ${state.offers[best.i].lieferant} ${state.offers[best.i].produkt} · ${fmt(best.r.preis,4)} €/l`
+    :'Spotpreis eingeben, dann erscheint der Angebotspreis.';
+  save();
+}
+
+document.getElementById('tbl').addEventListener('input',e=>{
+  const el=e.target,i=+el.dataset.i;if(isNaN(i))return;const o=state.offers[i];
+  if(el.dataset.f){const f=el.dataset.f;o[f]=(f==='spot'||f==='praemie')?parseNum(el.value):el.value;}
+  else if(el.dataset.ov){const k=el.dataset.ov;
+    if(el.tagName==='SELECT')o.ov[k]=el.value;
+    else{const n=parseNum(el.value);o.ov[k]=n===''?'':(el.dataset.pct==='1'?n/100:n);}
+  }
+  update();
+});
+document.getElementById('tbl').addEventListener('click',e=>{
+  const d=e.target.dataset.del;if(d===undefined)return;
+  if(state.offers.length<=1)return;state.offers.splice(+d,1);buildTable();update();
+});
+document.getElementById('add').onclick=()=>{state.offers.push({lieferant:'',produkt:'',einheit:'€/l',spot:'',praemie:'',ov:{}});buildTable();update();};
+document.getElementById('reset').onclick=()=>{state=structuredClone(DEFAULT_STATE);buildAll();};
+
+// Parameter
+const PARAMS=[
+  ['jahr','Berichtsjahr','',false],
+  ['co2','CO2-Preis ETS2 / NEHG','€/t CO2',false],
+  ['p7','Bewertung §7 THG-Unterdeckung','€/t CO2',false],
+  ['p6','Bewertung §6 Advanced','€/GJ',false],
+  ['p5','Bewertung §5 Unterdeckung Bioquote','€/GJ',false],
+  ['q5d','Quote §5 Diesel (Energie)','%',true],
+  ['q5b','Quote §5 Benzin (Energie)','%',true],
+  ['ref','Referenzwert fossil (KVO)','gCO2/MJ',false],
+  ['gut','Übererfüllung §6/§7 gutschreiben','ja/nein',['ja','nein']],
+  ['hvored','HVO RED-II-konform (ETS2)','Ja/Nein',['Ja','Nein']],
+  ['pnr','PNR','€/l',false],
+  ['fracht','Fracht Standard','€/l',false]
+];
+function buildParams(){
+  const P=state.params;let h='';
+  for(const [k,l,u,t] of PARAMS){
+    const inp=Array.isArray(t)?`<select data-p="${k}">${t.map(x=>`<option${x===P[k]?' selected':''}>${x}</option>`).join('')}</select>`
+      :`<input inputmode="decimal" data-p="${k}" data-pct="${t?1:0}" value="${fmtIn(P[k],t)}">`;
+    h+=`<label><span>${l}</span><span>${inp} <small class="u">${u}</small></span></label>`;
+    if(k==='jahr')h+=`<label><span>Zielvorgabe THG-Minderung (§7)</span><span><span class="ro" id="zielOut"></span><small class="u">%</small></span></label>`+
+      `<label><span>Quote §6 Advanced (Energie)</span><span><span class="ro" id="q6Out"></span><small class="u">%</small></span></label>`;
+  }
+  document.getElementById('params').innerHTML=h;
+  document.getElementById('ziele').innerHTML='<thead><tr><th class="l">Jahr</th><th>§7 Minderung</th><th>§6 Advanced</th></tr></thead><tbody>'+
+    ZIELE.map(z=>`<tr><td class="l">${z[0]}</td><td>${fmt(z[1]*100,1)} %</td><td>${fmt(z[2]*100,1)} %</td></tr>`).join('')+'</tbody>';
+  const FL=[['Heizwert FAME','E_FAME','MJ/l',1],['Heizwert Bioethanol','E_ETH','MJ/l',1],['Heizwert HVO','E_HVO','MJ/l',1],['Heizwert Diesel fossil','E_DK','MJ/l',1],
+    ['Heizwert Benzin fossil','E_OK','MJ/l',1],['THG Diesel fossil','G_DK','gCO2/MJ',1],['THG Benzin fossil','G_OK','gCO2/MJ',1],['ETS2-Faktor Diesel','EF_DK','t/L',7],
+    ['ETS2-Faktor FAME','EF_FAME','t/L',7],['ETS2-Faktor HVO raffiniert','EF_HVO','t/L',7],['ETS2-Faktor Benzin','EF_OK','t/L',7],['ETS2-Faktor Bioethanol','EF_ETH','t/L',7]];
+  document.getElementById('faktoren').innerHTML=FL.map(([l,k,u,d])=>`<label><span>${l}</span><span><span class="ro">${fmt(FACT[k],d)}</span><small class="u">${u}</small></span></label>`).join('');
+  updateParamInfo();
+}
+function updateParamInfo(){
+  const z=zielFor(state.params.jahr),q=q6For(state.params.jahr);
+  document.getElementById('zielOut').textContent=isFinite(z)?fmt(z*100,1):'Jahr fehlt in Tabelle';
+  document.getElementById('q6Out').textContent=isFinite(q)?fmt(q*100,1):'–';
+}
+document.getElementById('params').addEventListener('input',e=>{
+  const el=e.target,k=el.dataset.p;if(!k)return;
+  if(el.tagName==='SELECT')state.params[k]=el.value;
+  else{const n=parseNum(el.value);state.params[k]=n===''?0:(el.dataset.pct==='1'?n/100:n);}
+  updateParamInfo();update();
+});
+
+// Kraftstoffe
+const FCOLS=[['name','Bezeichnung','t'],['art','Art','art'],['dichte','Dichte kg/l'],['fame','FAME %','p'],['hvo','HVO %','p'],['eth','Ethanol %','p'],['adv','Advanced %','p'],
+  ['thgArt','THG-Angabe','thg'],['thgMind','THG-Minderung %','p'],['bioEm','Bio-Emission gCO2/MJ'],['moest','MÖSt €/l'],['marge','Marge €/l']];
+function buildFuels(){
+  let h='<thead><tr>'+FCOLS.map(c=>`<th class="l">${c[1]}</th>`).join('')+'<th></th></tr></thead><tbody>';
+  state.fuels.forEach((f,i)=>{
+    h+='<tr>'+FCOLS.map(([k,,t])=>{
+      let c;
+      if(t==='t')c=`<input class="t" data-fi="${i}" data-fk="${k}" value="${esc(f[k]??'')}">`;
+      else if(t==='art')c=`<select data-fi="${i}" data-fk="${k}"><option value=""></option>${['Diesel','Benzin'].map(x=>`<option${x===f[k]?' selected':''}>${x}</option>`).join('')}</select>`;
+      else if(t==='thg')c=`<select data-fi="${i}" data-fk="${k}">${['gCO2/MJ','THG %'].map(x=>`<option${x===f[k]?' selected':''}>${x}</option>`).join('')}</select>`;
+      else c=`<input inputmode="decimal" data-fi="${i}" data-fk="${k}" data-pct="${t==='p'?1:0}" value="${fmtIn(f[k],t==='p')}">`;
+      return `<td class="l">${c}</td>`;}).join('')+`<td><button class="x" data-fdel="${i}" title="Kraftstoff entfernen">×</button></td></tr>`;
+  });
+  document.getElementById('fuels').innerHTML=h+'</tbody>';
+}
+document.getElementById('fuels').addEventListener('input',e=>{
+  const el=e.target,i=el.dataset.fi;if(i===undefined)return;const f=state.fuels[+i],k=el.dataset.fk;
+  if(el.tagName==='SELECT'||k==='name'){const old=f.name;f[k]=el.value;
+    if(k==='name')state.offers.forEach(o=>{if(o.produkt===old)o.produkt=el.value;});}
+  else{const n=parseNum(el.value);f[k]=n===''?'':(el.dataset.pct==='1'?n/100:n);}
+  if(k==='name'||k==='art'){buildTable();}
+  update();
+});
+document.getElementById('fuels').addEventListener('click',e=>{
+  const d=e.target.dataset.fdel;if(d===undefined)return;state.fuels.splice(+d,1);buildFuels();buildTable();update();
+});
+document.getElementById('addFuel').onclick=()=>{state.fuels.push({name:'',art:'Diesel',dichte:.845,fame:0,hvo:0,eth:0,adv:0,thgArt:'gCO2/MJ',thgMind:0,bioEm:29,moest:'',marge:''});buildFuels();};
+
+function buildAll(){buildTable();buildParams();buildFuels();update();}
+buildAll();
+</script>
+</body>
+</html>

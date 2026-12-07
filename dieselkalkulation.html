@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oQp8Z4tXZN4Ch0PkRIB59W8tngAMxpkUgqo5RG+I5w0='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OEfpip1sSZ65u0GzW9Y+tC7zh/gRHMcmrGVWdZxzndE='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -174,6 +174,7 @@ body.deck .app{display:none!important}
 .panel.peekL .peektag{display:block;right:10px}
 .panel.peek{opacity:1}
 .panel.peek>.inner{opacity:.4;filter:grayscale(.5)}
+@media (max-width:700px){.peektag{background:rgba(0,0,0,.22);color:rgba(255,255,255,.95);box-shadow:none;font-size:11px;font-weight:700;padding:5px 7px;border-radius:10px;letter-spacing:.01em}.panel.peekR .peektag{left:4px}.panel.peekL .peektag{right:4px}}
 /* kompakte Abstände, damit alles auf den Bildschirm passt */
 .panel .card{padding:clamp(8px,1.4dvh,14px) 12px;margin-bottom:clamp(6px,1dvh,10px);border-radius:14px}
 .panel .lbl{margin:0 0 clamp(4px,.8dvh,8px)!important;font-size:11px}
@@ -232,16 +233,16 @@ body.deckL footer{margin-top:4px}
 
 /* ===== LKW-Animation ===== */
 .ts-defs{position:absolute;width:0;height:0;overflow:hidden}
-.road{flex:0 0 auto;position:relative;height:clamp(52px,9dvh,104px);overflow:hidden;background:#fff;border-top:1px solid rgba(157,162,179,.35)}
+.road{flex:0 0 auto;position:relative;height:clamp(50px,8.4dvh,100px);overflow:hidden;background:#fff;border-top:1px solid rgba(157,162,179,.35)}
 .road svg.scene{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}
 .scene .trk{cursor:pointer}
 .scene .trkhit{fill:transparent}
-#load .road{position:absolute;left:0;right:0;bottom:calc(44px + env(safe-area-inset-bottom));height:clamp(64px,13vh,130px);background:transparent;border:0}
+#load .road{position:absolute;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));height:clamp(64px,13vh,130px);background:transparent;border:0}
 .loadhint{display:none}
 #privacy{position:fixed;inset:0;z-index:90;display:none;background:rgba(0,0,0,0);transition:background .9s ease;cursor:pointer;overflow:hidden}
 #privacy.show{display:block}
 #privacy.dark{background:#000}
-#privacy svg{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;overflow:visible}
+#privacy svg{position:absolute;left:0;top:0;transform-origin:0 0;overflow:visible}
 #privacy .rot{animation:tsspin .45s linear infinite;transform-box:fill-box;transform-origin:center}
 #privacy .pvhint{position:absolute;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));text-align:center;color:#9DA2B3;font-size:13px;font-weight:600;opacity:0;transition:opacity .6s .9s}
 #privacy.dark .pvhint{opacity:1}
@@ -251,7 +252,7 @@ body.deck .secbar{padding-top:2px}
 
 @media (max-height:820px) and (min-width:701px){body>.road{height:50px!important}}
 @media (max-height:760px) and (max-width:700px){
- body>.road{height:44px!important}
+ body>.road{height:40px!important}
  .secbar{padding:2px 8px calc(3px + env(safe-area-inset-bottom))!important}
  .secbar .sec{font-size:10.5px!important}
  .tabs{padding:6px 12px 5px!important}
@@ -271,9 +272,16 @@ body.deck .secbar{padding-top:2px}
 .sec svg{color:currentColor}
 .sec.ok svg{color:#000}
 .secbar{flex:0 0 auto;text-align:center;padding:4px 8px calc(6px + env(safe-area-inset-bottom));background:#fff}
-#load .sec{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));justify-content:center;color:#9DA2B3}
+#load .secw{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom))}
+#load .sec{justify-content:center;color:#9DA2B3}
+.secw{display:flex;flex-direction:column;align-items:center;gap:3px}
+.nodata{font-size:11.5px;font-weight:800;letter-spacing:.02em;color:#000;background:#F7F635;border-radius:6px;padding:1px 8px;line-height:1.45}
+#load .nodata{background:none;color:#F7F635;padding:0}
+footer .secw{margin-top:4px}
+@media (max-height:760px) and (max-width:700px){.nodata{font-size:10.5px}.secw{gap:2px}}
+@media (min-width:600px){.secbar .secw{flex-direction:row;justify-content:center;gap:10px}}
 #load .sec.ok svg{color:#F7F635}
-footer .sec{display:flex;justify-content:center;margin-top:4px}
+footer .sec{display:flex;justify-content:center}
 </style>
 </head>
 <body><svg class="ts-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><symbol id="ts-wheel" viewBox="-18 -18 36 36" overflow="visible">
@@ -289,6 +297,7 @@ footer .sec{display:flex;justify-content:center;margin-top:4px}
 <linearGradient id="tsGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3d47"/><stop offset=".5" stop-color="#15161a"/><stop offset="1" stop-color="#2b2d35"/></linearGradient>
 </defs>
 <!-- ===== Auflieger (Tank) ===== -->
+<path d="M51 129 a25 25 0 0 1 50 0 M97 129 a25 25 0 0 1 50 0 M143 129 a25 25 0 0 1 50 0" fill="#111" stroke="#000" stroke-width="2"/>
 <rect x="58" y="110" width="372" height="8" fill="#111"/>
 <rect x="24" y="26" width="406" height="84" rx="24" ry="42" fill="url(#tsTank)" stroke="#000" stroke-width="2"/>
 <rect x="44" y="33" width="370" height="6" rx="3" fill="#fff" opacity=".55"/>
@@ -306,14 +315,13 @@ footer .sec{display:flex;justify-content:center;margin-top:4px}
 <rect x="292" y="123" width="76" height="5" fill="#F7F635" stroke="#000" stroke-width="1"/>
 <rect x="336" y="112" width="6" height="26" fill="#6E7180"/><rect x="332" y="136" width="14" height="4" rx="1" fill="#000"/>
 <path d="M58 118 h134 v-6 h-134z" fill="#000"/>
-<path d="M62 118 a20 20 0 0 1 40 0 M102 118 a20 20 0 0 1 40 0 M142 118 a20 20 0 0 1 40 0" fill="none" stroke="#000" stroke-width="3"/>
 <rect x="44" y="118" width="7" height="24" rx="1" fill="#000"/>
 <rect x="16" y="126" width="20" height="7" rx="1.5" fill="#000"/>
 <rect x="14" y="114" width="7" height="10" rx="1.5" fill="#d33"/><rect x="14" y="108" width="7" height="5" rx="1" fill="#F7F635" stroke="#000" stroke-width=".6"/>
 <!-- ===== Zugmaschine ===== -->
 <rect x="404" y="116" width="190" height="8" fill="#111"/>
 <rect x="412" y="108" width="52" height="8" rx="1" fill="#6E7180" stroke="#000" stroke-width=".8"/>
-<path d="M416 120 a24 24 0 0 1 48 0" fill="none" stroke="#000" stroke-width="5"/>
+<path d="M414 129 a26 26 0 0 1 52 0" fill="none" stroke="#000" stroke-width="5"/>
 <rect x="470" y="112" width="46" height="20" rx="6" fill="url(#tsChrome)" stroke="#6E7180" stroke-width="1"/><line x1="482" y1="112" x2="482" y2="132" stroke="#6E7180" stroke-width="1"/><line x1="504" y1="112" x2="504" y2="132" stroke="#6E7180" stroke-width="1"/>
 <rect x="480" y="24" width="7" height="90" rx="2" fill="url(#tsChrome)" stroke="#6E7180" stroke-width=".8"/><rect x="479" y="20" width="9" height="7" rx="1.5" fill="#6E7180"/>
 <path d="M492 124 V34 Q492 16 510 15 H578 Q594 15 596 32 L598 104 Q598 124 586 124 Z" fill="url(#tsCab)" stroke="#000" stroke-width="2"/>
@@ -334,7 +342,7 @@ footer .sec{display:flex;justify-content:center;margin-top:4px}
 <rect x="576" y="110" width="26" height="14" rx="3" fill="#111"/>
 <line x1="592" y1="34" x2="604" y2="32" stroke="#000" stroke-width="2"/><rect x="602" y="24" width="6" height="26" rx="2.5" fill="#111"/>
 <rect x="552" y="120" width="20" height="3" rx="1" fill="#6E7180"/><rect x="554" y="128" width="18" height="3" rx="1" fill="#6E7180"/>
-<path d="M534 122 a26 26 0 0 1 52 0" fill="none" stroke="#000" stroke-width="5"/>
+<path d="M534 129 a26 26 0 0 1 52 0" fill="none" stroke="#000" stroke-width="5"/>
 <g fill="#F7F635" stroke="#000" stroke-width=".6"><rect x="520" y="10.5" width="6" height="3" rx="1"/><rect x="540" y="10.5" width="6" height="3" rx="1"/><rect x="560" y="10.5" width="6" height="3" rx="1"/></g>
 </symbol><symbol id="ts-station" viewBox="0 0 300 152" overflow="visible">
 <rect x="-6" y="146" width="300" height="5" fill="#9DA2B3" opacity=".45"/>
@@ -349,7 +357,7 @@ footer .sec{display:flex;justify-content:center;margin-top:4px}
 <path d="M271 14 q-9 10 -9 16 a9 9 0 0 0 18 0 q0 -6 -9 -16z" fill="none" stroke="#000" stroke-width="3"/>
 <text x="271" y="53" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="5.6" fill="#000">TRANS-OIL</text>
 </symbol></defs></svg>
-<div id="load"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="road " aria-label="Trans-Oil Tank-LKW. Antippen für Sichtschutz." role="button" tabindex="0"></div>
+<div id="load"><div class="secw"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</div></div><div class="road " aria-label="Trans-Oil Tank-LKW. Antippen für Sichtschutz." role="button" tabindex="0"></div>
   <video id="vid" muted playsinline autoplay loop preload="auto">
   </video>
   <div class="fb"><div class="fdrop"></div><div class="brand"><b>TRANS</b><span>OIL</span></div></div>
@@ -396,7 +404,7 @@ footer .sec{display:flex;justify-content:center;margin-top:4px}
 </div>
 </div>
 <div class="road bottom" aria-label="Trans-Oil Tank-LKW. Antippen für Sichtschutz." role="button" tabindex="0"></div>
-<div class="secbar"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div></div>
+<div class="secbar"><div class="secw"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</div></div></div>
 <script>
 if(window.top!==window.self){try{window.top.location=window.location.href;}catch(e){document.documentElement.style.display='none';}}
 
@@ -493,12 +501,12 @@ const offers=DATA.offers.filter(o=>o.lieferant);
 const suppliers=[...new Set(offers.map(o=>o.lieferant))];
 const KEY='transoil-dieselpreis-v4';
 let st={lief:suppliers[0],art:null,preis:'',menge:'',moest:'',marge:''};
-try{Object.assign(st,JSON.parse(localStorage.getItem(KEY))||{});}catch(e){}
+try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+'-cmp');localStorage.removeItem(KEY+'-par');}catch(e){} // alte gespeicherte Werte löschen, es wird nichts mehr gespeichert
 const $=id=>document.getElementById(id);
 const fmt=(v,d)=>Number(v).toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmtIn=v=>String(+Number(v).toPrecision(10)).replace('.',',');
 function parseNum(s){s=String(s).trim().replace(/\s/g,'');if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=Number(s);return isNaN(n)?null:n;}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}};
+const save=()=>{};
 const cur=()=>offers.find(o=>o.lieferant===st.lief&&o.produkt===st.art);
 // Standardwerte je Produkt (MÖSt und Marge in €/l)
 const PROD_DEF={'B7':{moest:.382,marge:.0174},'B7 ADV':{moest:.382,marge:.0174},'B0':{moest:.425,marge:.0221}};
@@ -580,9 +588,9 @@ $('tog').onclick=()=>{const d=$('det');d.classList.toggle('show');$('tog').textC
 var lastCalc=null;
 const SVGNS='http://www.w3.org/2000/svg';
 const COMBOS=offers.map(o=>({key:o.lieferant+'|'+o.produkt,o,label:o.lieferant+' '+o.produkt}));
-let cmp={};try{cmp=JSON.parse(localStorage.getItem(KEY+'-cmp'))||{};}catch(e){}
-let par={a:'',b:''};try{par=Object.assign(par,JSON.parse(localStorage.getItem(KEY+'-par'))||{});}catch(e){}
-const saveX=()=>{try{localStorage.setItem(KEY+'-cmp',JSON.stringify(cmp));localStorage.setItem(KEY+'-par',JSON.stringify(par));}catch(e){}};
+let cmp={};
+let par={a:'',b:''};
+const saveX=()=>{};
 function calcCombo(c,P){const p=parseNum(cmp[c.key]||'');if(p===null)return null;
   return calcOffer(Object.assign({},c.o,{spot:p,einheit:'€/l',ov:Object.assign({},c.o.ov,{moest:defVal(c.o,'moest'),marge:defVal(c.o,'marge')})}),P||DATA.params,DATA.fuels);}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -753,7 +761,7 @@ document.querySelectorAll('a.tile,a.back').forEach(a=>a.addEventListener('click'
       off=(start+n<N)?-start*W:-(start-0.25)*W;}
     track.style.width=(W*N)+'px';panels.forEach((x,k)=>{x.p.style.width=W+'px';
       const vis=k>=start&&k<start+n,peekR=!vis&&k===start+n&&start+n<N,peekL=!vis&&k===start-1&&!(start+n<N);
-      x.p.classList.toggle('peek',peekR||peekL);x.p.classList.toggle('peekR',peekR);x.p.classList.toggle('peekL',peekL);
+      x.p.classList.toggle('peek',peekR||peekL);x.p.classList.toggle('peekR',peekR);x.p.classList.toggle('peekL',peekL);if(peekR||peekL){const ph=innerWidth<=700;x.t.textContent=ph?(peekR?'‹ Wischen':'Wischen ›'):(peekR?x.title+' ›':'‹ '+x.title);}
       x.p.setAttribute('aria-hidden',vis?'false':'true');x.b.classList.toggle('on',k===cur);x.b.classList.toggle('vis',vis);});
     track.style.transform='translateX('+off+'px)';
   }
@@ -774,8 +782,8 @@ document.querySelectorAll('a.tile,a.back').forEach(a=>a.addEventListener('click'
 // ===== LKW-Animation: Straße läuft unter dem LKW, Stopp an Tankstellen =====
 (function(){
   const RMt=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const NS='http://www.w3.org/2000/svg',H=170,VMAX=250,ACC=170,WHEELS=[82, 122, 162, 440, 560];
-  const TRUCK_G='<g class="trk"><use href="#ts-truck" width="612" height="152"/><g transform="translate(82,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g><g transform="translate(122,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g><g transform="translate(162,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g><g transform="translate(440,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g><g transform="translate(560,133)"><g class="rot"><use href="#ts-wheel" x="-18" y="-18" width="36" height="36"/></g></g></g>';
+  const NS='http://www.w3.org/2000/svg',H=170,VMAX=250,ACC=170,WHEELS=[76, 122, 168, 440, 560];
+  const TRUCK_G='<g class="trk"><use href="#ts-truck" width="612" height="152"/><g transform="translate(76,129)"><g class="rot"><use href="#ts-wheel" x="-22.25" y="-22.25" width="44.5" height="44.5"/></g></g><g transform="translate(122,129)"><g class="rot"><use href="#ts-wheel" x="-22.25" y="-22.25" width="44.5" height="44.5"/></g></g><g transform="translate(168,129)"><g class="rot"><use href="#ts-wheel" x="-22.25" y="-22.25" width="44.5" height="44.5"/></g></g><g transform="translate(440,129)"><g class="rot"><use href="#ts-wheel" x="-22.25" y="-22.25" width="44.5" height="44.5"/></g></g><g transform="translate(560,129)"><g class="rot"><use href="#ts-wheel" x="-22.25" y="-22.25" width="44.5" height="44.5"/></g></g></g>';
   function el(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;}
   const scenes=[];
   function Scene(host,dark){
@@ -812,10 +820,14 @@ document.querySelectorAll('a.tile,a.back').forEach(a=>a.addEventListener('click'
   Scene.prototype.arriveIn=function(ms){ // in ms an der Tankstelle ankommen und stehen bleiben
     const T=Math.max(.6,ms/1000),tb=Math.min(1.1,T*0.45);this.acc=VMAX/tb;this.v=VMAX;this.state='drive';this.park=true;
     const d0=VMAX*(T-tb)+VMAX*tb/2;this.stations=[{x:this.o+this.stopX+d0}];this.render();};
-  Scene.prototype.parkNow=function(){this.stations=[{x:this.o+this.stopX}];this.v=0;this.state='wait';this.wait=Infinity;this.render();};
+  Scene.prototype.parkNow=function(){this.park=true;this.stations=[{x:this.o+this.stopX}];this.v=0;this.state='wait';this.wait=Infinity;this.render();};
   Scene.prototype.step=function(dt){
     const nx=this.stations.find(s=>!s.done);
-    if(this.state==='wait'){this.wait-=dt;if(this.wait<=0){this.state='drive';this.acc=ACC;this.nextStation();}}
+    if(!this.park){ // gleichmäßig vorbeifahren, kein Anhalten
+      this.v=VMAX;this.state='drive';
+      if(nx&&nx.x-this.o-this.stopX<=0){nx.done=true;this.nextStation();}
+    }
+    else if(this.state==='wait'){this.wait-=dt;if(this.wait<=0){this.state='drive';this.acc=ACC;this.nextStation();}}
     else if(nx){const d=nx.x-this.o-this.stopX,brake=this.v*this.v/(2*this.acc);
       if(d<=brake+0.5){this.v=Math.sqrt(Math.max(0,2*this.acc*Math.max(0,d)));if(d<=0.6||this.v<4){this.o=nx.x-this.stopX;this.v=0;nx.done=true;this.state='wait';this.wait=this.park?Infinity:3;}}
       else this.v=Math.min(VMAX,this.v+this.acc*dt);}
@@ -830,7 +842,7 @@ document.querySelectorAll('a.tile,a.back').forEach(a=>a.addEventListener('click'
     this.dash.setAttribute('transform','translate('+m(90,1)+',0)');
     let h='';for(const s of this.stations){const x=s.x-o;if(x>-320&&x<this.W+20)h+=`<use href="#ts-station" x="${x.toFixed(1)}" y="-17" width="300" height="152"/>`;}
     if(h!==this._h){this.st.innerHTML=h;this._h=h;}
-    const a='rotate('+((o/17)*57.2958%360).toFixed(1)+')';this.rots.forEach(r=>r.setAttribute('transform',a));
+    const a='rotate('+((o/21)*57.2958%360).toFixed(1)+')';this.rots.forEach(r=>r.setAttribute('transform',a));
   };
   // Szenen anlegen
   document.querySelectorAll('.road').forEach(h=>{const sc=new Scene(h,!!h.closest('#load'));h._scene=sc;});
@@ -852,28 +864,31 @@ document.querySelectorAll('a.tile,a.back').forEach(a=>a.addEventListener('click'
   const pv=document.createElement('div');pv.id='privacy';pv.setAttribute('role','button');pv.setAttribute('aria-label','Sichtschutz. Antippen zum Zurückkehren.');
   pv.innerHTML='<svg viewBox="0 0 612 160" preserveAspectRatio="xMidYMid meet">'+TRUCK_G+'</svg><div class="pvhint">Sichtschutz aktiv · Antippen zum Zurückkehren</div>';
   document.body.appendChild(pv);const pvs=pv.querySelector('svg');let pvFrom=null,busy=false;
+  // Der Sichtschutz-LKW wird direkt in Endgröße als Vektor gezeichnet und nur verkleinert -> immer scharf
+  let pvS=1;
   function openPrivacy(sc){
     if(busy||pv.classList.contains('show'))return;busy=true;
     const r=sc.tg.getBoundingClientRect(),hr=sc.hit.getBoundingClientRect();const box=hr.width?hr:r;
-    pvFrom=sc;pvs.style.width=box.width+'px';pvs.style.height=(box.width*160/612)+'px';
-    const top=box.bottom-box.width*160/612;
-    const from=`translate(${box.left}px,${top}px) scale(1)`;
-    const s=Math.max(innerHeight*1.12/(box.width*160/612),innerWidth*1.05/(box.width*0.55));
-    const lx=236/612*box.width,ly=67/160*(box.width*160/612);
-    const to=`translate(${innerWidth/2-lx*s}px,${innerHeight/2-ly*s}px) scale(${s})`;
+    const bh=box.width*160/612,top=box.bottom-bh;
+    const s=Math.max(innerHeight*1.12/bh,innerWidth*1.05/(box.width*0.55));pvS=s;pvFrom=sc;
+    pvs.style.width=(box.width*s)+'px';pvs.style.height=(bh*s)+'px';
+    const lx=236/612*box.width*s,ly=67/160*bh*s;
+    const fx=innerWidth/2-lx,fy=innerHeight/2-ly;
+    const from=`translate(${box.left}px,${top}px) scale(${1/s})`,to=`translate(${fx}px,${fy}px) scale(1)`;
     pv.classList.add('show');void pv.offsetWidth;pv.classList.add('dark');sc.tg.style.opacity=0;
     if(RMt){pvs.style.transform=to;busy=false;return;}
-    const a=pvs.animate([{transform:from},{transform:`translate(${(box.left+innerWidth/2-lx*s)/2}px,${(top+innerHeight/2-ly*s)/2-20}px) scale(${(1+s)/2.6})`,offset:.55},{transform:to}],{duration:1300,easing:'cubic-bezier(.55,0,.25,1)',fill:'forwards'});
-    a.onfinish=()=>{pvs.style.transform=to;busy=false;};
+    const mid=`translate(${(box.left+fx)/2}px,${(top+fy)/2-20}px) scale(${(1+s)/2.6/s})`;
+    const a=pvs.animate([{transform:from},{transform:mid,offset:.55},{transform:to}],{duration:1300,easing:'cubic-bezier(.55,0,.25,1)',fill:'forwards'});
+    a.onfinish=()=>{pvs.style.transform=to;a.cancel();busy=false;};
   }
   function closePrivacy(){
     if(busy||!pv.classList.contains('show'))return;busy=true;const sc=pvFrom;
-    const box=sc.hit.getBoundingClientRect();const top=box.bottom-box.width*160/612;const to=`translate(${box.left}px,${top}px) scale(1)`;
+    const box=sc.hit.getBoundingClientRect();const top=box.bottom-box.width*160/612;const to=`translate(${box.left}px,${top}px) scale(${1/pvS})`;
     pv.classList.remove('dark');
     const done=()=>{pv.classList.remove('show');sc.tg.style.opacity=1;busy=false;};
     if(RMt){done();return;}
     const a=pvs.animate([{transform:pvs.style.transform},{transform:to}],{duration:900,easing:'cubic-bezier(.45,0,.2,1)',fill:'forwards'});
-    a.onfinish=done;
+    a.onfinish=()=>{a.cancel();done();};
   }
   pv.addEventListener('click',closePrivacy);
   addEventListener('keydown',e=>{if(e.key==='Escape')closePrivacy();});
