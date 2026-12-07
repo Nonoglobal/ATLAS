@@ -79,6 +79,33 @@ html,body{margin:0;background:#fff;color:var(--k);font:17px/1.4 system-ui,-apple
 @keyframes pulse{50%{transform:rotate(-45deg) scale(.8);opacity:.6}}
 .fb .brand{margin-top:20px}
 
+/* Extras: Grafiken & Vergleich */
+.xbox{margin-top:16px;border:2px solid var(--k);border-radius:18px;background:#fff;overflow:hidden}
+.xhead{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:0;padding:16px;font:inherit;font-weight:800;font-size:17px;color:var(--k);cursor:pointer;text-align:left}
+.xhead small{display:block;font-weight:500;font-size:13px;color:var(--dg)}
+.xhead .chev{flex:0 0 32px;height:32px;border-radius:50%;background:var(--y);display:flex;align-items:center;justify-content:center;font-weight:900;transition:transform .3s}
+.xbox.open .chev{transform:rotate(180deg)}
+.xbody{display:none;padding:0 16px 16px}
+.xbox.open .xbody{display:block;animation:pop .35s ease-out}
+.xsec{border-top:1px solid var(--line);padding:16px 0 4px}
+.xsec h3{margin:0 0 2px;font-size:16px}
+.xsec .hint{margin:0 0 10px;color:var(--dg);font-size:13px}
+.xsec .empty{color:var(--g);font-size:14px;padding:10px 0;font-style:italic}
+.cmprow{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px;align-items:center;margin-bottom:8px;font-size:15px;font-weight:600}
+.cmprow .field input{font-size:16px;padding:8px 0}
+.sel2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.sel2 label{font-size:12px;font-weight:700;color:var(--dg);text-transform:uppercase;letter-spacing:.05em}
+.sel2 select{width:100%;margin-top:4px;font:inherit;font-size:15px;padding:9px;border:2px solid var(--line);border-radius:10px;background:#fff}
+svg.ch{display:block;width:100%;height:auto;overflow:visible;font-family:inherit}
+svg.ch text{fill:var(--k);font-size:11.5px}
+svg.ch .ax{fill:var(--dg);font-size:10.5px}
+svg.ch .grid{stroke:rgba(157,162,179,.35);stroke-width:1}
+svg.ch [data-tip]{cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;color:var(--dg)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--k);color:#fff;font-size:13px;line-height:1.35;padding:7px 10px;border-radius:9px;opacity:0;transition:opacity .12s;max-width:240px}
+#tip b{color:var(--y)}
+
 /* Animationen beim Drücken */
 .logo,.chip,.go,.copy,.back,.tile,.more button{position:relative;overflow:hidden;transition:transform .18s cubic-bezier(.3,1.6,.5,1),background .2s,border-color .2s,color .2s,box-shadow .2s}
 .logo.on{overflow:visible}
@@ -128,6 +155,19 @@ html,body{margin:0;background:#fff;color:var(--k);font:17px/1.4 system-ui,-apple
   </div>
   <div class="more" id="more"><button id="tog">Aufschlüsselung anzeigen</button></div>
   <div class="card detail" id="det"></div>
+
+  <div class="xbox" id="xbox">
+    <button class="xhead" id="xhead" aria-expanded="false"><span>Extras: Grafiken &amp; Vergleich<small>Aufklappen für Preiszusammensetzung, Gewinn, Angebotsvergleich und Parität</small></span><span class="chev">⌄</span></button>
+    <div class="xbody">
+      <div class="xsec"><h3>Preiszusammensetzung</h3><p class="hint">Woraus der Angebotspreis besteht (€/l).</p><div id="xComp"></div></div>
+      <div class="xsec"><h3>Gewinn nach Menge</h3><p class="hint">Gewinn = Marge × Menge.</p><div id="xProfit"></div></div>
+      <div class="xsec"><h3>Angebotsvergleich</h3><p class="hint">Einkaufspreise der Lieferanten eintragen. MÖSt und Marge nach Produkt-Standard. Ab 2 Preisen erscheint die Grafik.</p>
+        <div id="cmpIn"></div><div id="xCmp"></div></div>
+      <div class="xsec"><h3>Parität: Angebot A gegen B</h3><p class="hint">Preisunterschied B − A in €/l bei verschiedenen Bewertungen §6 und §7. Braucht 2 Angebote mit Preis aus dem Vergleich.</p>
+        <div class="sel2"><label>Angebot A<select id="pA"></select></label><label>Angebot B<select id="pB"></select></label></div><div id="xPar"></div></div>
+    </div>
+  </div>
+  <div id="tip"></div>
 </div>
 <script>
 /*CALC-START*/
@@ -245,7 +285,7 @@ function loader(ms,from){return new Promise(res=>{const L=$('load');L.classList.
   try{vid.currentTime=from||0;const p=vid.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
   setTimeout(()=>{L.classList.add('hide');setTimeout(()=>{try{vid.pause();}catch(e){}},400);res();},ms);});}
 
-function hideResult(){$('res').classList.remove('show');$('more').classList.remove('show');$('det').classList.remove('show');$('tog').textContent='Aufschlüsselung anzeigen';}
+function hideResult(){lastCalc=null;if(typeof drawComp==='function'&&document.getElementById('xComp')){drawComp();drawProfit();}$('res').classList.remove('show');$('more').classList.remove('show');$('det').classList.remove('show');$('tog').textContent='Aufschlüsselung anzeigen';}
 function checkGo(){$('go').disabled=parseNum($('preis').value)===null;}
 
 function render(){
@@ -289,6 +329,7 @@ async function berechnen(){
     'Angebotspreis: '+fmt(r.preis,4)+' €/l']
     .concat(hasM?['Menge: '+fmt(menge,0)+' l','Gesamtpreis: '+fmt(gesamt,2)+' €','Gewinn: '+fmt(gewinn,2)+' €']:[]).join('\n');
   $('copy').textContent='⧉ Kopieren';$('copy').classList.remove('ok');
+  lastCalc={r,menge:hasM?menge:0};drawComp();drawProfit();
   $('res').classList.add('show');$('more').classList.add('show');
   $('res').scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -304,6 +345,112 @@ $('copy').onclick=async()=>{const t=window.copyText||'';let ok=false;
     try{ok=document.execCommand('copy');}catch(e2){}a.remove();}
   $('copy').textContent=ok?'✓ Kopiert':'Nicht möglich';$('copy').classList.toggle('ok',ok);bounce($('copy'));};
 $('tog').onclick=()=>{const d=$('det');d.classList.toggle('show');$('tog').textContent=d.classList.contains('show')?'Aufschlüsselung ausblenden':'Aufschlüsselung anzeigen';};
+
+// ===== Extras: Grafiken & Vergleich =====
+var lastCalc=null;
+const SVGNS='http://www.w3.org/2000/svg';
+const COMBOS=offers.map(o=>({key:o.lieferant+'|'+o.produkt,o,label:o.lieferant+' '+o.produkt}));
+let cmp={};try{cmp=JSON.parse(localStorage.getItem(KEY+'-cmp'))||{};}catch(e){}
+let par={a:'',b:''};try{par=Object.assign(par,JSON.parse(localStorage.getItem(KEY+'-par'))||{});}catch(e){}
+const saveX=()=>{try{localStorage.setItem(KEY+'-cmp',JSON.stringify(cmp));localStorage.setItem(KEY+'-par',JSON.stringify(par));}catch(e){}};
+function calcCombo(c,P){const p=parseNum(cmp[c.key]||'');if(p===null)return null;
+  return calcOffer(Object.assign({},c.o,{spot:p,einheit:'€/l',ov:Object.assign({},c.o.ov,{moest:defVal(c.o,'moest'),marge:defVal(c.o,'marge')})}),P||DATA.params,DATA.fuels);}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function svg(w,h,inner){return `<svg class="ch" viewBox="0 0 ${w} ${h}" role="img">${inner}</svg>`;}
+function rr(x,y,w,h,r,fill,tip,neg){ // Balken, Datenende abgerundet (4px), Basis gerade
+  w=Math.max(w,0.5);r=Math.min(r,w,h/2);
+  const d=neg?`M${x+w},${y}H${x+r}Q${x},${y} ${x},${y+r}V${y+h-r}Q${x},${y+h} ${x+r},${y+h}H${x+w}Z`
+             :`M${x},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h-r}Q${x+w},${y+h} ${x+w-r},${y+h}H${x}Z`;
+  return `<path d="${d}" fill="${fill}"${tip?` data-tip="${esc(tip)}"`:''}/>`;}
+function niceMax(v){if(v<=0)return 1;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e;}
+
+// 1) Preiszusammensetzung: eine Reihe Balken (eine Farbe), Gutschriften nach links
+function drawComp(){
+  const el=$('xComp');if(!lastCalc){el.innerHTML='<div class="empty">Erscheint, sobald du oben „Berechnen“ drückst.</div>';return;}
+  const r=lastCalc.r;
+  const rows=[['Einkaufspreis',r.basis],['THG/KVO (§5–§7)',r.a5+r.a6+r.a7],['CO2 (ETS2)',r.co2],['PNR',r.pnr],['MÖSt',r.moest],['Fracht',num(r.fracht)],['Marge',r.marge]];
+  const W=340,L=104,R=52,rowH=28,bh=16,H=rows.length*rowH+8;
+  const mn=Math.min(0,...rows.map(x=>x[1])),mx=Math.max(...rows.map(x=>x[1]));
+  const sc=v=>L+(v-mn)/(mx-mn||1)*(W-L-R),x0=sc(0);
+  let g=`<line class="grid" x1="${x0}" x2="${x0}" y1="0" y2="${H-4}"/>`;
+  rows.forEach(([l,v],i)=>{const y=i*rowH+6,neg=v<0,x=neg?sc(v):x0,w=Math.abs(sc(v)-x0);
+    g+=`<text x="0" y="${y+bh-3}">${l}</text>`+rr(x,y,w,bh,4,neg?'#9DA2B3':'#6E7180',`${l}: ${fmt(v,4)} €/l${neg?' (Gutschrift)':''}`,neg)+
+       `<text x="${neg?x0+6:x+w+6}" y="${y+bh-3}" font-weight="700">${fmt(v,4)}</text>`;});
+  el.innerHTML=svg(W,H,g)+`<div class="legend"><span><i style="background:#6E7180"></i>Kosten</span><span><i style="background:#9DA2B3"></i>Gutschrift (senkt den Preis)</span><span>Summe = <b style="color:#000">${fmt(r.preis,4)} €/l</b></span></div>`;
+}
+// 2) Gewinn nach Menge: Linie mit Fadenkreuz
+function drawProfit(){
+  const el=$('xProfit');if(!lastCalc){el.innerHTML='<div class="empty">Erscheint, sobald du oben „Berechnen“ drückst.</div>';return;}
+  const m=lastCalc.r.marge,cur=lastCalc.menge>0?lastCalc.menge:0;
+  const X=niceMax(Math.max(cur*1.5,10000)),Y=niceMax(m*X||1);
+  const W=340,H=190,L=50,B=24,T=10,Rr=14,sx=v=>L+v/X*(W-L-Rr),sy=v=>H-B-v/Y*(H-B-T);
+  let g='';for(let i=0;i<=4;i++){const yv=Y*i/4;g+=`<line class="grid" x1="${L}" x2="${W-Rr}" y1="${sy(yv)}" y2="${sy(yv)}"/><text class="ax" x="${L-6}" y="${sy(yv)+4}" text-anchor="end">${fmt(yv,0)} €</text>`;}
+  for(let i=0;i<=4;i++){const xv=X*i/4;g+=`<text class="ax" x="${sx(xv)}" y="${H-8}" text-anchor="middle">${fmt(xv,0)} l</text>`;}
+  g+=`<path d="M${sx(0)},${sy(0)}L${sx(X)},${sy(m*X)}" stroke="#000" stroke-width="2" fill="none"/>`;
+  if(cur)g+=`<circle cx="${sx(cur)}" cy="${sy(m*cur)}" r="6" fill="#F7F635" stroke="#000" stroke-width="2"/><text x="${sx(cur)+10}" y="${sy(m*cur)+4}" font-weight="700">${fmt(m*cur,2)} €</text>`;
+  g+=`<line id="pcx" class="grid" y1="${T}" y2="${H-B}" stroke="#000" style="stroke:#000;opacity:0"/>`;
+  g+=`<rect id="phit" x="${L}" y="${T}" width="${W-L-Rr}" height="${H-B-T}" fill="transparent"/>`;
+  el.innerHTML=svg(W,H,g)+`<div class="legend"><span>Marge ${fmt(m,4)} €/l</span>${cur?`<span><i style="background:#F7F635;border:1.5px solid #000"></i>deine Menge</span>`:''}</div>`;
+  const s=el.querySelector('svg'),hit=el.querySelector('#phit'),cx=el.querySelector('#pcx');
+  const mv=e=>{const b=s.getBoundingClientRect(),vx=(e.clientX-b.left)/b.width*W,v=Math.max(0,Math.min(X,(vx-L)/(W-L-Rr)*X));
+    cx.setAttribute('x1',sx(v));cx.setAttribute('x2',sx(v));cx.style.opacity=.5;showTip(e,`<b>${fmt(v,0)} l</b><br>Gewinn ${fmt(m*v,2)} €`);};
+  hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);
+  hit.addEventListener('pointerleave',()=>{cx.style.opacity=0;hideTip();});
+}
+// 3) Angebotsvergleich: Eingaben + Balken (günstigster schwarz, Rest grau)
+function buildCmpIn(){
+  $('cmpIn').innerHTML=COMBOS.map(c=>`<div class="cmprow"><span>${esc(c.label)}</span><label class="field"><input data-cmp="${esc(c.key)}" inputmode="decimal" placeholder="0,000" value="${esc(cmp[c.key]||'')}"><span>€/l</span></label></div>`).join('');
+  $('cmpIn').querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{cmp[i.dataset.cmp]=i.value;saveX();drawCmp();buildParSel();drawPar();}));
+}
+function drawCmp(){
+  const el=$('xCmp');const list=COMBOS.map(c=>({c,r:calcCombo(c)})).filter(x=>x.r&&x.r.aktiv).sort((a,b)=>a.r.preis-b.r.preis);
+  if(list.length<2){el.innerHTML='<div class="empty">Trag mindestens 2 Einkaufspreise ein.</div>';return;}
+  const W=340,L=92,R=104,rowH=30,bh=18,H=list.length*rowH+6,mx=niceMax(list[list.length-1].r.preis),best=list[0].r.preis;
+  const sc=v=>v/mx*(W-L-R);let g='';
+  list.forEach((x,i)=>{const y=i*rowH+6,w=sc(x.r.preis),d=x.r.preis-best;
+    g+=`<text x="0" y="${y+bh-4}"${i===0?' font-weight="700"':''}>${esc(x.c.label)}</text>`+
+      rr(L,y,w,bh,4,i===0?'#000':'#9DA2B3',`${x.c.label}: ${fmt(x.r.preis,4)} €/l${i?` (+${fmt(d,4)})`:' – günstigster'}`)+
+      `<text x="${L+w+6}" y="${y+bh-4}" font-weight="700">${fmt(x.r.preis,4)}</text><text class="ax" x="${L+w+52}" y="${y+bh-4}">${i?'+'+fmt(d,4):'Rang 1'}</text>`;});
+  el.innerHTML=svg(W,H,g)+`<div class="legend"><span><i style="background:#000"></i>günstigstes Angebot</span><span><i style="background:#9DA2B3"></i>weitere</span><span>Werte in €/l, Balken ab 0</span></div>`;
+}
+// 4) Parität: Heatmap B − A über §6 (Zeilen) und §7 (Spalten)
+function buildParSel(){
+  const have=COMBOS.filter(c=>parseNum(cmp[c.key]||'')!==null);
+  const opts=have.map(c=>`<option value="${esc(c.key)}">${esc(c.label)}</option>`).join('');
+  if(!have.some(c=>c.key===par.a))par.a=have[0]?have[0].key:'';
+  if(!have.some(c=>c.key===par.b)||par.b===par.a)par.b=(have.find(c=>c.key!==par.a)||{}).key||'';
+  $('pA').innerHTML=opts;$('pB').innerHTML=opts;$('pA').value=par.a;$('pB').value=par.b;
+}
+function mix(a,b,t){const p=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)),x=p(a),y=p(b);return 'rgb('+x.map((v,i)=>Math.round(v+(y[i]-v)*t)).join(',')+')';}
+function drawPar(){
+  const el=$('xPar');const A=COMBOS.find(c=>c.key===par.a),Bc=COMBOS.find(c=>c.key===par.b);
+  if(!A||!Bc||A===Bc){el.innerHTML='<div class="empty">Trag oben im Vergleich mindestens 2 Preise ein und wähle zwei verschiedene Angebote.</div>';return;}
+  const r6=[0,5,10,15,20,25,30],c7=[90,100,110,120,130,140,150];
+  const vals=r6.map(p6=>c7.map(p7=>{const P=Object.assign({},DATA.params,{p6,p7});return calcCombo(Bc,P).preis-calcCombo(A,P).preis;}));
+  const mxA=Math.max(1e-9,...vals.flat().map(Math.abs));
+  const W=340,L=38,T=26,cw=(W-L)/c7.length,chh=30,H=T+r6.length*chh+4;
+  let g=`<text class="ax" x="${L}" y="10">§7 Bewertung (€/t) →</text>`;
+  c7.forEach((v,j)=>g+=`<text class="ax" x="${L+j*cw+cw/2}" y="${T-4}" text-anchor="middle">${v}</text>`);
+  r6.forEach((p6,i)=>{const y=T+i*chh;g+=`<text class="ax" x="${L-6}" y="${y+chh/2+4}" text-anchor="end">${p6}</text>`;
+    c7.forEach((p7,j)=>{const v=vals[i][j],t=Math.min(1,Math.abs(v)/mxA),fill=Math.abs(v)<1e-6?'#ffffff':(v>0?mix('#ffffff','#F7F635',.25+.75*t):mix('#ffffff','#6E7180',.25+.75*t));
+      const cur=p6===DATA.params.p6&&p7===DATA.params.p7,dark=v<0&&t>.55;
+      g+=`<rect x="${L+j*cw+1}" y="${y+1}" width="${cw-2}" height="${chh-2}" rx="4" fill="${fill}"${cur?' stroke="#000" stroke-width="2"':''} data-tip="${esc(`§6 ${p6} €/GJ · §7 ${p7} €/t<br><b>B − A = ${fmt(v,4)} €/l</b><br>${v>0?'A günstiger':v<0?'B günstiger':'gleich teuer'}`)}"/>`+
+         `<text x="${L+j*cw+cw/2}" y="${y+chh/2+4}" text-anchor="middle" style="font-size:9.5px;pointer-events:none;fill:${dark?'#fff':'#000'}">${fmt(v,3)}</text>`;});});
+  g+=`<text class="ax" x="0" y="${T+r6.length*chh/2}" transform="rotate(-90 8 ${T+r6.length*chh/2})" text-anchor="middle">§6 (€/GJ)</text>`;
+  el.innerHTML=svg(W,H,g)+`<div class="legend"><span><i style="background:#F7F635"></i>A günstiger</span><span><i style="background:#6E7180"></i>B günstiger</span><span><i style="background:#fff;border:2px solid #000"></i>aktuelle Bewertung</span></div>`;
+}
+// Tooltip (Hover am PC, Antippen am Handy)
+const tip=$('tip');
+function showTip(e,h){tip.innerHTML=h;tip.style.opacity=1;const x=Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8),y=e.clientY-tip.offsetHeight-12;tip.style.left=x+'px';tip.style.top=(y<8?e.clientY+16:y)+'px';}
+function hideTip(){tip.style.opacity=0;}
+document.addEventListener('pointerover',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(t)showTip(e,t.getAttribute('data-tip'));});
+document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(t)showTip(e,t.getAttribute('data-tip'));else if(!e.target.closest('#phit'))hideTip();});
+document.addEventListener('pointerout',e=>{if(e.target.closest&&e.target.closest('[data-tip]')&&e.pointerType==='mouse')hideTip();});
+$('pA').addEventListener('change',()=>{par.a=$('pA').value;saveX();drawPar();});
+$('pB').addEventListener('change',()=>{par.b=$('pB').value;saveX();drawPar();});
+$('xhead').addEventListener('click',()=>{const b=$('xbox');b.classList.toggle('open');$('xhead').setAttribute('aria-expanded',b.classList.contains('open'));if(b.classList.contains('open'))drawExtras();});
+function drawExtras(){drawComp();drawProfit();drawCmp();drawPar();}
+buildCmpIn();buildParSel();drawExtras();
 render();
 loader(3200,0);
 
