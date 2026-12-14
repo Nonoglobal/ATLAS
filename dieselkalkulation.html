@@ -133,14 +133,11 @@ svg.ch [data-tip]{cursor:pointer}
 .bg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
 .bg span{position:absolute;inset:-2%;background-size:cover;background-repeat:no-repeat}
 .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.48) 0%,rgba(0,0,0,.62) 65%,#000 100%)}
-.i-lkw{background-image:url(bilder/lkw-m.jpg);background-position:35% 45%}
 .i-tank{background-image:url(bilder/tankstelle-m.jpg);background-position:30% 40%}
-.i-zug{background-image:url(bilder/lkw-zug-m.jpg);background-position:55% 70%}
-@media (min-width:980px){.i-lkw{background-image:url(bilder/lkw-d.jpg)}.i-tank{background-image:url(bilder/tankstelle-d.jpg)}}
+@media (min-width:980px){.i-tank{background-image:url(bilder/tankstelle-d.jpg)}}
 @media (prefers-reduced-motion:reduce){.bg span{animation:none!important}.bg span:not(:first-child){display:none}.bg span:first-child{opacity:1!important}}
 
-.top .bg span{opacity:.9;animation:kb 30s ease-in-out infinite alternate}
-@keyframes kb{from{transform:scale(1)}to{transform:scale(1.06)}}
+.top .bg span{opacity:.9}
 .top .toplogo,.top p{position:relative;z-index:1}
 .top .back{z-index:2}
 
