@@ -45,6 +45,14 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      - name: Prüfen, ob Windows Hello im Programm funktioniert
+        shell: bash
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        run: |
+          ls dist/win-unpacked/resources/app.asar.unpacked/node_modules/passport-desktop-win32-x64-msvc/*.node
+          ./dist/win-unpacked/TransOil.exe -e "const p=require(process.cwd()+'/dist/win-unpacked/resources/app.asar/node_modules/passport-desktop');console.log('Windows Hello Modul geladen, verfuegbar auf dem Runner:',p.Passport.available())"
+
       - name: Installer als Download bereitstellen
         uses: actions/upload-artifact@v4
         with:
