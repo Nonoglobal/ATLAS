@@ -1,0 +1,58 @@
+{
+  "name": "transoil-desktop",
+  "productName": "TransOil",
+  "version": "1.0.0",
+  "description": "TransOil – Kalkulation, Heizöl-Lager und THG-Portal als Windows-Programm",
+  "author": "Trans-Oil",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-web": "node scripts/copy-web.js",
+    "start": "npm run prepare-web && electron .",
+    "test": "node --test test/vault.test.js",
+    "dist:win": "npm run prepare-web && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "passport-desktop": "0.1.2"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "at.transoil.desktop",
+    "productName": "TransOil",
+    "copyright": "Trans-Oil",
+    "npmRebuild": false,
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "config.js",
+      "lib/**",
+      "ui/**",
+      "web/**",
+      "build/icon.ico",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asarUnpack": ["**/*.node"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "TransOil-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TransOil",
+      "deleteAppDataOnUninstall": false,
+      "language": "1031",
+      "installerLanguages": ["de_DE"]
+    }
+  }
+}

@@ -1,0 +1,35 @@
+:root{--y:#F7F635;--k:#000;--dg:#6E7180;--g:#9DA2B3;--line:rgba(157,162,179,.35);--err:#ff6b6b;--ok:#6be3a4}
+*{box-sizing:border-box}
+html{height:100%}
+body{margin:0;min-height:100%}
+body{background:radial-gradient(1200px 600px at 50% -10%,#1b1b10 0%,#000 60%);color:#fff;font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;display:flex;user-select:none}
+.card{width:100%;max-width:420px;padding:36px 32px 28px;margin:auto}
+.logo{display:block;width:220px;margin:0 auto 28px}
+h1{font-size:21px;font-weight:700;margin:0 0 6px}
+p{margin:0 0 14px;color:var(--g)}
+p.small{font-size:13px}
+label{display:block;font-size:13px;color:var(--g);margin:14px 0 6px}
+input[type=text],input[type=password]{width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:#0d0d0d;color:#fff;font:inherit;outline:none;user-select:text}
+input:focus{border-color:var(--y);box-shadow:0 0 0 3px rgba(247,246,53,.18)}
+.btn{display:block;width:100%;margin-top:18px;padding:12px 14px;border:0;border-radius:8px;background:var(--y);color:#000;font:inherit;font-weight:700;cursor:pointer}
+.btn:hover{filter:brightness(1.05)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.alt{background:transparent;color:#fff;border:1px solid var(--line);font-weight:600}
+.btn.alt:hover{border-color:var(--g)}
+.btn .ico{display:inline-block;margin-right:8px}
+.link{display:block;margin:16px auto 0;background:none;border:0;color:var(--g);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.link:hover{color:#fff}
+.msg{min-height:20px;margin-top:12px;font-size:13px}
+.msg.error{color:var(--err)}
+.msg.success{color:var(--ok)}
+.user{display:flex;align-items:center;gap:12px;margin:0 0 4px}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--y);color:#000;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:18px}
+.code{font:600 20px/1.4 Consolas,"Cascadia Mono",monospace;letter-spacing:1px;text-align:center;padding:16px;border:1px dashed var(--y);border-radius:8px;margin:8px 0 12px;user-select:text}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:#ddd;font-size:14px}
+.check input{margin-top:3px}
+.sep{height:1px;background:var(--line);margin:24px 0 18px}
+.row{display:flex;gap:10px}
+.row .btn{margin-top:12px}
+.hint{font-size:12px;color:var(--dg);margin-top:18px;text-align:center}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--g);margin-left:6px}
+.badge.on{border-color:var(--y);color:var(--y)}
