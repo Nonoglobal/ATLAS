@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zrfDIHnqPcuElAkyxX+uvQ86ZjtROvA+Rwa26rLowXA='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dfnmrtm93LtWC/2Ie7XykLEhz28m2Abh5i4hRyn/roQ='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -384,8 +384,18 @@ footer .sec{display:flex;justify-content:center}
 .cwin .rw.hl{background:var(--y);border-radius:8px;padding:6px 8px;margin:4px 0;border:0}
 .cwin .rw.hl span,.cwin .rw.hl b{color:#000;font-weight:900}
 .cwin .tm{margin-top:8px;font-size:11px;color:var(--g);text-align:right}
-@media (max-width:700px){.cwin{width:min(270px,calc(100vw - 64px))}.cwin .wb{font-size:12.5px}}
+@media (max-width:700px){.cwin{width:min(290px,calc(100vw - 24px))}.cwin .wb{font-size:12.5px}}
 @media (prefers-reduced-motion:reduce){.cwin{animation:none}#cmpbar{transition:none}}
+/* Handy: Tab-Leiste als schmale Zeile unter Eingabe/Ergebnis, verdeckt keine Felder */
+#cmpbar.inl{position:static;transform:none!important;flex:0 0 auto;flex-direction:row;align-items:center;gap:5px;margin:0 12px 4px;padding:3px 6px;border-radius:12px;box-shadow:none;overflow-x:auto;scrollbar-width:none;transition:none;display:none}
+#cmpbar.inl.show{display:flex}
+#cmpbar.inl::-webkit-scrollbar{display:none}
+#cmpbar.inl .hd{flex:0 0 auto;margin-right:2px}
+#cmpbar.inl .bt{flex:0 0 auto;width:auto;flex-direction:row;align-items:baseline;gap:5px;padding:2px 9px;border-radius:8px;border-width:1.5px}
+#cmpbar.inl .bt b{font-size:14px}
+#cmpbar.inl .bt small{font-size:11px}
+/* Desktop: Platz links für die Tab-Leiste */
+body.cmpL .stage,body.cmpL .app{margin-left:64px}
 </style>
 </head>
 <body><div id="load"><div class="secw"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</div></div>  <video id="vid" muted playsinline webkit-playsinline autoplay loop preload="auto" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" tabindex="-1" aria-hidden="true">
@@ -685,13 +695,19 @@ window.cmpReset=function(){['preis', 'liter'].forEach(id=>{const i=document.getE
   const wins=[];let zTop=0;
   const bar=document.createElement('div');bar.id='cmpbar';bar.setAttribute('aria-label','Gespeicherte Rechnungen');
   document.body.appendChild(bar);
+  // Handy: Leiste nicht über den Feldern, sondern als Zeile unter der Navigation (Eingabe/Ergebnis)
+  const mq=window.matchMedia('(max-width:700px)');
+  function place(){const nav=document.querySelector('.tabs');
+    if(mq.matches&&nav){if(bar.previousElementSibling!==nav)nav.after(bar);bar.classList.add('inl');}
+    else{if(bar.parentNode!==document.body)document.body.appendChild(bar);bar.classList.remove('inl');}document.body.classList.toggle('cmpL',bar.classList.contains('show')&&!bar.classList.contains('inl'));}
+  setTimeout(place,0);if(mq.addEventListener)mq.addEventListener('change',place);
   const btn=document.createElement('button');btn.type='button';btn.className='tabsave';btn.id='tabsave';
   res.appendChild(btn);
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   function upd(){
     const n=wins.length;btn.disabled=n>=MAX||!window.cmpSnap;
     btn.innerHTML=n>=MAX?'Maximal 5 Rechnungen <span class="n">(Tab schließen für Platz)</span>':'＋ Als Tab ablegen &amp; neue Rechnung <span class="n">'+n+'/'+MAX+'</span>';
-    bar.innerHTML=n?'<div class="hd">Tabs</div>':'';bar.classList.toggle('show',n>0);
+    bar.innerHTML=n?'<div class="hd">Tabs</div>':'';bar.classList.toggle('show',n>0);document.body.classList.toggle('cmpL',n>0&&!bar.classList.contains('inl'));
     wins.forEach((w,i)=>{w.no=i+1;w.el.querySelector('.no').textContent=w.no;
       const b=document.createElement('button');b.type='button';b.className='bt'+(w.min?' min':'');
       b.title='Rechnung '+w.no+': '+w.snap.title+(w.min?' (minimiert, antippen zum Öffnen)':'');
@@ -716,7 +732,7 @@ window.cmpReset=function(){['preis', 'liter'].forEach(id=>{const i=document.getE
     document.body.appendChild(el);
     const w={el,snap:s,min:false};wins.push(w);
     const k=wins.length-1,mob=innerWidth<700;
-    el.style.left=(mob?62+k*10:72+k*36)+'px';el.style.top=(mob?90+k*34:110+k*36)+'px';clamp(w);front(w);
+    el.style.left=(mob?12+k*10:72+k*36)+'px';el.style.top=(mob?150+k*30:110+k*36)+'px';clamp(w);front(w);
     el.addEventListener('pointerdown',()=>front(w));
     el.querySelector('.mi').onclick=e=>{e.stopPropagation();minimize(w);};
     el.querySelector('.cl').onclick=e=>{e.stopPropagation();close(w);};
