@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GygA3CFf5OEfYkJnTk+xtlJl/Uug6e+7nI1dIiJl/A8='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y9gbUQq1evQN3kGroo3yqImI/lNmjDlqnnaAqtA5lUk='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,6 +27,9 @@ body.has .top .clr{display:block}
 .empty li{margin:4px 0}
 body.has .empty{display:none}
 .secbar{position:fixed;left:0;right:0;bottom:0;text-align:center;padding:4px 8px 8px;background:#fff;z-index:50}
+.cwin.ghost{pointer-events:none;animation:none;opacity:.96;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.cwin.landed{animation:none}
+body .cwin{max-height:calc(100dvh - 140px)}
 .nodata{display:inline-block;font-size:11.5px;font-weight:800;color:#000;background:var(--y);border-radius:6px;padding:1px 8px}
 body.cmpL .empty{padding-left:80px}
 /* ===== Vergleichs-Tabs (bis zu 5 Rechnungen) ===== */
@@ -82,17 +85,31 @@ body.cmpL .empty{padding-left:80px}
   const CH=('BroadcastChannel' in window)?new BroadcastChannel('transoil-ablage'):null;
   if(!CH){st.textContent='Browser zu alt';return;}
   const alive=()=>CH.postMessage({t:'alive'});alive();setInterval(alive,2000);
+  // Lage dieses Fensters auf dem Bildschirm (für das fließende Hinüberziehen aus dem Rechner)
+  let offX=null,offY=null;
+  const cal=e=>{offX=(e.screenX-e.clientX)-window.screenX;offY=(e.screenY-e.clientY)-window.screenY;};
+  addEventListener('pointermove',cal,{passive:true});addEventListener('pointerdown',cal,true);addEventListener('mouseover',cal,{passive:true});
+  const org=()=>{const b=Math.max(0,(outerWidth-innerWidth)/2);
+    return [window.screenX+(offX!=null?offX:b),window.screenY+(offY!=null?offY:Math.max(0,outerHeight-innerHeight-b))];};
+  const ghosts={};
+  function gpos(el,sx,sy){const o=org();el.style.left=(sx-o[0])+'px';el.style.top=(sy-o[1])+'px';}
   CH.onmessage=e=>{const m=e.data||{};
     if(m.t==='ping')alive();
+    else if(m.t==='dstart'&&m.snap&&m.id){if(ghosts[m.id]||wins.length>=MAX)return;
+      const el=build(m);el.classList.add('ghost');document.body.appendChild(el);ghosts[m.id]=el;gpos(el,m.sx,m.sy);el.style.zIndex=60+(++zTop);}
+    else if(m.t==='dmove'&&ghosts[m.id])gpos(ghosts[m.id],m.sx,m.sy);
+    else if(m.t==='dend'&&ghosts[m.id]){ghosts[m.id].remove();delete ghosts[m.id];}
     else if(m.t==='tab'&&m.snap&&m.id){
       if(seen[m.id])return; // schon da (doppelt gesendet)
-      if(wins.length>=MAX){return;} // kein ack -> bleibt im Rechner
-      seen[m.id]=1;add(m);CH.postMessage({t:'ack',id:m.id});}};
+      const g=m.dragId&&ghosts[m.dragId];if(g)delete ghosts[m.dragId];
+      if(wins.length>=MAX){if(g)g.remove();return;} // kein ack -> bleibt im Rechner
+      seen[m.id]=1;add(m,g);CH.postMessage({t:'ack',id:m.id});}};
   function rows(a){return (a||[]).map(([l,v,h])=>'<div class="rw'+(h?' hl':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('');}
   function front(w){wins.forEach(x=>x.el.classList.remove('front'));w.el.classList.add('front');w.el.style.zIndex=60+(++zTop);}
-  function clamp(w){if(w.min)return;const r=w.el.getBoundingClientRect();
+  // Tabs bleiben ganz sichtbar: unter dem Kopf, über dem Hinweis unten, rechts neben der Leiste
+  function clamp(w){if(w.min)return;const r=w.el.getBoundingClientRect(),hd=document.querySelector('.top'),T=(hd?hd.offsetHeight:80)+8,B=36,L=64;
     let x=parseFloat(w.el.style.left)||0,y=parseFloat(w.el.style.top)||0;
-    x=Math.min(Math.max(x,80-r.width),innerWidth-80);y=Math.min(Math.max(y,0),innerHeight-44);
+    x=Math.min(Math.max(x,L),Math.max(L,innerWidth-r.width-8));y=Math.min(Math.max(y,T),Math.max(T,innerHeight-r.height-B));
     w.el.style.left=x+'px';w.el.style.top=y+'px';}
   function upd(){const n=wins.length;document.body.classList.toggle('has',n>0);document.body.classList.toggle('cmpL',n>0);
     st.textContent=n?n+(n===1?' Rechnung':' Rechnungen'):'Bereit';
@@ -103,18 +120,24 @@ body.cmpL .empty{padding-left:80px}
       b.onclick=()=>{if(w.min){w.min=false;w.el.classList.remove('min');clamp(w);front(w);}else if(w.el.classList.contains('front')){w.min=true;w.el.classList.add('min');}else front(w);upd();};
       bar.appendChild(b);});}
   function close(w){const i=wins.indexOf(w);if(i<0)return;wins.splice(i,1);w.el.remove();upd();}
-  function add(m){
+  function build(m){
     const s=m.snap,el=document.createElement('div');el.className='cwin';el.setAttribute('role','dialog');
     const kind=String(m.kind||'').replace(/ Kalkulation$/,'');
     const tt=kind&&String(s.title).indexOf(kind)<0?kind+' · '+s.title:s.title;
     el.innerHTML='<div class="wh"><span class="no"></span><span class="tt">'+esc(tt)+'</span><button type="button" class="mi" aria-label="Minimieren" title="Minimieren">−</button><button type="button" class="cl" aria-label="Schließen" title="Schließen">×</button></div>'+
       '<div class="wb"><h4>Eingaben</h4>'+rows(s.inputs)+'<h4>Ergebnis</h4>'+rows(s.results)+'<div class="tm">'+esc(m.kind||'')+(m.time?' · '+esc(m.time)+' Uhr':'')+'</div></div>';
-    document.body.appendChild(el);
+    return el;}
+  function add(m,g){
+    const s=m.snap,kind=String(m.kind||'').replace(/ Kalkulation$/,''),el=g||build(m);
+    if(!g)document.body.appendChild(el);
     const w={el,snap:s,kind,min:false};wins.push(w);
     const W=Math.min(290,innerWidth-70),y=Math.round((typeof m.y==='number'?m.y:.3)*innerHeight)-20;
     // kommt von der Seite herein, über die der Tab im Rechner hinausgezogen wurde
-    const k=(wins.length-1)%6,x=(m.side==='l'?innerWidth-W-24-k*28:m.side==='r'?72+k*28:Math.round(innerWidth/2-W/2)+k*28);
-    el.style.left=x+'px';el.style.top=(y+k*26)+'px';clamp(w);front(w);
+    if(g){el.classList.remove('ghost');el.classList.add('landed');if(typeof m.sx==='number')gpos(el,m.sx,m.sy);} // bleibt genau dort, wo losgelassen wurde
+    else if(typeof m.sx==='number'){gpos(el,m.sx,m.sy);}
+    else{const k=(wins.length-1)%6,x=(m.side==='l'?innerWidth-W-24-k*28:m.side==='r'?72+k*28:Math.round(innerWidth/2-W/2)+k*28);
+      el.style.left=x+'px';el.style.top=(y+k*26)+'px';}
+    clamp(w);front(w);
     el.addEventListener('pointerdown',()=>front(w));
     el.querySelector('.mi').onclick=e=>{e.stopPropagation();w.min=true;el.classList.add('min');upd();};
     el.querySelector('.cl').onclick=e=>{e.stopPropagation();close(w);};
