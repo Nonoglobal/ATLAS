@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oa1Jm8VjPAXbZ/qhjbeQUGpNNxGGl2WudQqDCK3OXGA='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="format-detection" content="telephone=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>THG-Prämie Portal – Trans-Oil</title>
+<style>
+/* Farben wie die Startseite: #F7F635 Gelb · #000000 Schwarz · #6E7180 Dunkelgrau · #9DA2B3 Grau · Weiß
+   Idee: Zähler in der Mitte (gesammelte kWh), die Diagramme liegen rundherum, darunter die Karte Kärntens. */
+:root{--y:#F7F635;--k:#000;--dg:#6E7180;--g:#9DA2B3;--line:rgba(157,162,179,.45);--soft:#f4f5f8;
+--c-fz:#F7F635;--c-hb:#6E7180;--c-oe:#000}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#fff;color:var(--k);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+a{color:inherit}
+.top{background:var(--k);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 22px}
+.top .in{max-width:1240px;margin:0 auto}
+.back{display:inline-flex;align-items:center;gap:6px;color:#fff;text-decoration:none;border:2px solid #fff;border-radius:20px;padding:6px 14px;font-weight:700;font-size:15px;min-height:40px}
+.back:hover{background:var(--y);color:#000;border-color:var(--y)}
+.top h1{margin:18px 0 4px;font-size:clamp(28px,4.4vw,44px);line-height:1.08;font-weight:800}
+.top h1 b{color:var(--y)}
+.top p{margin:0;color:var(--g);max-width:70ch}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 6px}
+.chip{border:2px solid var(--line);background:#fff;color:var(--dg);border-radius:20px;padding:8px 16px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;gap:8px}
+.chip.on{background:var(--y);border-color:#000;color:#000}
+.chip i{width:12px;height:12px;border-radius:50%;border:1.5px solid #000;display:inline-block}
+.btn{border:2px solid #000;background:#000;color:var(--y);border-radius:12px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.btn.alt{background:#fff;color:#000}
+.btn:hover{transform:translateY(-1px)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #000;outline-offset:2px;box-shadow:0 0 0 6px var(--y)}
+.demo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--y);border:2px solid #000;border-radius:14px;padding:10px 14px;margin:16px 0 0;font-weight:600}
+.demo.real{background:#fff}
+.demo span{flex:1 1 280px}
+/* Dashboard: Zähler in der Mitte, Diagramme rundherum */
+.dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"a c b" "d c e";gap:14px;margin-top:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}
+.card h2{margin:0 0 10px;font-size:15px;font-weight:800}
+.card h2 small{font-weight:600;color:var(--dg)}
+.c-a{grid-area:a}.c-b{grid-area:b}.c-c{grid-area:c}.c-d{grid-area:d}.c-e{grid-area:e}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid #000;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.ring{position:relative;width:min(100%,380px);aspect-ratio:1}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.mid small{color:var(--dg);font-weight:700;font-size:14px}
+.mid b{font-size:clamp(34px,5vw,52px);line-height:1;font-weight:900;white-space:nowrap;letter-spacing:-.02em}
+.mid em{font-style:normal;font-weight:800;font-size:15px}
+.goal{width:100%;max-width:380px;margin-top:12px}
+.goal .tr{height:12px;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+.goal .tr i{display:block;height:100%;background:#000;border-right:3px solid var(--y)}
+.goal div.t{display:flex;justify-content:space-between;font-size:13px;color:var(--dg);margin-top:4px;gap:8px}
+.goal label{display:flex;gap:6px;align-items:center}
+.goal input{width:110px;font:inherit;font-size:16px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;text-align:right}
+.rows .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin:0 0 10px;font-size:14px}
+.rows .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows .r b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rows .r .m{grid-column:1/-1;height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.rows .r .m i{display:block;height:100%;border-radius:5px;background:#000}
+.rows .r .m i.y{background:var(--y);box-shadow:inset 0 0 0 1.5px #000}
+.rows .r .m i.g{background:var(--dg)}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:22px;font-weight:900;white-space:nowrap}
+.kpi small{color:var(--dg);font-size:13px}
+.rate{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--dg);flex-wrap:wrap}
+.rate input{width:80px;font:inherit;font-size:16px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;text-align:right}
+/* Karte */
+.mapcard{margin-top:14px}
+.maphead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--dg)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid #000;margin-right:6px;vertical-align:-1px}
+.map{position:relative;margin-top:8px}
+.map svg{display:block;width:100%;height:auto}
+.map .bz{stroke:#fff;stroke-width:2;transition:fill .3s}
+.map .bzl{font-size:14px;fill:#6E7180;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px;pointer-events:none}
+.map .pt{stroke:#000;stroke-width:1.5;cursor:pointer;transition:r .2s}
+.map .pt:hover,.map .pt.act{stroke-width:3}
+.tip{position:absolute;z-index:5;pointer-events:none;background:#000;color:#fff;border-radius:12px;padding:10px 12px;font-size:14px;max-width:260px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .15s}
+.tip.on{opacity:1}
+.tip b{color:var(--y);display:block}
+/* Liste */
+.list{margin-top:14px}
+.search{width:100%;max-width:380px;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--dg)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;white-space:nowrap}
+.tag i{width:10px;height:10px;border-radius:50%;border:1.5px solid #000}
+/* ladestellenbonus.at */
+.lb{margin-top:14px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
+.steps{margin:0;padding-left:20px}
+.steps li{margin:4px 0}
+.dl{font-size:clamp(26px,4vw,36px);font-weight:900;line-height:1.1}
+.muted{color:var(--dg);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:700}
+code{background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{background:var(--soft);padding:10px;border-radius:10px;overflow-x:auto;font-size:13px}
+footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px + env(safe-area-inset-bottom))}
+.nodata{display:inline-block;font-size:11.5px;font-weight:800;color:#000;background:var(--y);border-radius:6px;padding:1px 8px;margin-top:6px}
+@media (max-width:900px){
+ .dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"c c" "a b" "d e"}
+ .lb{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){
+ .dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"c" "a" "b" "d" "e"}
+ table{font-size:13px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}
+ .stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}
+ .stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--dg)}
+ .map .bzl{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+<a class="back" href="index.html">‹ Start</a>
+<h1>THG-Prämie <b>Portal</b></h1>
+<p>Gesammelte kWh aus Fahrzeugen, halböffentlichen und öffentlichen Ladestellen, mit Karte und Anmeldung über ladestellenbonus.at.</p>
+</div></header>
+
+<main class="wrap">
+<div class="demo" id="demo"><span id="demoTxt">Beispieldaten. Lade deine Liste als CSV, dann zeigt das Portal deine echten Zahlen.</span>
+<label class="btn alt" for="file">CSV laden</label><input id="file" type="file" accept=".csv,.txt,text/csv" hidden>
+<button class="btn alt" id="reset" type="button" hidden>Beispieldaten zeigen</button></div>
+
+<div class="bar" id="chips" role="group" aria-label="Art filtern"></div>
+
+<section class="dash">
+ <div class="card center c-c">
+  <div class="ring"><svg id="ring" viewBox="0 0 200 200" aria-hidden="true"></svg>
+   <div class="mid"><small>Gesammelte kWh</small><b id="total">0</b><em id="totalSub"></em></div></div>
+  <div class="goal"><div class="tr"><i id="goalBar" style="width:0"></i></div>
+   <div class="t"><span id="goalTxt"></span><label for="goal">Ziel <input id="goal" inputmode="numeric" value="250.000"> kWh</label></div></div>
+ </div>
+ <div class="card c-a"><h2>kWh nach Art</h2><div class="rows" id="byArt"></div></div>
+ <div class="card c-b"><h2>kWh nach Bezirk</h2><div class="rows" id="byBz"></div></div>
+ <div class="card c-d"><h2>Prämie <small>geschätzt</small></h2>
+  <div class="kpi"><div><b id="eur">0 €</b><small>Auszahlung gesamt</small></div><div><b id="cnt">0</b><small>Ladestellen / Gruppen</small></div><div><b id="cars">0</b><small>E-Autos (Pauschale)</small></div><div><b id="avg">0</b><small>kWh je Ladestelle</small></div></div>
+  <div class="rate"><label for="rate">Vergütung</label><input id="rate" inputmode="decimal" value="10,8"> ct/kWh <span>(bis zu 10,8 ct brutto, Stand 2026)</span></div>
+ </div>
+ <div class="card c-e"><h2>Top Ladestellen</h2><div class="rows" id="top"></div></div>
+</section>
+
+<section class="card mapcard">
+ <div class="maphead"><h2>Karte der Ladestellen in Kärnten</h2>
+ <div class="legend"><span><i style="background:var(--c-fz)"></i>Fahrzeug (Pauschale)</span><span><i style="background:var(--c-hb)"></i>Halböffentlich</span><span><i style="background:var(--c-oe)"></i>Öffentlich</span><span>Bezirk dunkler = mehr kWh</span></div></div>
+ <div class="map" id="map"><svg id="mapsvg" role="img" aria-label="Karte Kärnten mit Ladestellen"></svg><div class="tip" id="tip"></div></div>
+ <p class="muted">Punktgröße = kWh. Tippen oder darüberfahren zeigt die Details. Bezirksgrenzen: Statistik Austria / OpenStreetMap, vereinfacht.</p>
+</section>
+
+<section class="card list">
+ <h2>Alle Ladestellen</h2>
+ <input class="search" id="q" type="search" placeholder="Name oder Ort suchen" aria-label="Suchen">
+ <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Ort</th><th>Bezirk</th><th class="n">kWh</th><th class="n">Prämie</th></tr></thead><tbody id="tbl"></tbody></table></div>
+</section>
+
+<section class="lb">
+ <div class="card">
+  <h2>Anmeldung über ladestellenbonus.at</h2>
+  <p>Trans-Oil ist Partner von ladestellenbonus.at. Neue Ladestellen und E-Autos werden über den Trans-Oil-Link dort angemeldet.</p>
+  <ol class="steps">
+   <li>Registrieren und Daten eingeben (Ladestelle oder Zulassungsschein)</li>
+   <li>Prüfung, Vertrag und Upload-Link</li>
+   <li>Nachweise hochladen (Messprotokolle, Fotos, Zulassungsschein)</li>
+   <li>Einreichung beim Umweltbundesamt, danach Auszahlung (meist bis Juni)</li>
+  </ol>
+  <div class="btns">
+   <a class="btn" href="https://portal.ladestellenbonus.at/neue-ladestelle/transoil" target="_blank" rel="noopener noreferrer">Jetzt anmelden (Trans-Oil)</a>
+   <a class="btn alt" href="https://ladestellenbonus.at/ladestellen" target="_blank" rel="noopener noreferrer">Infos für Ladestellen</a>
+   <a class="btn alt" href="https://ladestellenbonus.at/e-auto-besitzer" target="_blank" rel="noopener noreferrer">Infos für E-Auto-Besitzer</a>
+  </div>
+ </div>
+ <div class="card">
+  <h2>Frist Berichtsjahr 2026</h2>
+  <div class="dl" id="dl">Registrierung bis 31.01.2027</div>
+  <p class="muted" id="dlSub"></p>
+  <p class="muted">Arten laut ladestellenbonus.at: öffentlich (Betreiber, EVSE-ID nötig), halböffentlich (Firma mit Betriebsverantwortung), nicht-öffentlich pauschal 1.500 kWh je E-Auto oder gemessen mit MID-Zähler (Zulassungsbesitzer). Jede FIN nur einmal pro Jahr.</p>
+ </div>
+</section>
+
+<details class="card" style="margin-top:14px">
+ <summary>Wie muss die CSV-Datei aussehen?</summary>
+ <p class="muted">Eine Zeile pro Ladestelle (oder pro Gruppe von E-Autos), getrennt mit Strichpunkt. Export z. B. aus Excel mit „CSV (Trennzeichen-getrennt)“. Die Datei bleibt auf deinem Gerät und wird nicht hochgeladen oder gespeichert.</p>
+<pre>name;art;ort;lat;lon;kwh;anzahl
+Hotel Seeblick;halböffentlich;Velden;46.613;14.041;18500;
+Ladepark B83;öffentlich;Arnoldstein;46.553;13.705;64000;
+E-Autos Villach;fahrzeug;Villach;46.611;13.855;;24</pre>
+ <p class="muted"><code>art</code>: fahrzeug, halböffentlich oder öffentlich. Bei <code>fahrzeug</code> ohne kWh rechnet das Portal 1.500 kWh je Auto (<code>anzahl</code>). <code>lat</code>/<code>lon</code> sind die Koordinaten (z. B. aus Google Maps, Rechtsklick auf den Ort).</p>
+</details>
+
+<footer>© Trans-Oil 2026<br><span class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</span></footer>
+</main>
+
+<script>
+if(window.top!==window.self){try{window.top.location=window.location.href;}catch(e){document.documentElement.style.display='none';}}
+{
+const GEO={"lo0":12.654016066248188,"la1":47.13170610856031,"c":0.6851379656017603,"s":606.0546415092141,"W":1000,"H":458.3766230244301,"b":[{"n":"Feldkirchen","d":"M563.2,281.9L551.1,288.3L543.9,289.7L538.5,289.0L527.4,293.2L534.7,289.8L537.7,283.2L538.3,281.9L539.8,276.6L524.6,263.8L528.8,258.7L538.3,255.9L541.5,251.7L538.3,238.1L533.3,227.8L526.6,223.1L517.9,221.2L506.7,224.8L498.1,212.8L486.8,213.8L486.2,211.1L492.6,202.0L490.9,194.7L493.9,181.7L492.7,174.2L481.9,160.9L469.7,151.2L473.4,142.8L472.2,134.4L477.4,128.9L481.1,128.8L494.7,134.4L502.3,127.8L508.7,129.2L516.3,119.6L520.9,120.0L530.5,112.4L535.6,115.4L533.9,120.1L536.8,128.7L550.9,129.4L554.6,133.7L558.0,152.9L557.1,161.2L569.9,171.1L593.9,173.5L598.4,178.7L604.0,178.8L613.4,169.1L614.1,168.9L610.3,176.6L609.9,183.5L602.5,194.1L613.7,198.0L617.2,193.5L629.8,201.9L624.6,204.8L624.0,210.8L633.8,214.4L639.2,209.0L644.0,213.4L642.6,223.6L634.9,224.6L635.4,232.1L640.7,237.7L662.3,236.1L665.8,243.5L656.4,253.5L654.7,261.1L634.9,260.7L630.4,269.4L623.9,275.9L616.7,269.1L611.4,276.7L604.3,276.5L590.0,276.6L579.3,284.8L578.4,282.6L563.2,281.9Z"},{"n":"Villach Stadt","d":"M548.8,325.6L541.0,326.5L529.5,314.9L527.4,293.2L534.7,289.8L537.7,283.2L538.3,281.9L526.4,286.8L518.1,287.7L512.4,292.0L491.9,290.0L485.0,282.4L478.3,280.5L474.5,284.2L474.6,294.5L471.2,301.9L459.7,300.6L452.9,307.3L444.8,308.5L445.4,313.8L430.9,316.9L438.9,326.8L452.2,328.5L451.9,342.6L462.0,346.9L473.3,341.1L490.9,339.6L494.1,333.7L506.8,330.4L513.0,333.7L532.8,335.7L536.2,330.6L541.4,331.9L548.8,325.6Z"},{"n":"Klagenfurt Stadt","d":"M660.8,335.1L676.2,332.3L677.2,336.7L686.9,335.7L691.8,327.7L705.0,315.8L705.0,311.2L719.1,309.6L728.1,304.4L729.0,297.1L723.6,294.4L711.7,295.6L709.0,285.3L709.0,285.3L704.6,283.8L704.4,275.7L695.8,276.2L690.1,281.1L680.0,277.9L680.2,263.7L683.2,256.2L671.2,256.7L661.5,262.7L653.8,263.2L647.0,273.7L649.9,289.3L658.2,305.3L657.6,309.1L657.0,318.0L657.9,333.2L660.8,335.1Z"},{"n":"Klagenfurt Land","d":"M745.2,371.5L753.3,373.5L760.0,378.8L752.2,388.6L749.6,407.1L739.6,413.1L738.1,417.0L727.7,415.3L716.4,419.3L700.9,420.6L695.7,423.7L685.7,424.5L683.0,419.9L675.3,416.7L664.6,419.2L656.2,423.5L647.2,416.9L644.0,419.2L637.1,416.4L631.0,422.4L621.9,421.4L613.7,412.0L613.8,407.4L608.2,396.6L604.0,395.3L606.9,378.3L606.9,367.4L609.2,361.4L600.9,357.9L596.4,359.9L592.8,352.2L596.7,346.3L582.8,333.0L580.5,324.5L590.6,321.3L586.7,312.1L581.4,307.0L582.2,300.7L579.3,284.8L590.0,276.6L604.3,276.5L611.4,276.7L616.7,269.1L623.9,275.9L630.4,269.4L634.9,260.7L654.7,261.1L653.8,263.2L647.0,273.7L649.9,289.3L658.2,305.3L657.6,309.1L657.0,318.0L657.9,333.2L660.8,335.1L676.2,332.3L677.2,336.7L686.9,335.7L691.8,327.7L705.0,315.8L705.0,311.2L719.1,309.6L728.1,304.4L729.0,297.1L723.6,294.4L711.7,295.6L709.0,285.3L709.0,285.3L704.6,283.8L704.4,275.7L695.8,276.2L690.1,281.1L680.0,277.9L680.2,263.7L683.0,265.1L696.6,256.7L700.3,260.3L706.2,254.6L707.5,247.7L713.3,250.7L716.9,245.8L720.4,250.9L726.8,247.9L731.6,241.8L739.5,248.4L750.6,251.0L752.6,259.1L751.5,268.5L759.6,266.6L764.3,269.5L772.3,275.7L779.9,285.0L767.8,292.3L777.0,304.4L776.1,317.0L772.5,322.2L764.2,331.9L760.3,343.6L754.7,346.2L751.0,341.1L747.4,343.5L747.7,351.1L752.4,355.8L747.7,361.0L745.2,371.5Z"},{"n":"Hermagor","d":"M335.6,287.9L341.7,280.4L352.7,289.3L360.5,290.1L365.1,287.7L376.7,289.5L380.2,287.3L381.0,296.5L372.6,303.1L368.3,309.3L376.7,320.0L374.1,327.3L369.4,335.6L359.3,340.9L351.9,342.2L339.6,347.7L318.3,346.9L311.7,345.1L312.4,339.1L297.1,334.4L293.2,340.0L285.3,340.2L276.2,350.2L265.9,345.9L260.7,347.3L247.5,345.8L242.0,350.9L232.7,339.7L229.3,340.4L216.9,335.3L212.5,328.5L186.5,325.2L178.9,321.0L171.8,322.1L156.0,324.2L151.4,320.5L137.2,322.1L124.4,317.9L121.8,320.2L114.9,315.9L96.9,317.4L86.5,315.9L81.4,318.9L73.4,315.8L74.9,305.3L67.3,304.7L49.5,293.5L41.3,293.2L36.6,298.9L31.0,301.0L24.9,292.3L14.0,287.3L13.4,277.5L14.8,260.2L22.5,258.2L22.8,239.6L28.3,234.9L33.9,236.3L37.9,232.4L57.7,227.7L63.6,227.1L76.6,231.3L77.4,235.7L91.9,238.5L88.4,244.7L96.5,250.1L102.2,244.4L105.8,248.3L123.6,245.6L133.9,249.0L140.9,255.0L153.9,257.4L157.8,260.5L168.6,260.3L177.6,260.6L181.7,262.2L185.0,270.6L192.1,270.3L200.3,270.6L220.2,264.9L228.0,264.4L231.7,257.7L237.4,254.0L244.5,252.7L262.0,266.8L265.9,263.2L272.9,263.9L278.2,271.7L292.2,278.1L296.7,276.8L308.4,283.2L312.8,288.4L322.2,287.2L335.6,287.9Z"},{"n":"Spittal an der Drau","d":"M318.0,243.5L325.5,253.4L325.9,259.8L317.0,262.9L316.7,269.6L324.5,272.7L322.2,287.2L312.8,288.4L308.4,283.2L296.7,276.8L292.2,278.1L278.2,271.7L272.9,263.9L265.9,263.2L262.0,266.8L244.5,252.7L237.4,254.0L231.7,257.7L228.0,264.4L220.2,264.9L200.3,270.6L192.1,270.3L185.0,270.6L181.7,262.2L177.6,260.6L168.6,260.3L157.8,260.5L153.9,257.4L140.9,255.0L133.9,249.0L123.6,245.6L105.8,248.3L102.2,244.4L96.5,250.1L88.4,244.7L91.9,238.5L77.4,235.7L76.6,231.3L83.0,224.7L91.4,223.2L100.7,214.6L107.8,220.6L114.0,222.4L120.0,218.3L123.4,211.2L128.3,208.1L127.3,201.4L119.5,197.6L103.9,186.9L103.2,186.9L99.1,185.0L95.4,174.8L76.5,163.6L77.5,154.7L76.0,144.3L72.7,140.1L74.8,132.4L68.5,129.8L63.0,126.3L56.8,123.9L53.8,116.0L46.8,112.9L42.7,105.7L36.4,103.3L35.0,98.2L33.0,89.8L28.7,84.0L35.5,70.6L40.7,64.3L45.3,52.5L32.4,54.1L22.3,50.0L18.5,36.6L0.0,19.1L5.8,14.7L3.9,4.9L19.8,5.4L30.8,0.0L34.1,18.6L41.3,20.2L48.1,18.2L52.0,23.2L61.4,20.0L67.9,20.2L74.7,29.2L84.2,30.5L88.9,27.1L97.9,30.1L109.0,29.9L116.5,33.3L118.9,43.5L123.0,49.5L127.9,55.8L136.4,57.8L143.8,52.8L151.3,55.6L150.7,61.1L172.8,71.3L175.9,63.1L195.2,63.0L197.8,58.3L209.8,56.9L219.2,52.9L231.7,52.7L245.5,48.7L244.5,38.3L246.2,26.4L257.6,21.7L267.0,26.2L280.6,21.4L289.7,20.5L300.3,23.4L301.1,30.7L311.2,37.4L320.0,30.1L324.8,32.2L332.7,30.7L359.1,37.9L374.6,45.5L383.7,47.9L389.2,45.5L398.1,43.5L407.3,45.8L410.5,55.0L427.6,55.3L430.5,75.7L432.8,77.4L436.8,82.1L447.2,85.9L451.7,83.1L462.9,93.3L464.1,108.1L468.3,113.4L481.1,128.8L477.4,128.9L472.2,134.4L473.4,142.8L469.7,151.2L481.9,160.9L492.7,174.2L493.9,181.7L490.9,194.7L492.6,202.0L486.2,211.1L485.0,211.5L484.5,211.6L474.9,206.7L463.7,204.5L457.3,209.4L453.2,206.6L444.2,208.8L438.9,206.0L426.8,205.2L422.3,206.2L412.5,221.0L399.6,214.9L393.2,221.7L394.3,230.0L386.5,234.5L377.9,229.3L367.0,226.9L353.8,233.5L347.2,228.1L333.0,225.6L331.3,219.0L320.1,232.3L324.1,239.4L318.0,243.5Z"},{"n":"Sankt Veit an der Glan","d":"M804.5,223.9L808.7,231.5L806.5,238.2L797.0,241.8L792.7,248.9L787.9,241.7L780.4,236.2L777.4,240.0L776.8,254.1L769.3,257.8L764.3,269.5L759.6,266.6L751.5,268.5L752.6,259.1L750.6,251.0L739.5,248.4L731.6,241.8L726.8,247.9L720.4,250.9L716.9,245.8L713.3,250.7L707.5,247.7L706.2,254.6L700.3,260.3L696.6,256.7L683.0,265.1L680.2,263.7L683.2,256.2L671.2,256.7L661.5,262.7L653.8,263.2L654.7,261.1L656.4,253.5L665.8,243.5L662.3,236.1L640.7,237.7L635.4,232.1L634.9,224.6L642.6,223.6L644.0,213.4L639.2,209.0L633.8,214.4L624.0,210.8L624.6,204.8L629.8,201.9L617.2,193.5L613.7,198.0L602.5,194.1L609.9,183.5L610.3,176.6L614.1,168.9L613.4,169.1L604.0,178.8L598.4,178.7L593.9,173.5L569.9,171.1L557.1,161.2L558.0,152.9L554.6,133.7L550.9,129.4L536.8,128.7L533.9,120.1L535.6,115.4L539.0,105.9L544.5,101.8L560.3,97.2L564.6,86.0L563.7,78.1L568.7,75.3L578.1,77.0L587.8,71.7L590.6,66.0L600.0,56.3L607.1,55.2L609.0,45.6L612.8,41.6L624.8,47.6L630.1,41.7L641.8,33.4L647.6,42.0L650.9,57.9L655.3,63.7L656.4,62.2L661.6,58.3L666.3,63.1L694.8,61.7L699.3,65.0L708.6,64.1L716.6,71.6L714.5,84.2L718.0,91.5L732.7,83.6L736.4,79.1L747.4,81.9L748.7,72.4L753.7,74.7L756.2,67.6L762.1,64.3L776.6,73.8L801.0,72.3L803.9,78.4L813.2,80.6L821.3,92.9L833.8,99.1L842.1,106.5L841.9,108.8L837.4,113.1L839.3,123.9L831.9,142.9L826.0,147.8L823.8,157.0L827.8,174.9L828.5,185.0L830.5,191.0L826.3,199.1L826.9,203.6L821.4,209.4L820.9,230.6L804.5,223.9Z"},{"n":"V\u00f6lkermarkt","d":"M872.9,379.7L868.5,383.9L865.5,379.3L860.8,387.5L854.5,382.4L852.1,394.1L847.5,397.8L848.0,404.5L839.4,405.1L837.9,412.3L831.6,416.1L819.9,419.1L810.7,419.1L801.2,425.1L799.9,433.4L801.7,445.2L797.8,456.9L792.5,458.4L782.8,440.8L781.9,436.0L774.5,428.6L770.0,427.2L762.1,435.2L750.8,429.6L743.2,429.9L736.8,422.3L738.1,417.0L739.6,413.1L749.6,407.1L752.2,388.6L760.0,378.8L753.3,373.5L745.2,371.5L747.7,361.0L752.4,355.8L747.7,351.1L747.4,343.5L751.0,341.1L754.7,346.2L760.3,343.6L764.2,331.9L772.5,322.2L776.1,317.0L777.0,304.4L767.8,292.3L779.9,285.0L772.3,275.7L764.3,269.5L769.3,257.8L776.8,254.1L777.4,240.0L780.4,236.2L787.9,241.7L792.7,248.9L797.0,241.8L806.5,238.2L808.7,231.5L804.5,223.9L820.9,230.6L821.4,209.4L826.9,203.6L826.3,199.1L830.5,191.0L828.5,185.0L844.4,195.9L846.5,200.9L854.3,206.2L860.6,214.1L861.7,220.5L872.4,227.3L870.8,242.2L873.6,250.9L877.8,253.0L890.8,266.6L892.5,275.9L906.7,276.9L914.8,274.6L912.5,280.8L921.6,290.2L938.9,289.0L954.6,302.0L948.0,309.9L940.0,312.0L941.0,319.8L933.9,318.6L927.3,314.3L923.0,315.0L919.2,317.4L904.2,344.1L899.5,356.2L899.4,361.5L897.6,376.7L883.4,382.7L880.3,379.6L872.9,379.7Z"},{"n":"Villach Land","d":"M592.8,352.2L596.4,359.9L600.9,357.9L609.2,361.4L606.9,367.4L606.9,378.3L604.0,395.3L597.0,391.6L586.5,390.0L578.8,386.5L572.1,387.8L565.9,393.7L560.4,393.7L547.6,383.5L545.1,384.3L534.0,375.5L521.2,369.6L508.7,368.6L498.8,373.9L486.6,372.2L479.2,378.8L474.2,378.5L455.5,371.5L448.7,372.1L443.9,368.4L429.5,369.7L419.3,366.2L400.7,356.8L386.3,355.4L379.6,358.9L376.6,351.5L369.6,350.0L356.3,352.8L351.9,342.2L359.3,340.9L369.4,335.6L374.1,327.3L376.7,320.0L368.3,309.3L372.6,303.1L381.0,296.5L380.2,287.3L376.7,289.5L365.1,287.7L360.5,290.1L352.7,289.3L341.7,280.4L335.6,287.9L322.2,287.2L324.5,272.7L316.7,269.6L317.0,262.9L325.9,259.8L325.5,253.4L318.0,243.5L324.1,239.4L320.1,232.3L331.3,219.0L333.0,225.6L347.2,228.1L353.8,233.5L367.0,226.9L377.9,229.3L386.5,234.5L394.3,230.0L393.2,221.7L399.6,214.9L412.5,221.0L422.3,206.2L426.8,205.2L438.9,206.0L444.2,208.8L453.2,206.6L457.3,209.4L463.7,204.5L474.9,206.7L484.5,211.6L485.0,211.5L486.2,211.1L486.8,213.8L498.1,212.8L506.7,224.8L517.9,221.2L526.6,223.1L533.3,227.8L538.3,238.1L541.5,251.7L538.3,255.9L528.8,258.7L524.6,263.8L539.8,276.6L538.3,281.9L526.4,286.8L518.1,287.7L512.4,292.0L491.9,290.0L485.0,282.4L478.3,280.5L474.5,284.2L474.6,294.5L471.2,301.9L459.7,300.6L452.9,307.3L444.8,308.5L445.4,313.8L430.9,316.9L438.9,326.8L452.2,328.5L451.9,342.6L462.0,346.9L473.3,341.1L490.9,339.6L494.1,333.7L506.8,330.4L513.0,333.7L532.8,335.7L536.2,330.6L541.4,331.9L548.8,325.6L541.0,326.5L529.5,314.9L527.4,293.2L538.5,289.0L543.9,289.7L551.1,288.3L563.2,281.9L578.4,282.6L579.3,284.8L582.2,300.7L581.4,307.0L586.7,312.1L590.6,321.3L580.5,324.5L582.8,333.0L596.7,346.3L592.8,352.2Z"},{"n":"Wolfsberg","d":"M990.5,248.6L988.2,255.5L985.6,273.0L983.1,279.6L993.4,281.1L1000.0,290.3L991.2,290.2L979.7,297.1L971.0,308.5L970.9,313.4L964.4,321.0L961.1,307.8L954.6,302.0L938.9,289.0L921.6,290.2L912.5,280.8L914.8,274.6L906.7,276.9L892.5,275.9L890.8,266.6L877.8,253.0L873.6,250.9L870.8,242.2L872.4,227.3L861.7,220.5L860.6,214.1L854.3,206.2L846.5,200.9L844.4,195.9L828.5,185.0L827.8,174.9L823.8,157.0L826.0,147.8L831.9,142.9L839.3,123.9L837.4,113.1L841.9,108.8L842.1,106.5L833.8,99.1L821.3,92.9L813.2,80.6L818.4,71.2L833.8,68.3L847.8,69.5L859.6,66.5L861.8,63.2L879.3,55.6L887.3,57.3L893.1,55.8L902.6,49.4L908.4,50.2L909.4,59.4L920.3,65.7L925.4,72.6L933.1,79.2L951.9,83.6L959.2,90.4L969.9,116.8L980.1,126.3L984.2,134.1L979.2,151.4L976.4,152.2L977.1,167.6L981.1,173.8L978.0,180.8L971.1,184.0L965.4,197.0L963.1,209.8L971.6,212.2L985.7,219.5L986.1,233.5L990.5,248.6Z"}]};
+const ART={fahrzeug:{l:'Fahrzeug (Pauschale)',c:'var(--c-fz)',cls:'y'},halb:{l:'Halböffentlich',c:'var(--c-hb)',cls:'g'},oeff:{l:'Öffentlich',c:'var(--c-oe)',cls:''}};
+const SAMPLE=[
+['E-Autos Villach','fahrzeug','Villach',46.611,13.855,0,24],['E-Autos Klagenfurt','fahrzeug','Klagenfurt',46.624,14.308,0,31],['E-Autos Spittal','fahrzeug','Spittal an der Drau',46.800,13.495,0,9],['E-Autos Wolfsberg','fahrzeug','Wolfsberg',46.841,14.843,0,7],['E-Autos Feldkirchen','fahrzeug','Feldkirchen',46.724,14.095,0,6],['E-Autos Hermagor','fahrzeug','Hermagor',46.627,13.368,0,4],['E-Autos St. Veit','fahrzeug','St. Veit an der Glan',46.768,14.360,0,8],['E-Autos Völkermarkt','fahrzeug','Völkermarkt',46.662,14.635,0,5],['E-Autos Arnoldstein','fahrzeug','Arnoldstein',46.548,13.707,0,5],
+['Hotel am See','halb','Velden',46.613,14.041,18500,0],['Bergbahnen Parkplatz','halb','Bad Kleinkirchheim',46.813,13.797,14200,0],['Gewerbepark Firmenladen','halb','Fürnitz',46.561,13.818,22800,0],['Gemeindeamt','halb','Finkenstein',46.604,13.870,6400,0],['Autohaus','halb','Feldkirchen',46.718,14.105,9800,0],['Wellnesshotel','halb','Millstatt',46.804,13.580,11300,0],['Betriebsgelände','halb','Treffen',46.668,13.856,5200,0],['Hotel Wörthersee','halb','Pörtschach',46.636,14.166,12600,0],['Skiparkplatz','halb','Tröpolach',46.620,13.300,8700,0],
+['Schnelllader B83','oeff','Arnoldstein',46.553,13.705,64000,0],['Supermarkt Ladepunkt','oeff','Villach',46.620,13.840,21400,0],['Stadtparkplatz','oeff','Klagenfurt',46.626,14.305,27500,0],['Bahnhof P+R','oeff','Spittal an der Drau',46.797,13.491,9100,0],['Hauptplatz','oeff','Wolfsberg',46.840,14.845,7600,0],['Raststation','oeff','Völkermarkt',46.660,14.640,15300,0]
+].map(r=>({name:r[0],art:r[1],ort:r[2],lat:r[3],lon:r[4],kwh:r[5]||r[6]*1500,anzahl:r[6]}));
+let data=SAMPLE,isDemo=true,filt='alle';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('de-AT');
+const eur=n=>n.toLocaleString('de-AT',{minimumFractionDigits:0,maximumFractionDigits:0})+' €';
+const pnum=s=>{s=String(s||'').trim().replace(/\s/g,'');if(!s)return 0;if(/,\d{1,2}$/.test(s)||/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(',','.');const v=parseFloat(s);return isFinite(v)?v:0};
+const proj=(lat,lon)=>[(lon-GEO.lo0)*GEO.c*GEO.s,(GEO.la1-lat)*GEO.s];
+// Bezirk über Punkt-im-Polygon bestimmen
+const polys=GEO.b.map(b=>({n:b.n,rings:b.d.split('Z').filter(Boolean).map(r=>r.slice(1).split('L').map(p=>p.split(',').map(Number)))}));
+const inRing=(x,y,r)=>{let o=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)o=!o}return o};
+const bezirk=(lat,lon)=>{const[x,y]=proj(lat,lon);for(const p of polys){let n=0;for(const r of p.rings)if(inRing(x,y,r))n++;if(n%2)return p.n}return 'außerhalb Kärnten'};
+const prep=d=>d.forEach(r=>{r.bz=isFinite(r.lat)&&isFinite(r.lon)&&r.lat&&r.lon?bezirk(r.lat,r.lon):'ohne Koordinaten'});
+prep(SAMPLE);
+const rate=()=>pnum($('rate').value)/100;
+const goal=()=>pnum($('goal').value)||250000;
+// Filter
+$('chips').innerHTML=[['alle','Alle',''],['fahrzeug',ART.fahrzeug.l,ART.fahrzeug.c],['halb',ART.halb.l,ART.halb.c],['oeff',ART.oeff.l,ART.oeff.c]].map(([k,l,c])=>`<button class="chip${k==='alle'?' on':''}" data-f="${k}" type="button">${c?`<i style="background:${c}"></i>`:''}${l}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filt=b.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));draw()});
+// Karte zeichnen (Grundgerüst einmal)
+const W=GEO.W,H=Math.ceil(GEO.H);
+const ms=$('mapsvg');ms.setAttribute('viewBox',`-10 -10 ${W+20} ${H+20}`);
+const LBL={'Villach Stadt':'Villach','Klagenfurt Stadt':'Klagenfurt','Klagenfurt Land':'Klagenfurt Land','Spittal an der Drau':'Spittal','Sankt Veit an der Glan':'St. Veit'};
+function centroid(p){let big=p.rings.reduce((a,r)=>r.length>a.length?r:a,[]);let x=0,y=0;big.forEach(q=>{x+=q[0];y+=q[1]});return[x/big.length,y/big.length]}
+const tip=$('tip');
+function showTip(r,ev){tip.innerHTML=`<b>${esc(r.name)}</b>${esc(ART[r.art].l)} · ${esc(r.ort)}<br>${fmt(r.kwh)} kWh${r.anzahl?` · ${fmt(r.anzahl)} E-Autos`:''}<br>Prämie ca. ${eur(r.kwh*rate())}`;const box=$('map').getBoundingClientRect();let x=ev.clientX-box.left+12,y=ev.clientY-box.top+12;tip.classList.add('on');const tw=tip.offsetWidth,th=tip.offsetHeight;if(x+tw>box.width)x=Math.max(0,x-tw-24);if(y+th>box.height)y=Math.max(0,y-th-24);tip.style.left=x+'px';tip.style.top=y+'px'}
+ms.addEventListener('pointermove',e=>{const t=e.target.closest('.pt');if(t){showTip(view()[+t.dataset.i],e)}else tip.classList.remove('on')});
+ms.addEventListener('pointerleave',()=>tip.classList.remove('on'));
+ms.addEventListener('click',e=>{const t=e.target.closest('.pt');if(t)showTip(view()[+t.dataset.i],e);else tip.classList.remove('on')});
+const view=()=>data.filter(r=>filt==='alle'||r.art===filt);
+function ringSvg(parts,total){let a=-Math.PI/2,out=`<circle cx="100" cy="100" r="84" fill="none" stroke="#f4f5f8" stroke-width="22"/>`;const gap=parts.filter(p=>p.v>0).length>1?.02:0;
+ parts.forEach(p=>{if(!p.v)return;const sw=p.v/total*Math.PI*2;const a0=a+gap/2,a1=a+sw-gap/2;const L=a1-a0>Math.PI?1:0;const P=t=>[100+84*Math.cos(t),100+84*Math.sin(t)];const[x0,y0]=P(a0),[x1,y1]=P(Math.max(a1,a0+.001));
+ out+=`<path d="M${x0.toFixed(2)},${y0.toFixed(2)}A84,84 0 ${L} 1 ${x1.toFixed(2)},${y1.toFixed(2)}" fill="none" stroke="${p.c==='var(--c-fz)'?'#000':p.c}" stroke-width="${p.c==='var(--c-fz)'?24:22}"/>`;
+ if(p.c==='var(--c-fz)')out+=`<path d="M${x0.toFixed(2)},${y0.toFixed(2)}A84,84 0 ${L} 1 ${x1.toFixed(2)},${y1.toFixed(2)}" fill="none" stroke="#F7F635" stroke-width="20"/>`;
+ a+=sw});return out}
+function rows(el,list,max){const m=Math.max(1,...list.map(x=>x.v));el.innerHTML=list.length?list.map(x=>`<div class="r"><span>${x.l}</span><b>${fmt(x.v)} kWh</b><div class="m"><i class="${x.cls||''}" style="width:${(x.v/m*100).toFixed(1)}%"></i></div></div>`).join(''):'<p class="muted">Keine Daten</p>'}
+function draw(){
+ const v=view(),tot=v.reduce((s,r)=>s+r.kwh,0);
+ const by={fahrzeug:0,halb:0,oeff:0};v.forEach(r=>by[r.art]+=r.kwh);
+ $('ring').innerHTML=ringSvg(Object.keys(by).map(k=>({v:by[k],c:ART[k].c})),tot||1);
+ $('total').textContent=fmt(tot);$('totalSub').textContent=filt==='alle'?'alle Arten':ART[filt].l;
+ const g=goal(),pc=Math.min(100,tot/g*100);$('goalBar').style.width=pc.toFixed(1)+'%';$('goalTxt').textContent=`${(tot/g*100).toLocaleString('de-AT',{maximumFractionDigits:1})} % vom Ziel`;
+ rows($('byArt'),Object.keys(by).map(k=>({l:ART[k].l+` · ${(tot?by[k]/tot*100:0).toLocaleString('de-AT',{maximumFractionDigits:0})} %`,v:by[k],cls:ART[k].cls})));
+ const bz={};v.forEach(r=>bz[r.bz]=(bz[r.bz]||0)+r.kwh);
+ rows($('byBz'),Object.entries(bz).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,x])=>({l:esc(k),v:x})));
+ rows($('top'),[...v].sort((a,b)=>b.kwh-a.kwh).slice(0,5).map(r=>({l:esc(r.name)+' · '+esc(r.ort),v:r.kwh,cls:ART[r.art].cls})));
+ $('eur').textContent=eur(tot*rate());$('cnt').textContent=fmt(v.length);
+ $('cars').textContent=fmt(v.filter(r=>r.art==='fahrzeug').reduce((s,r)=>s+(r.anzahl||Math.round(r.kwh/1500)),0));
+ const st=v.filter(r=>r.art!=='fahrzeug');$('avg').textContent=st.length?fmt(st.reduce((s,r)=>s+r.kwh,0)/st.length):'0';
+ // Karte
+ const mx=Math.max(1,...Object.values(bz));
+ let s=polys.map((p,i)=>{const k=bz[p.n]||0;const t=k/mx;const col=k?`rgba(0,0,0,${(.08+t*.45).toFixed(3)})`:'#f4f5f8';return `<path class="bz" d="${GEO.b[i].d}" fill="${col}"><title>${esc(p.n)}: ${fmt(k)} kWh</title></path>`}).join('');
+ s+=polys.map(p=>{if(p.n==='Villach Stadt'||p.n==='Klagenfurt Stadt')return'';const[x,y]=centroid(p);return `<text class="bzl" x="${x.toFixed(0)}" y="${y.toFixed(0)}" text-anchor="middle">${esc(LBL[p.n]||p.n)}</text>`}).join('');
+ const kmax=Math.max(1,...v.map(r=>r.kwh));
+ s+=v.map((r,i)=>({r,i})).filter(o=>o.r.lat&&o.r.lon).sort((a,b)=>b.r.kwh-a.r.kwh).map(({r,i})=>{const[x,y]=proj(r.lat,r.lon);const rad=6+Math.sqrt(r.kwh/kmax)*22;return `<circle class="pt" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${ART[r.art].c}" fill-opacity="${r.art==='fahrzeug'?1:.85}"/>`}).join('');
+ ms.innerHTML=s;
+ // Liste
+ const q=$('q').value.trim().toLowerCase();
+ const L=v.filter(r=>!q||(r.name+' '+r.ort+' '+r.bz).toLowerCase().includes(q)).sort((a,b)=>b.kwh-a.kwh);
+ $('tbl').innerHTML=L.length?L.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b></td><td data-l="Art"><span class="tag"><i style="background:${ART[r.art].c}"></i>${esc(ART[r.art].l)}</span></td><td data-l="Ort">${esc(r.ort)}</td><td data-l="Bezirk">${esc(r.bz)}</td><td class="n" data-l="kWh">${fmt(r.kwh)}</td><td class="n" data-l="Prämie">${eur(r.kwh*rate())}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Kein Treffer</td></tr>';
+}
+$('q').addEventListener('input',draw);$('rate').addEventListener('input',draw);$('goal').addEventListener('input',draw);
+// CSV laden (bleibt im Browser)
+function parseCSV(t){const lines=t.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)throw new Error('Die Datei hat keine Datenzeilen.');
+ const sep=(lines[0].match(/;/g)||[]).length>=(lines[0].match(/,/g)||[]).length?';':',';
+ const split=l=>{const o=[];let cur='',q=false;for(const ch of l){if(ch==='"'){q=!q}else if(ch===sep&&!q){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o.map(x=>x.trim())};
+ const h=split(lines[0]).map(x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
+ const ix=k=>h.findIndex(x=>x.startsWith(k));const I={name:ix('name'),art:ix('art'),ort:ix('ort'),lat:ix('lat'),lon:Math.max(ix('lon'),ix('lng')),kwh:ix('kwh'),anz:ix('anz')};
+ if(I.name<0||I.art<0)throw new Error('Spalten „name“ und „art“ fehlen.');
+ const artOf=s=>{s=(s||'').toLowerCase();if(s.startsWith('fahr')||s.includes('pausch')||s.includes('nicht'))return'fahrzeug';if(s.startsWith('halb'))return'halb';if(s.startsWith('off')||s.startsWith('öff'))return'oeff';return null};
+ const out=[];let skip=0;
+ lines.slice(1).forEach(l=>{const c=split(l);const a=artOf(c[I.art]);if(!a){skip++;return}const anz=I.anz>=0?pnum(c[I.anz]):0;let k=I.kwh>=0?pnum(c[I.kwh]):0;if(!k&&a==='fahrzeug')k=(anz||1)*1500;
+  out.push({name:c[I.name]||'ohne Name',art:a,ort:I.ort>=0?c[I.ort]||'':'',lat:I.lat>=0?pnum(c[I.lat]):0,lon:I.lon>=0?pnum(c[I.lon]):0,kwh:k,anzahl:anz})});
+ if(!out.length)throw new Error('Keine gültigen Zeilen gefunden.');prep(out);return{out,skip}}
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{try{const{out,skip}=parseCSV(String(fr.result));data=out;isDemo=false;$('demo').classList.add('real');$('demoTxt').textContent=`${f.name}: ${out.length} Zeilen geladen${skip?`, ${skip} übersprungen (Art unbekannt)`:''}. Die Daten bleiben nur in diesem Fenster.`;$('reset').hidden=false;draw()}catch(err){$('demoTxt').textContent='Fehler: '+err.message}};fr.readAsText(f,'utf-8');e.target.value=''});
+$('reset').addEventListener('click',()=>{data=SAMPLE;isDemo=true;$('demo').classList.remove('real');$('demoTxt').textContent='Beispieldaten. Lade deine Liste als CSV, dann zeigt das Portal deine echten Zahlen.';$('reset').hidden=true;draw()});
+// Frist
+const days=Math.ceil((new Date(2027,0,31,23,59)-new Date())/864e5);
+$('dlSub').textContent=days>0?`Noch ${days} Tage bis zur Registrierungsfrist (31.01.2027).`:'Die Frist für das Berichtsjahr 2026 ist vorbei.';
+draw();
+}
+</script>
+</body>
+</html>
