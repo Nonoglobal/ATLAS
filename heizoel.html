@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eL4CIi0zZgwQQV3NUw7yCAHWUM7R+5A13j59gmefT+c='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zrfDIHnqPcuElAkyxX+uvQ86ZjtROvA+Rwa26rLowXA='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -351,6 +351,41 @@ footer .secw{margin-top:4px}
 footer .sec{display:flex;justify-content:center}
 /* Liter-Summen: auf schmalen Bildschirmen untereinander */
 @media (max-width:560px){.tot{grid-template-columns:1fr!important;gap:6px!important}.tot>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px!important;text-align:left}.tot small{font-size:11px}.tot b{font-size:17px!important}}
+/* ===== Vergleichs-Tabs (bis zu 5 Rechnungen) ===== */
+.tabsave{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;border:2px solid var(--y);background:transparent;color:var(--y);border-radius:14px;padding:11px 12px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;transition:background .2s,color .2s,transform .1s}
+.tabsave:hover{background:var(--y);color:#000}
+.tabsave:active{transform:scale(.97)}
+.tabsave:disabled{opacity:.45;cursor:not-allowed;background:transparent;color:var(--y)}
+.tabsave .n{font-size:12px;font-weight:700;opacity:.8}
+#cmpbar{position:fixed;left:0;top:50%;transform:translate(-110%,-50%);z-index:70;display:flex;flex-direction:column;gap:6px;padding:8px 6px;background:#000;border-radius:0 16px 16px 0;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .3s cubic-bezier(.3,1.3,.5,1)}
+#cmpbar.show{transform:translate(0,-50%)}
+#cmpbar .bt{position:relative;width:46px;border:2px solid var(--y);background:var(--y);color:#000;border-radius:11px;padding:5px 2px 4px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.05;transition:background .2s,color .2s,opacity .2s}
+#cmpbar .bt b{font-size:16px;font-weight:900}
+#cmpbar .bt small{font-size:9.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#cmpbar .bt.min{background:transparent;color:var(--y)}
+#cmpbar .bt:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#cmpbar .hd{color:var(--g);font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;text-align:center}
+.cwin{position:fixed;z-index:60;width:min(290px,calc(100vw - 70px));max-height:calc(100dvh - 40px);display:flex;flex-direction:column;background:#fff;border:2px solid #000;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.28);overflow:hidden;animation:cwIn .28s cubic-bezier(.3,1.3,.5,1)}
+.cwin.min{display:none}
+.cwin.front{z-index:65}
+@keyframes cwIn{from{opacity:0;transform:scale(.85)}}
+.cwin .wh{display:flex;align-items:center;gap:8px;background:#000;color:#fff;padding:8px 8px 8px 12px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.cwin.drag .wh{cursor:grabbing}
+.cwin .wh .no{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--y);color:#000;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center}
+.cwin .wh .tt{flex:1 1 auto;min-width:0;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwin .wh button{flex:0 0 auto;width:28px;height:28px;border:1.5px solid var(--dg);border-radius:8px;background:transparent;color:#fff;font:inherit;font-size:17px;font-weight:800;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.cwin .wh button:hover{border-color:var(--y);color:var(--y)}
+.cwin .wb{overflow:auto;padding:10px 12px 12px;font-size:13px}
+.cwin .wb h4{margin:8px 0 4px;font-size:10.5px;color:var(--dg);text-transform:uppercase;letter-spacing:.06em}
+.cwin .wb h4:first-child{margin-top:0}
+.cwin .rw{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid var(--soft)}
+.cwin .rw span{color:var(--dg)}
+.cwin .rw b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.cwin .rw.hl{background:var(--y);border-radius:8px;padding:6px 8px;margin:4px 0;border:0}
+.cwin .rw.hl span,.cwin .rw.hl b{color:#000;font-weight:900}
+.cwin .tm{margin-top:8px;font-size:11px;color:var(--g);text-align:right}
+@media (max-width:700px){.cwin{width:min(270px,calc(100vw - 64px))}.cwin .wb{font-size:12.5px}}
+@media (prefers-reduced-motion:reduce){.cwin{animation:none}#cmpbar{transition:none}}
 </style>
 </head>
 <body><div id="load"><div class="secw"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</div></div>  <video id="vid" muted playsinline webkit-playsinline autoplay loop preload="auto" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" tabindex="-1" aria-hidden="true">
@@ -461,6 +496,9 @@ async function berechnen(){
   window.copyText=['Heizöl Kalkulation – Trans-Oil','Datum: '+d.toLocaleDateString('de-AT')+' '+d.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'}),
     'Lieferant: '+st.lief,'EK: '+fmt(p,4)+' €/l','Zwischensumme: '+fmt(zs,4)+' €/l','Einstandspreis (EP) netto: '+fmt(ep,4)+' €/l','Kundenpreis ohne Gewinn (inkl. 20 % MwSt): '+fmt(epB,4)+' €/l','Gewinn: '+fmt(gew,4)+' €/l','Kundenpreis mit Gewinn: '+fmt(kpG,4)+' €/l']
     .concat(hasL?['Liter: '+fmt(liter,0),'Liter × EP netto: '+fmt(liter*ep,2)+' €','Liter × EP inkl. MwSt: '+fmt(liter*epB,2)+' €','Liter × Kundenpreis mit Gewinn: '+fmt(liter*kpG,2)+' €','Liter × EK: '+fmt(liter*p,2)+' €']:[]).join('\n');
+  window.cmpSnap={title:st.lief+' · Heizöl',short:fmt(kpG,3),
+    inputs:[['Lieferant',st.lief],['Einkaufspreis',fmt(p,4)+' €/l'],['Lageraufschlag',fmt(v.lager,4)+' €/l'],['PNR',fmt(v.pnr,4)+' €/l'],['MÖSt',fmt(v.moest,4)+' €/l'],['Lager',fmt(v.lag2,4)+' €/l'],['Fracht',fmt(v.fracht,4)+' €/l'],['CO2',fmt(v.co2,4)+' €/l'],['Gewinn',fmt(gew,4)+' €/l'],['Liter',hasL?fmt(liter,0)+' l':'–']],
+    results:[['EP netto',fmt(ep,4)+' €/l'],['Kundenpreis ohne Gewinn',fmt(epB,4)+' €/l'],['Kundenpreis mit Gewinn',fmt(kpG,4)+' €/l',1]].concat(hasL?[['Liter × EP brutto',fmt(liter*epB,2)+' €'],['Liter × mit Gewinn',fmt(liter*kpG,2)+' €'],['Liter × EK',fmt(liter*p,2)+' €']]:[])};
   $('copy').textContent='⧉ Kopieren';$('copy').classList.remove('ok');
   $('res').classList.add('show');$('more').classList.add('show');
   $('res').scrollIntoView({behavior:'smooth',block:'center'});
@@ -633,6 +671,73 @@ document.querySelectorAll('a.tile,a.back').forEach(a=>a.addEventListener('click'
   const gh=/\.github\.io$/i.test(location.hostname);
   const txt=https?(gh?'Sicher gehostet über GitHub · HTTPS-verschlüsselt':'HTTPS-verschlüsselt'):(location.protocol==='file:'?'Lokale Datei':'Unverschlüsselte Verbindung');
   document.querySelectorAll('.sec').forEach(e=>{e.querySelector('span').textContent=txt;e.classList.toggle('ok',https);e.querySelector('svg').style.display=https?'':'none';e.title=https?(gh?'Die Seite wird über GitHub Pages aus einem GitHub-Repository ausgeliefert, per HTTPS verschlüsselt. ':'Verbindung per HTTPS verschlüsselt. ')+'Strenge Content-Security-Policy aktiv, keine externen Skripte.':'';});})();
+
+// Neue Rechnung: Einkaufspreis und Menge leeren, Einstellungen bleiben, zurück zur Eingabe
+window.cmpReset=function(){['preis', 'liter'].forEach(id=>{const i=document.getElementById(id);if(i){i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));}});
+  const tb=document.querySelector('.tabs');if(tb&&getComputedStyle(tb).display!=='none'&&tb.firstElementChild)tb.firstElementChild.click();
+  else{const c=document.querySelector('.colL');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});}};
+
+// ===== Vergleichs-Tabs: bis zu 5 Rechnungen als verschiebbare Fenster =====
+// Die Seite legt nach jeder Berechnung window.cmpSnap an ({title,short,inputs:[[Bezeichnung,Wert]],results:[[Bezeichnung,Wert,hervorheben]]})
+// und stellt window.cmpReset bereit (löscht die Eingabe für die nächste Rechnung). Es wird nichts gespeichert.
+(function(){
+  const MAX=5,res=document.getElementById('res');if(!res)return;
+  const wins=[];let zTop=0;
+  const bar=document.createElement('div');bar.id='cmpbar';bar.setAttribute('aria-label','Gespeicherte Rechnungen');
+  document.body.appendChild(bar);
+  const btn=document.createElement('button');btn.type='button';btn.className='tabsave';btn.id='tabsave';
+  res.appendChild(btn);
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function upd(){
+    const n=wins.length;btn.disabled=n>=MAX||!window.cmpSnap;
+    btn.innerHTML=n>=MAX?'Maximal 5 Rechnungen <span class="n">(Tab schließen für Platz)</span>':'＋ Als Tab ablegen &amp; neue Rechnung <span class="n">'+n+'/'+MAX+'</span>';
+    bar.innerHTML=n?'<div class="hd">Tabs</div>':'';bar.classList.toggle('show',n>0);
+    wins.forEach((w,i)=>{w.no=i+1;w.el.querySelector('.no').textContent=w.no;
+      const b=document.createElement('button');b.type='button';b.className='bt'+(w.min?' min':'');
+      b.title='Rechnung '+w.no+': '+w.snap.title+(w.min?' (minimiert, antippen zum Öffnen)':'');
+      b.innerHTML='<b>'+w.no+'</b><small>'+esc(w.snap.short||'')+'</small>';
+      b.onclick=()=>{if(w.min){w.min=false;w.el.classList.remove('min');clamp(w);front(w);}else if(w.el.classList.contains('front'))minimize(w);else front(w);upd();};
+      bar.appendChild(b);});
+  }
+  function front(w){wins.forEach(x=>x.el.classList.remove('front'));w.el.classList.add('front');w.el.style.zIndex=60+(++zTop);}
+  function minimize(w){w.min=true;w.el.classList.add('min');upd();}
+  function close(w){const i=wins.indexOf(w);if(i<0)return;wins.splice(i,1);w.el.remove();upd();}
+  function clamp(w){if(w.min)return;const r=w.el.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+    let x=parseFloat(w.el.style.left)||0,y=parseFloat(w.el.style.top)||0;
+    x=Math.min(Math.max(x,80-r.width),W-80);y=Math.min(Math.max(y,0),H-44);
+    w.el.style.left=x+'px';w.el.style.top=y+'px';}
+  function rows(a){return a.map(([l,v,h])=>'<div class="rw'+(h?' hl':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('');}
+  function add(){
+    const s=window.cmpSnap;if(!s||wins.length>=MAX)return;
+    const el=document.createElement('div');el.className='cwin';el.setAttribute('role','dialog');
+    const t=new Date();
+    el.innerHTML='<div class="wh"><span class="no"></span><span class="tt">'+esc(s.title)+'</span><button type="button" class="mi" aria-label="Minimieren" title="Minimieren">−</button><button type="button" class="cl" aria-label="Schließen" title="Schließen">×</button></div>'+
+      '<div class="wb"><h4>Eingaben</h4>'+rows(s.inputs)+'<h4>Ergebnis</h4>'+rows(s.results)+'<div class="tm">'+t.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})+' Uhr</div></div>';
+    document.body.appendChild(el);
+    const w={el,snap:s,min:false};wins.push(w);
+    const k=wins.length-1,mob=innerWidth<700;
+    el.style.left=(mob?62+k*10:72+k*36)+'px';el.style.top=(mob?90+k*34:110+k*36)+'px';clamp(w);front(w);
+    el.addEventListener('pointerdown',()=>front(w));
+    el.querySelector('.mi').onclick=e=>{e.stopPropagation();minimize(w);};
+    el.querySelector('.cl').onclick=e=>{e.stopPropagation();close(w);};
+    // Ziehen am Fensterkopf (Maus und Finger)
+    const hd=el.querySelector('.wh');let sx,sy,ox,oy,id=null;
+    hd.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;id=e.pointerId;hd.setPointerCapture(id);
+      sx=e.clientX;sy=e.clientY;ox=parseFloat(el.style.left)||0;oy=parseFloat(el.style.top)||0;el.classList.add('drag');e.preventDefault();});
+    hd.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;el.style.left=(ox+e.clientX-sx)+'px';el.style.top=(oy+e.clientY-sy)+'px';});
+    const end=e=>{if(e.pointerId!==id)return;id=null;el.classList.remove('drag');clamp(w);};
+    hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
+    upd();
+    if(typeof window.fxToast==='function')window.fxToast('Rechnung '+wins.length+' als Tab abgelegt');
+    window.cmpSnap=null;
+    if(typeof window.cmpReset==='function')window.cmpReset();
+  }
+  btn.onclick=add;
+  addEventListener('resize',()=>wins.forEach(clamp));
+  // Knopf nur aktiv, wenn ein Ergebnis da ist
+  new MutationObserver(upd).observe(res,{attributes:true,attributeFilter:['class']});
+  upd();
+})();
 </script>
 </body>
 </html>
