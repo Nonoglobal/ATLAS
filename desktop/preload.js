@@ -25,6 +25,7 @@ if (isAuthPage) {
 } else if (isApp) {
   contextBridge.exposeInMainWorld('transoilDesktop', {
     isDesktop: true,
+    ui: { action: (a) => ipcRenderer.send('ui:action', String(a)) },
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),
       set: (k, v) => ipcRenderer.send('store:set', String(k), String(v)),

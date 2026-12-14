@@ -33,3 +33,6 @@ input:focus{border-color:var(--y);box-shadow:0 0 0 3px rgba(247,246,53,.18)}
 .hint{font-size:12px;color:var(--dg);margin-top:18px;text-align:center}
 .badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--g);margin-left:6px}
 .badge.on{border-color:var(--y);color:var(--y)}
+/* Fenster ohne Titelleiste: oben zum Verschieben greifen */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:36px;-webkit-app-region:drag;z-index:10}
+.foot{font-size:12px;color:var(--dg);margin-top:20px;text-align:center;user-select:text;word-break:break-all}

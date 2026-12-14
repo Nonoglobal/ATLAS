@@ -15,6 +15,12 @@ const WEB_DIR = path.join(__dirname, 'web');
 const UI_DIR = path.join(__dirname, 'ui');
 const ICON = path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const MAX_VALUE = 50 * 1024 * 1024;
+// Rahmenloses Fenster: keine Windows-Titelleiste, die Fensterknöpfe liegen durchsichtig über der Seite.
+const BAR_HEIGHT = 36;
+const FRAME = {
+  titleBarStyle: 'hidden',
+  titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: BAR_HEIGHT },
+};
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -103,7 +109,7 @@ function start() {
     const win = new BrowserWindow({
       width: 480, height: 680, resizable: false, maximizable: false, fullscreenable: false,
       title: 'TransOil – Anmeldung', icon: ICON, backgroundColor: '#000000', show: false,
-      autoHideMenuBar: true, webPreferences: webPrefs(),
+      ...FRAME, webPreferences: webPrefs(),
     });
     loginWin = win;
     win.removeMenu();
@@ -122,7 +128,7 @@ function start() {
     const win = new BrowserWindow({
       width: 500, height: 720, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
       parent: mainWin || undefined, modal: !!mainWin, title: 'Konto – TransOil', icon: ICON,
-      backgroundColor: '#000000', show: false, webPreferences: webPrefs(),
+      backgroundColor: '#000000', show: false, ...FRAME, webPreferences: webPrefs(),
     });
     kontoWin = win;
     win.removeMenu();
@@ -136,7 +142,7 @@ function start() {
     if (mainWin && !mainWin.isDestroyed()) { mainWin.show(); mainWin.focus(); return; }
     const win = new BrowserWindow({
       width: 1440, height: 900, minWidth: 960, minHeight: 600, title: 'TransOil', icon: ICON,
-      backgroundColor: '#000000', show: false, webPreferences: webPrefs(),
+      backgroundColor: '#000000', show: false, ...FRAME, webPreferences: webPrefs(),
     });
     mainWin = win;
     win.on('closed', () => {
@@ -150,7 +156,7 @@ function start() {
   function ablageOptions() {
     const opts = {
       width: 1000, height: 720, minWidth: 640, minHeight: 480, title: 'Ablage – TransOil', icon: ICON,
-      backgroundColor: '#000000', autoHideMenuBar: true, webPreferences: webPrefs(),
+      backgroundColor: '#000000', ...FRAME, webPreferences: webPrefs(),
     };
     // Gibt es einen zweiten Bildschirm, öffnet die Ablage dort.
     try {
@@ -188,6 +194,7 @@ function start() {
 
   function setupContent(win) {
     contentWindows.add(win);
+    shortcuts(win);
     win.on('closed', () => {
       contentWindows.delete(win);
       if (ablageWin === win) ablageWin = null;
@@ -212,7 +219,6 @@ function start() {
     });
     wc.on('did-create-window', (child, details) => {
       try { if (new URL(details.url).pathname === '/ablage.html') ablageWin = child; } catch (e) { /* egal */ }
-      child.removeMenu();
       setupContent(child);
     });
     // Seiten, die beim Schließen warnen (z. B. Ablage mit Rechnungen), fragen hier nach.
@@ -224,7 +230,6 @@ function start() {
       });
       if (choice === 0) e.preventDefault(); else locking = false;
     });
-    wc.on('page-title-updated', () => {});
   }
 
   // ---------- Sperren ----------
@@ -279,44 +284,54 @@ function start() {
     });
   }
 
-  function buildMenu() {
-    const go = (page) => () => { if (mainWin) { mainWin.loadURL(ORIGIN + '/' + page); mainWin.show(); mainWin.focus(); } };
-    const template = [
-      { label: '&Programm', submenu: [
-        { label: 'Startseite', accelerator: 'CmdOrCtrl+Shift+H', click: go('index.html') },
-        { type: 'separator' },
-        { label: 'Diesel-Kalkulation', accelerator: 'CmdOrCtrl+1', click: go('dieselkalkulation.html') },
-        { label: 'Heizöl-Kalkulation', accelerator: 'CmdOrCtrl+2', click: go('heizoel.html') },
-        { label: 'Heizöl-Lager', accelerator: 'CmdOrCtrl+3', click: go('heizoel-lager.html') },
-        { label: 'THG-Prämie', accelerator: 'CmdOrCtrl+4', click: go('thg.html') },
-        { type: 'separator' },
-        { label: 'Ablage öffnen (zweites Fenster)', accelerator: 'CmdOrCtrl+Shift+A', click: openAblage },
-        { type: 'separator' },
-        { label: 'Drucken…', accelerator: 'CmdOrCtrl+P', click: (mi, w) => { if (w) w.webContents.print(); } },
-        { type: 'separator' },
-        { label: 'Sperren', accelerator: 'CmdOrCtrl+L', click: lock },
-        { label: 'Beenden', role: 'quit' },
-      ] },
-      { label: '&Konto', submenu: [
-        { label: 'Passwort und Windows Hello…', click: openKonto },
-        { label: 'Verschlüsselte Sicherung speichern…', click: backup },
-        { type: 'separator' },
-        { label: 'Sperren', click: lock },
-      ] },
-      { label: '&Ansicht', submenu: [
-        { role: 'reload', label: 'Neu laden' },
-        { type: 'separator' },
-        { role: 'resetZoom', label: 'Originalgröße' },
-        { role: 'zoomIn', label: 'Vergrößern' },
-        { role: 'zoomOut', label: 'Verkleinern' },
-        { type: 'separator' },
-        { role: 'togglefullscreen', label: 'Vollbild' },
-        ...(app.isPackaged ? [] : [{ role: 'toggleDevTools', label: 'Entwicklertools' }]),
-      ] },
-      { label: '&Hilfe', submenu: [{ label: 'Über TransOil', click: about }] },
-    ];
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  // Kein Windows-Menü mehr: die Funktionen liegen als Symbole oben rechts in der Seite (ui/shim.js),
+  // dazu Tastenkürzel.
+  const PAGES = { 1: 'dieselkalkulation.html', 2: 'heizoel.html', 3: 'heizoel-lager.html', 4: 'thg.html' };
+  function go(page) {
+    if (mainWin) { mainWin.loadURL(ORIGIN + '/' + page); mainWin.show(); mainWin.focus(); }
   }
+
+  function uiAction(action, win) {
+    switch (action) {
+      case 'ablage': return openAblage();
+      case 'konto': return openKonto();
+      case 'backup': return backup();
+      case 'lock': return lock();
+      case 'about': return about();
+      case 'home': return go('index.html');
+      case 'print': if (win && !win.isDestroyed()) win.webContents.print(); return undefined;
+      default: return undefined;
+    }
+  }
+
+  function shortcuts(win) {
+    const wc = win.webContents;
+    wc.on('before-input-event', (e, input) => {
+      if (input.type !== 'keyDown') return;
+      const c = input.control || input.meta;
+      const k = String(input.key || '').toLowerCase();
+      let hit = true;
+      if (c && !input.shift && k === 'l') lock();
+      else if (c && input.shift && k === 'a') openAblage();
+      else if (c && input.shift && k === 'h') go('index.html');
+      else if (c && !input.shift && PAGES[k]) go(PAGES[k]);
+      else if (c && !input.shift && k === 'p') wc.print();
+      else if (k === 'f11') win.setFullScreen(!win.isFullScreen());
+      else if (k === 'f5' || (c && k === 'r')) wc.reload();
+      else if (c && (k === '+' || k === '=')) wc.setZoomLevel(Math.min(wc.getZoomLevel() + 0.5, 4));
+      else if (c && k === '-') wc.setZoomLevel(Math.max(wc.getZoomLevel() - 0.5, -3));
+      else if (c && k === '0') wc.setZoomLevel(0);
+      else if (k === 'f12' && !app.isPackaged) wc.toggleDevTools();
+      else hit = false;
+      if (hit) e.preventDefault();
+    });
+  }
+
+  ipcMain.on('ui:action', (e, action) => {
+    const url = e.senderFrame && e.senderFrame.url;
+    if (!isAppUrl(url) || !vault || !vault.isUnlocked() || pending.mustSetPassword) return;
+    uiAction(String(action), BrowserWindow.fromWebContents(e.sender));
+  });
 
   // ---------- Speicher (statt localStorage) ----------
   const fromContent = (e) => isContentUrl(e.senderFrame && e.senderFrame.url);
@@ -365,6 +380,8 @@ function start() {
     helloAvailable: hello.available(),
     helloEnrolled: !!vault.helloInfo(),
     minLength: config.minPasswordLength,
+    version: app.getVersion(),
+    dataDir: vault.isUnlocked() ? DATA_DIR : '',
   }));
 
   handle('setup', async (e, user, pw) => {
@@ -493,7 +510,7 @@ function start() {
     const ses = session.fromPartition(PARTITION);
     registerProtocol(ses);
     ses.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
-    buildMenu();
+    Menu.setApplicationMenu(null);
     showLogin();
   });
 }

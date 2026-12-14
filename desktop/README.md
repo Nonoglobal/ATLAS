@@ -15,17 +15,20 @@ nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
 
 ## Was das Programm macht
 
-- **Eigenes Programmfenster** mit Menü (Programm, Konto, Ansicht, Hilfe) und Tastenkürzeln
-  (Strg+1 … Strg+4 für die Bereiche, Strg+Umschalt+A für die Ablage, Strg+L zum Sperren).
+- **Eigenes Programmfenster ohne Windows-Titelleiste**: Die Seite geht bis ganz nach oben, die
+  Fensterknöpfe liegen durchsichtig darüber. Oben rechts sitzen kleine Symbole für Startseite, Ablage,
+  Konto, Sicherung und Sperren. Fenster verschieben: oben am Rand greifen. Tastenkürzel: Strg+1 … Strg+4
+  für die Bereiche, Strg+Umschalt+H Startseite, Strg+Umschalt+A Ablage, Strg+L Sperren, Strg+P Drucken,
+  F11 Vollbild, Strg+Plus/Minus/0 Zoom.
 - **Ablage als zweites Fenster**: öffnet sich auf dem zweiten Bildschirm, wenn einer angeschlossen ist.
 - **Anmeldung**: Beim ersten Start wird genau ein Konto (Name + Passwort) für diesen PC angelegt.
   Danach geht das Programm nur mit dem Passwort auf.
 - **Passwort vergessen**: Mit dem festen Notfall-Passwort kommt man hinein und legt sofort ein neues Passwort fest.
 - **Windows Hello** (Fingerabdruck, Gesicht, Windows-PIN): wird angeboten, wenn der PC das unterstützt.
-  Einschalten/Ausschalten unter *Konto → Passwort und Windows Hello…*.
+  Einschalten/Ausschalten unter das Konto-Symbol oben rechts.
 - **Verschlüsselte Daten**: Alles, was die Seiten speichern (z. B. Heizöl-Lager-Buchungen), liegt
   verschlüsselt (AES-256-GCM) in `%APPDATA%\TransOil\tresor\` (`konto.json`, `daten.enc`).
-  *Konto → Verschlüsselte Sicherung speichern…* kopiert beides in einen Ordner nach Wahl.
+  Das Sicherungs-Symbol oben rechts kopiert beides in einen Ordner nach Wahl.
 
 ## Technik
 

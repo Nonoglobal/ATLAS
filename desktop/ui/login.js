@@ -238,6 +238,7 @@
         }, ...pwField('rpw', 'Passwort zur Bestätigung'), renew, m3));
     }
     nodes.push(h('button', { class: 'link', type: 'button', on: { click: () => api.close() } }, 'Schließen'));
+    nodes.push(h('div', { class: 'foot' }, 'TransOil ' + st.version + ' · Daten verschlüsselt in ' + st.dataDir));
     render(...nodes);
   }
 
