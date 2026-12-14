@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dfnmrtm93LtWC/2Ie7XykLEhz28m2Abh5i4hRyn/roQ='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CsLekEwcoJlMsphCKJ2DqwqBi6bmEfPOarcI6ACpr3s='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -396,6 +396,17 @@ footer .sec{display:flex;justify-content:center}
 #cmpbar.inl .bt small{font-size:11px}
 /* Desktop: Platz links für die Tab-Leiste */
 body.cmpL .stage,body.cmpL .app{margin-left:64px}
+/* Ablage (zweiter Bildschirm) */
+.cwin .wh button.sd{display:none}
+body.abl-on .cwin .wh button.sd{display:flex}
+.cwin.edge{border-color:var(--y);box-shadow:0 0 0 4px var(--y),0 14px 40px rgba(0,0,0,.28)}
+.cwin.fly{opacity:.35;transition:opacity .2s}
+#cmpbar .ab{width:46px;border:1.5px dashed var(--g);background:transparent;color:var(--g);border-radius:11px;padding:5px 2px 4px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.05;margin-top:4px}
+#cmpbar .ab b{font-size:15px}
+#cmpbar .ab small{font-size:8.5px;font-weight:800;white-space:nowrap}
+#cmpbar .ab.on{border-style:solid;border-color:var(--y);color:var(--y)}
+#cmpbar .ab:hover{color:#fff;border-color:#fff}
+@media (max-width:700px){body.abl-on .cwin .wh button.sd{display:none}}
 </style>
 </head>
 <body><div id="load"><div class="secw"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</div></div>  <video id="vid" muted playsinline webkit-playsinline autoplay loop preload="auto" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" tabindex="-1" aria-hidden="true">
@@ -704,6 +715,25 @@ window.cmpReset=function(){['preis', 'liter'].forEach(id=>{const i=document.getE
   const btn=document.createElement('button');btn.type='button';btn.className='tabsave';btn.id='tabsave';
   res.appendChild(btn);
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // ===== Ablage auf einem zweiten Bildschirm (ablage.html im selben Browser) =====
+  // Tabs werden nur zwischen offenen Fenstern weitergereicht (BroadcastChannel), nichts wird gespeichert.
+  const CH=('BroadcastChannel' in window)?new BroadcastChannel('transoil-ablage'):null;
+  const KIND=(document.title||'').split('–')[0].trim();
+  let ablSeen=0;const ablOn=()=>Date.now()-ablSeen<5000;const pend={};
+  function ablState(){document.body.classList.toggle('abl-on',ablOn());}
+  if(CH){CH.onmessage=e=>{const m=e.data||{};
+      if(m.t==='alive'){const was=ablOn();ablSeen=Date.now();ablState();if(!was)upd();}
+      else if(m.t==='ack'&&pend[m.id]){pend[m.id]();delete pend[m.id];}};
+    CH.postMessage({t:'ping'});setInterval(()=>{const was=document.body.classList.contains('abl-on');ablState();if(was!==ablOn())upd();},2000);}
+  function sendAbl(w,side,y){return new Promise(res=>{if(!CH)return res(false);const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    const to=setTimeout(()=>{delete pend[id];res(false);},1000);pend[id]=()=>{clearTimeout(to);res(true);};
+    CH.postMessage({t:'tab',id,kind:KIND,snap:w.snap,time:w.time,side,y});});}
+  const toast=t=>{if(typeof window.fxToast==='function')window.fxToast(t);};
+  async function toAbl(w,side,y){
+    if(!ablOn()){toast('Ablage ist nicht geöffnet');clamp(w);return;}
+    w.el.classList.add('fly');const ok=await sendAbl(w,side||'r',y==null?.3:y);
+    if(ok){close(w);toast('Rechnung an die Ablage übergeben');}else{w.el.classList.remove('fly');clamp(w);toast('Ablage antwortet nicht');}}
+  function openAbl(){const f=window.open('ablage.html','transoil-ablage','popup,width=1000,height=720');if(f)try{f.focus();}catch(e){}}
   function upd(){
     const n=wins.length;btn.disabled=n>=MAX||!window.cmpSnap;
     btn.innerHTML=n>=MAX?'Maximal 5 Rechnungen <span class="n">(Tab schließen für Platz)</span>':'＋ Als Tab ablegen &amp; neue Rechnung <span class="n">'+n+'/'+MAX+'</span>';
@@ -714,6 +744,9 @@ window.cmpReset=function(){['preis', 'liter'].forEach(id=>{const i=document.getE
       b.innerHTML='<b>'+w.no+'</b><small>'+esc(w.snap.short||'')+'</small>';
       b.onclick=()=>{if(w.min){w.min=false;w.el.classList.remove('min');clamp(w);front(w);}else if(w.el.classList.contains('front'))minimize(w);else front(w);upd();};
       bar.appendChild(b);});
+    if(n&&!bar.classList.contains('inl')){const a=document.createElement('button');a.type='button';a.className='ab'+(ablOn()?' on':'');
+      a.title=ablOn()?'Ablage ist offen. Tab über den Bildschirmrand ziehen oder im Tab auf ⇥ drücken.':'Ablage in einem neuen Fenster öffnen, z. B. für den zweiten Bildschirm';
+      a.innerHTML='<b>⧉</b><small>'+(ablOn()?'Ablage ✓':'Ablage')+'</small>';a.onclick=openAbl;bar.appendChild(a);}
   }
   function front(w){wins.forEach(x=>x.el.classList.remove('front'));w.el.classList.add('front');w.el.style.zIndex=60+(++zTop);}
   function minimize(w){w.min=true;w.el.classList.add('min');upd();}
@@ -727,21 +760,27 @@ window.cmpReset=function(){['preis', 'liter'].forEach(id=>{const i=document.getE
     const s=window.cmpSnap;if(!s||wins.length>=MAX)return;
     const el=document.createElement('div');el.className='cwin';el.setAttribute('role','dialog');
     const t=new Date();
-    el.innerHTML='<div class="wh"><span class="no"></span><span class="tt">'+esc(s.title)+'</span><button type="button" class="mi" aria-label="Minimieren" title="Minimieren">−</button><button type="button" class="cl" aria-label="Schließen" title="Schließen">×</button></div>'+
+    el.innerHTML='<div class="wh"><span class="no"></span><span class="tt">'+esc(s.title)+'</span><button type="button" class="sd" aria-label="An die Ablage senden" title="An die Ablage senden">⇥</button><button type="button" class="mi" aria-label="Minimieren" title="Minimieren">−</button><button type="button" class="cl" aria-label="Schließen" title="Schließen">×</button></div>'+
       '<div class="wb"><h4>Eingaben</h4>'+rows(s.inputs)+'<h4>Ergebnis</h4>'+rows(s.results)+'<div class="tm">'+t.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})+' Uhr</div></div>';
     document.body.appendChild(el);
-    const w={el,snap:s,min:false};wins.push(w);
+    const w={el,snap:s,min:false,time:t.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})};wins.push(w);
     const k=wins.length-1,mob=innerWidth<700;
     el.style.left=(mob?12+k*10:72+k*36)+'px';el.style.top=(mob?150+k*30:110+k*36)+'px';clamp(w);front(w);
     el.addEventListener('pointerdown',()=>front(w));
     el.querySelector('.mi').onclick=e=>{e.stopPropagation();minimize(w);};
     el.querySelector('.cl').onclick=e=>{e.stopPropagation();close(w);};
+    el.querySelector('.sd').onclick=e=>{e.stopPropagation();toAbl(w,'r',(el.getBoundingClientRect().top)/innerHeight);};
     // Ziehen am Fensterkopf (Maus und Finger)
     const hd=el.querySelector('.wh');let sx,sy,ox,oy,id=null;
     hd.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;id=e.pointerId;hd.setPointerCapture(id);
       sx=e.clientX;sy=e.clientY;ox=parseFloat(el.style.left)||0;oy=parseFloat(el.style.top)||0;el.classList.add('drag');e.preventDefault();});
-    hd.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;el.style.left=(ox+e.clientX-sx)+'px';el.style.top=(oy+e.clientY-sy)+'px';});
-    const end=e=>{if(e.pointerId!==id)return;id=null;el.classList.remove('drag');clamp(w);};
+    const out=e=>e.clientX<=2||e.clientX>=innerWidth-3||e.clientY<=2||e.clientY>=innerHeight-3;
+    hd.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;el.style.left=(ox+e.clientX-sx)+'px';el.style.top=(oy+e.clientY-sy)+'px';
+      el.classList.toggle('edge',ablOn()&&out(e));});
+    const end=e=>{if(e.pointerId!==id)return;id=null;el.classList.remove('drag');const o=out(e);el.classList.remove('edge');
+      if(o&&ablOn()){const side=e.clientX<=2?'l':e.clientX>=innerWidth-3?'r':e.clientY<=2?'t':'b';toAbl(w,side,Math.min(Math.max(e.clientY/innerHeight,0),1));}
+      else if(o&&CH&&!mq.matches){el.style.left=ox+'px';el.style.top=oy+'px';toast('Ablage ist nicht geöffnet: links in der Leiste auf ⧉ Ablage drücken');}
+      else clamp(w);};
     hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
     upd();
     if(typeof window.fxToast==='function')window.fxToast('Rechnung '+wins.length+' als Tab abgelegt');
