@@ -275,6 +275,34 @@ body.enter .tile .ico{animation:inIco .8s cubic-bezier(.3,1.4,.5,1) both;animati
   .app .lbl.l-lager{grid-column:1;grid-row:3}.app .lbl.l-portal{grid-column:2;grid-row:3}
   .app .tile.t-lager{grid-column:1;grid-row:4}.app .tile.t-thg{grid-column:2;grid-row:4}
 }
+
+/* ===== Startseite mit Fotos in den Kacheln (fest, keine Slideshow) ===== */
+.tile.photo{background:#111;color:#fff;border:0;overflow:hidden;isolation:isolate}
+.tile.photo .pic{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center;transition:transform .9s cubic-bezier(.2,.8,.2,1),filter .4s}
+.tile.photo .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.86) 0%,rgba(0,0,0,.62) 55%,rgba(0,0,0,.2) 100%)}
+.tile.photo small{color:rgba(255,255,255,.82)}
+.tile.photo .arrow{background:var(--y);color:#000}
+.tile.photo.main{border:0;box-shadow:0 0 0 2px var(--y),0 10px 28px rgba(0,0,0,.22)}
+.tile.photo:hover .pic,.tile.photo.pressed .pic{transform:scale(1.06)}
+.tile.photo.soon .pic{filter:grayscale(1) brightness(.8)}
+.tile.photo.soon .txt,.tile.photo.soon .ico{opacity:.75}
+.tile.photo .soonb{position:absolute;top:12px;right:12px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:3px 9px;backdrop-filter:blur(4px)}
+.tile.photo.soon small{display:none}
+.p-diesel{background-image:url(bilder/diesel.jpg);background-position:22% 55%!important}
+.p-heizoel{background-image:url(bilder/heizoel.jpg);background-position:60% 50%!important}
+.p-bitumen{background-image:url(bilder/bitumen.jpg);background-position:40% 55%!important}
+.p-lager{background-image:url(bilder/lkw-m.jpg);background-position:50% 55%!important}
+.p-thg{background-image:url(bilder/oelfeld.jpg);background-position:50% 40%!important}
+@media (min-width:980px){
+  .tile.photo{justify-content:flex-end;min-height:230px}
+  .tile.photo .pic::after{background:linear-gradient(180deg,rgba(0,0,0,.1) 0%,rgba(0,0,0,.3) 30%,rgba(0,0,0,.92) 100%)}
+  .tile.photo .ico{position:absolute;top:20px;left:20px}
+  .tile.photo .txt{padding-right:56px;margin-top:auto;flex:0 0 auto}
+  .tile.photo.main:hover{box-shadow:0 0 0 2px var(--y),0 16px 36px rgba(0,0,0,.28)}
+  .tile.photo .soonb{top:22px;right:20px}
+  .tile.photo.soon small{display:block}
+}
+@media (prefers-reduced-motion:reduce){.tile.photo .pic{transition:none}.tile.photo:hover .pic{transform:none}}
 </style>
 </head>
 <body class="deckL"><div id="load"><div class="secw"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</div></div><video id="vid" muted playsinline webkit-playsinline autoplay preload="auto" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" tabindex="-1" aria-hidden="true"></video><div class="fb"><div class="fdrop"></div><div class="brand"><b>TRANS-</b><span>OIL</span></div></div></div>
@@ -284,28 +312,33 @@ body.enter .tile .ico{animation:inIco .8s cubic-bezier(.3,1.4,.5,1) both;animati
 </div>
 <div class="app">
   <p class="lbl">Kalkulatoren</p>
-  <a class="tile main" href="dieselkalkulation.html">
+  <a class="tile main photo" href="dieselkalkulation.html">
+    <span class="pic p-diesel" aria-hidden="true"></span>
     <span class="ico"><i></i></span>
     <span class="txt"><b>Diesel Kalkulation</b><small>Angebotspreis, Gesamtpreis und Gewinn berechnen</small></span>
     <span class="arrow">›</span>
   </a>
-  <a class="tile" href="heizoel.html">
+  <a class="tile photo" href="heizoel.html">
+    <span class="pic p-heizoel" aria-hidden="true"></span>
     <span class="ico"><i></i></span>
     <span class="txt"><b>Heizöl Kalkulation</b><small>Lagerpreis und Kundenpreise berechnen</small></span>
     <span class="arrow">›</span>
   </a>
-  <div class="tile soon" aria-disabled="true">
+  <div class="tile soon photo" aria-disabled="true">
+    <span class="pic p-bitumen" aria-hidden="true"></span><span class="soonb">Bald</span>
     <span class="ico"><i></i></span>
     <span class="txt"><b>Bitumen Kalkulation</b><small>Bald verfügbar</small></span>
   </div>
   <p class="lbl l-lager">Lager</p>
-  <a class="tile t-lager" href="heizoel-lager.html">
+  <a class="tile t-lager photo" href="heizoel-lager.html">
+    <span class="pic p-lager" aria-hidden="true"></span>
     <span class="ico"><svg class="lg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-8h10v8M7 17h10"/></svg></span>
     <span class="txt"><b>Heizöl Lager</b><small>Bestand, Einkauf, Verkauf und Lieferungen</small></span>
     <span class="arrow">›</span>
   </a>
   <p class="lbl l-portal">Portale</p>
-  <a class="tile t-thg" href="thg.html">
+  <a class="tile t-thg photo" href="thg.html">
+    <span class="pic p-thg" aria-hidden="true"></span>
     <span class="ico"><svg class="lg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 5 13h6l-1 9 8-11h-6l1-9z"/></svg></span>
     <span class="txt"><b>THG-Prämie Portal</b><small>Gesammelte kWh, Diagramme und Karte der Ladestellen</small></span>
     <span class="arrow">›</span>
