@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Liefernotiz – TransOil</title>
+<link rel="stylesheet" href="liefernotiz.css">
+</head>
+<body>
+<aside class="side">
+  <div class="drag"></div>
+  <h1>Liefernotiz</h1>
+  <p class="intro">Alle Vorbestellungen eines Liefertags auf einem Zettel. Keine Rechnung.</p>
+  <form id="f" autocomplete="off">
+    <fieldset>
+      <legend>Liefertag</legend>
+      <select id="tag" aria-label="Liefertag"></select>
+      <label class="check"><input type="checkbox" id="geliefert" checked> Schon ausgelieferte auch anzeigen</label>
+    </fieldset>
+    <fieldset>
+      <legend>Notiz (optional)</legend>
+      <textarea id="notiz" rows="3" maxlength="400" placeholder="z. B. Fahrer, Fahrzeug, Hinweise"></textarea>
+    </fieldset>
+  </form>
+  <div class="actions">
+    <button type="button" class="btn" id="print">Drucken</button>
+    <button type="button" class="btn alt" id="pdf">Als PDF speichern</button>
+    <div id="msg" class="msg" role="status"></div>
+  </div>
+</aside>
+<main class="stage">
+  <article class="page" id="page">
+    <header class="logo"><img src="logo-druck.png" alt="TRANSOIL"></header>
+    <section class="head">
+      <div class="from">
+        <div class="brand">TRANS-OIL</div>
+        <div class="person" id="pPerson"></div>
+      </div>
+      <div class="deliv">
+        <div class="lbl">Liefertag</div>
+        <div class="date" id="pTag"></div>
+      </div>
+    </section>
+    <h2 class="title">Vorbestellungen Heizöl <span id="pAnzahl"></span></h2>
+    <table class="pos">
+      <thead><tr><th>Nr.</th><th>Kunde / Referenz</th><th class="r">Liter</th><th class="r">Preis/l inkl. USt</th><th class="c">Erledigt</th></tr></thead>
+      <tbody id="pRows"></tbody>
+    </table>
+    <div class="total"><span>Gesamt</span><b id="pGesamt"></b></div>
+    <p class="note" id="pNotiz"></p>
+    <footer class="foot" id="pFoot"></footer>
+  </article>
+</main>
+<script src="liefernotiz.js"></script>
+</body>
+</html>

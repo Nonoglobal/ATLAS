@@ -30,7 +30,7 @@
   // zu einer leicht getönten, unscharfen Leiste.
   var BAR = 36;
   var isAblage = /\/ablage\.html$/.test(location.pathname);
-  var calcKind = /\/dieselkalkulation\.html$/.test(location.pathname) ? 'diesel' : /\/heizoel\.html$/.test(location.pathname) ? 'heizoel' : '';
+  var isLager = /\/heizoel-lager\.html$/.test(location.pathname);
   var css = ''
     + '#to-bar{position:fixed;top:0;left:0;right:0;height:' + BAR + 'px;z-index:2147483600;pointer-events:none;'
     + '-webkit-app-region:drag;transition:background-color .25s ease,box-shadow .25s ease,backdrop-filter .25s ease}'
@@ -62,7 +62,7 @@
     ablage: '<rect x="2.5" y="5" width="11" height="13" rx="2"/><rect x="10.5" y="3" width="11" height="13" rx="2"/>',
     konto: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.5 7.5-5.5s6.2 1.9 7.5 5.5"/>',
     backup: '<path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16"/>',
-    print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
+    liefernotiz: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>'
   };
   function build() {
@@ -70,7 +70,7 @@
     var bar = document.createElement('div'); bar.id = 'to-bar';
     var hole = document.createElement('div'); hole.className = 'hole'; bar.appendChild(hole);
     var tools = document.createElement('div'); tools.id = 'to-tools';
-    var items = isAblage ? [] : (calcKind ? [['print', 'Rechnung drucken (A4)'], ['sep']] : []).concat([
+    var items = isAblage ? [] : (isLager ? [['liefernotiz', 'Liefernotiz drucken: Vorbestellungen eines Liefertags'], ['sep']] : []).concat([
       ['home', 'Startseite  (Strg+Umschalt+H)'],
       ['ablage', 'Ablage öffnen  (Strg+Umschalt+A)'],
       ['konto', 'Konto: Passwort und Windows Hello'],
@@ -95,12 +95,6 @@
       btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[it[0]] + '</svg>';
       btn.addEventListener('click', function () {
         tip.classList.remove('on');
-        if (it[0] === 'print') {
-          var snap = window.cmpSnap;
-          if (!snap) { showTip(btn, 'Zuerst „Berechnen“ drücken, dann drucken.', 2600); return; }
-          b.invoice({ kind: calcKind, title: snap.title, inputs: snap.inputs, results: snap.results });
-          return;
-        }
         if (b.ui) b.ui.action(it[0]);
       });
       btn.addEventListener('mouseenter', function () { showTip(btn, it[1]); });

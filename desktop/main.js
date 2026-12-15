@@ -242,95 +242,68 @@ function start() {
     });
   }
 
-  // ---------- Rechnung drucken ----------
-  let invoiceSnap = null;
-  let invoiceWin = null;
-  const FIRMA_KEY = 'transoil-desktop-firma';
-  const NR_KEY = 'transoil-desktop-rechnungsnr';
-  const isInvoiceUrl = (url) => typeof url === 'string' && url.startsWith(ORIGIN + '/__app/rechnung.html');
+  // ---------- Liefernotiz drucken (Vorbestellungen eines Liefertags) ----------
+  let noteWin = null;
+  const LAGER_KEY = 'transoil-heizoel-v1';
+  const isNoteUrl = (url) => typeof url === 'string' && url.startsWith(ORIGIN + '/__app/liefernotiz.html');
 
-  function cleanSnap(x) {
-    if (!x || typeof x !== 'object') return null;
-    const rows = (a) => (Array.isArray(a) ? a.slice(0, 40).filter(Array.isArray).map((r) => [String(r[0] ?? '').slice(0, 80), String(r[1] ?? '').slice(0, 80)]) : []);
-    return { kind: ['diesel', 'heizoel'].includes(x.kind) ? x.kind : '', title: String(x.title || '').slice(0, 120), inputs: rows(x.inputs), results: rows(x.results) };
-  }
-
-  function openInvoice(snap) {
+  function openNote() {
     if (!ready()) return;
-    invoiceSnap = snap;
-    if (invoiceWin && !invoiceWin.isDestroyed()) { invoiceWin.reload(); invoiceWin.focus(); return; }
+    if (noteWin && !noteWin.isDestroyed()) { noteWin.reload(); noteWin.focus(); return; }
     const win = new BrowserWindow({
-      width: 1240, height: 920, minWidth: 900, minHeight: 600, title: 'Rechnung – TransOil', icon: ICON,
+      width: 1200, height: 920, minWidth: 900, minHeight: 600, title: 'Liefernotiz – TransOil', icon: ICON,
       backgroundColor: '#2a2b30', show: false, ...FRAME, webPreferences: webPrefs(),
     });
-    invoiceWin = win;
+    noteWin = win;
     guardNavigation(win);
     shortcuts(win);
-    win.loadURL(ORIGIN + '/__app/rechnung.html');
+    win.loadURL(ORIGIN + '/__app/liefernotiz.html');
     win.once('ready-to-show', () => win.show());
-    win.on('closed', () => { if (invoiceWin === win) invoiceWin = null; });
+    win.on('closed', () => { if (noteWin === win) noteWin = null; });
   }
 
-  function nextInvoiceNr() {
-    const y = new Date().getFullYear();
-    let last = null;
-    try { last = JSON.parse(data.getAll()[NR_KEY] || 'null'); } catch (e) { /* egal */ }
-    const n = last && last.year === y ? last.n + 1 : 1;
-    return y + '-' + String(n).padStart(4, '0');
+  // Vorbestellungen aus den Lager-Daten, nach Liefertag gruppiert
+  function ordersByDay() {
+    let d = null;
+    try { d = JSON.parse(data.getAll()[LAGER_KEY] || 'null'); } catch (e) { /* egal */ }
+    if (!d || !Array.isArray(d.orders)) return [];
+    const delivered = new Set((d.transactions || []).filter((t) => t && t.orderId !== undefined).map((t) => t.orderId));
+    const days = new Map();
+    for (const o of d.orders) {
+      if (!o || typeof o.day !== 'string' || !Number.isFinite(o.qty)) continue;
+      const price = Number.isFinite(o.grossUnit) ? o.grossUnit : (Number.isFinite(o.unit) ? o.unit * (1 + (o.vat || 0) / 100) : 0);
+      if (!days.has(o.day)) days.set(o.day, []);
+      days.get(o.day).push({ id: o.id, ref: String(o.ref || ''), qty: o.qty, price, delivered: delivered.has(o.id) });
+    }
+    return [...days.entries()].sort((x, y) => x[0].localeCompare(y[0]))
+      .map(([day, orders]) => ({ day, orders: orders.sort((p, q) => p.id - q.id) }));
   }
 
-  function rememberInvoiceNr(nr) {
-    const m = /^(\d{4})-(\d{1,6})$/.exec(String(nr || '').trim());
-    if (!m) return;
-    const y = Number(m[1]);
-    const n = Number(m[2]);
-    let last = null;
-    try { last = JSON.parse(data.getAll()[NR_KEY] || 'null'); } catch (e) { /* egal */ }
-    if (!last || last.year !== y || n > last.n) data.set(NR_KEY, JSON.stringify({ year: y, n }));
-  }
-
-  ipcMain.on('invoice:open', (e, snap) => {
-    if (isContentUrl(e.senderFrame && e.senderFrame.url) && ready()) openInvoice(cleanSnap(snap));
-  });
-
-  function invHandle(name, fn) {
-    ipcMain.handle('inv:' + name, async (e, ...args) => {
-      if (!isInvoiceUrl(e.senderFrame && e.senderFrame.url) || !ready()) return { ok: false, error: 'Nicht angemeldet.' };
+  function noteHandle(name, fn) {
+    ipcMain.handle('note:' + name, async (e, ...args) => {
+      if (!isNoteUrl(e.senderFrame && e.senderFrame.url) || !ready()) return { ok: false, error: 'Nicht angemeldet.' };
       try { return await fn(e, ...args); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
     });
   }
 
-  invHandle('init', async () => {
-    let firma = {};
-    try { firma = JSON.parse(data.getAll()[FIRMA_KEY] || '{}'); } catch (e) { /* egal */ }
-    return { ok: true, user: { name: currentUser.name, fullName: currentUser.fullName }, firma, snap: invoiceSnap, nextNr: nextInvoiceNr() };
-  });
+  noteHandle('init', async () => ({ ok: true, user: { name: currentUser.name, fullName: currentUser.fullName }, days: ordersByDay() }));
 
-  invHandle('saveFirma', async (e, f) => {
-    const o = {};
-    for (const k of ['fAdr', 'fTel', 'fMail', 'fUid', 'fIban']) o[k] = String((f && f[k]) || '').slice(0, 200);
-    data.set(FIRMA_KEY, JSON.stringify(o));
-    return { ok: true };
-  });
-
-  invHandle('print', (e, nr) => new Promise((resolve) => {
-    e.sender.print({ printBackground: true, pageSize: 'A4', margins: { marginType: 'none' } }, (success, reason) => {
-      if (success) { rememberInvoiceNr(nr); resolve({ ok: true }); } else if (/cancel/i.test(String(reason))) resolve({ ok: true, canceled: true });
+  noteHandle('print', (e) => new Promise((resolve) => {
+    e.sender.print({ printBackground: true, pageSize: 'A4' }, (success, reason) => {
+      if (success) resolve({ ok: true }); else if (/cancel/i.test(String(reason))) resolve({ ok: true, canceled: true });
       else resolve({ ok: false, error: 'Drucken hat nicht geklappt (' + reason + ').' });
     });
   }));
 
-  invHandle('pdf', async (e, nr, kunde) => {
-    const safe = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-    const name = ['Rechnung', safe(nr), safe(kunde)].filter(Boolean).join(' ') + '.pdf';
+  noteHandle('pdf', async (e, day) => {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(String(day)) ? String(day).split('-').reverse().join('.') : '';
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: 'Rechnung als PDF speichern', defaultPath: path.join(app.getPath('documents'), name),
+      title: 'Liefernotiz als PDF speichern', defaultPath: path.join(app.getPath('documents'), 'Liefernotiz ' + d + '.pdf'),
       filters: [{ name: 'PDF', extensions: ['pdf'] }],
     });
     if (r.canceled || !r.filePath) return { ok: true, canceled: true };
-    const pdf = await e.sender.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
+    const pdf = await e.sender.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
     fs.writeFileSync(r.filePath, pdf);
-    rememberInvoiceNr(nr);
     shell.showItemInFolder(r.filePath);
     return { ok: true };
   });
@@ -340,7 +313,7 @@ function start() {
     if (!ready() || locking) return;
     locking = true;
     if (kontoWin && !kontoWin.isDestroyed()) kontoWin.destroy();
-    if (invoiceWin && !invoiceWin.isDestroyed()) invoiceWin.destroy();
+    if (noteWin && !noteWin.isDestroyed()) noteWin.destroy();
     const others = [...contentWindows].filter((w) => w !== mainWin);
     if (others.length) others.forEach((w) => w.close()); else continueLock();
   }
@@ -405,6 +378,7 @@ function start() {
       case 'about': return about();
       case 'home': return go('index.html');
       case 'print': if (win && !win.isDestroyed()) win.webContents.print(); return undefined;
+      case 'liefernotiz': return openNote();
       default: return undefined;
     }
   }
@@ -457,7 +431,7 @@ function start() {
   function handle(name, fn) {
     ipcMain.handle('auth:' + name, async (e, ...args) => {
       const u = e.senderFrame && e.senderFrame.url;
-      if (!isAuthUrl(u) || isInvoiceUrl(u)) return { ok: false, error: 'Nicht erlaubt.' };
+      if (!isAuthUrl(u) || isNoteUrl(u)) return { ok: false, error: 'Nicht erlaubt.' };
       try { return await fn(e, ...args); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
     });
   }
