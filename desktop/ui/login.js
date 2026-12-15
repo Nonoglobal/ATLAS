@@ -4,6 +4,7 @@
   const view = document.getElementById('view');
   const konto = location.hash === '#konto';
   const updatePage = location.hash === '#update';
+  const newsPage = location.hash === '#neu';
   let st = null;
 
   // kleines DOM-Hilfsmittel (kein innerHTML mit Benutzertext)
@@ -264,8 +265,30 @@
       go, prog, m, close);
   }
 
+  // ---------- Was ist neu (nach einem Update) ----------
+  async function newsView() {
+    const r = await api.news();
+    if (!r.ok || !r.entries.length) return api.close();
+    const nodes = [h('h1', {}, 'Neu in TransOil'), h('p', { class: 'small' }, 'Version ' + r.version + ' ist installiert.')];
+    for (const e of r.entries.slice().reverse()) {
+      nodes.push(h('div', { class: 'news' },
+        h('div', { class: 'nd' }, fmtDate(e.datum)),
+        h('b', {}, String(e.titel || '')),
+        h('ul', {}, (Array.isArray(e.punkte) ? e.punkte : []).map((p) => h('li', {}, String(p))))));
+    }
+    const ok = h('button', { class: 'btn', type: 'button', on: { click: () => api.close() } }, 'Alles klar');
+    nodes.push(ok);
+    render(...nodes);
+    ok.focus();
+  }
+
   async function init() {
     st = await api.status();
+    if (newsPage) {
+      document.title = 'Was ist neu – TransOil';
+      if (st.loggedIn) newsView(); else api.close();
+      return;
+    }
     if (updatePage) {
       document.title = 'Update – TransOil';
       if (st.loggedIn) updateView(); else api.close();

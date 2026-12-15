@@ -52,6 +52,7 @@ function start() {
   const LEGACY_DIR = path.join(app.getPath('userData'), 'tresor'); // Version 1.0/1.1 (ein Konto pro PC)
   const HELLO_FILE = path.join(DATA_DIR, 'hello.json');
   const LAST_FILE = path.join(DATA_DIR, 'zuletzt.json');
+  const NEWS_FILE = path.join(DATA_DIR, 'neuigkeiten.json'); // welche Änderungen an diesem PC schon gezeigt wurden
   let data = null;        // verschlüsselte Programmdaten auf diesem PC
   let store = null;       // Login-Daten im Repo
   let currentUser = null; // angemeldeter Nutzer { name, fullName }
@@ -60,6 +61,8 @@ function start() {
   let loginWin = null;
   let kontoWin = null;
   let updateWin = null;
+  let newsWin = null;
+  let newsToShow = [];
   let updater = null;     // sucht neue Programmversionen
   let updateInfo = null;  // gefundene neuere Version oder null
   let updateTimer = null;
@@ -169,6 +172,42 @@ function start() {
     win.loadURL(ORIGIN + '/__app/login.html#update');
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => { if (updateWin === win) updateWin = null; });
+  }
+
+  // ---------- „Was ist neu“ nach einem Update ----------
+  function changelog() {
+    try {
+      const list = JSON.parse(fs.readFileSync(path.join(__dirname, 'aenderungen.json'), 'utf8'));
+      return Array.isArray(list) ? list.filter((x) => x && Number.isInteger(x.nr)).sort((a, b) => a.nr - b.nr) : [];
+    } catch (e) { return []; }
+  }
+
+  function maybeShowNews() {
+    const list = changelog();
+    if (!list.length) return;
+    const latest = list[list.length - 1].nr;
+    const seen = readJson(NEWS_FILE);
+    // Ohne Vermerk (erste Version mit diesem Fenster): nur den neuesten Eintrag zeigen
+    newsToShow = seen && Number.isInteger(seen.nr) ? list.filter((x) => x.nr > seen.nr) : [list[list.length - 1]];
+    if (!newsToShow.length) return;
+    writeJson(NEWS_FILE, { nr: latest, version: app.getVersion() });
+    setTimeout(openNews, 1200);
+  }
+
+  function openNews() {
+    if (!ready() || !newsToShow.length) return;
+    if (newsWin && !newsWin.isDestroyed()) { newsWin.focus(); return; }
+    const win = new BrowserWindow({
+      width: 520, height: 640, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+      parent: mainWin || undefined, modal: !!mainWin, title: 'Was ist neu – TransOil', icon: ICON,
+      backgroundColor: '#000000', show: false, ...FRAME, webPreferences: webPrefs(),
+    });
+    newsWin = win;
+    win.removeMenu();
+    guardNavigation(win);
+    win.loadURL(ORIGIN + '/__app/login.html#neu');
+    win.once('ready-to-show', () => win.show());
+    win.on('closed', () => { if (newsWin === win) newsWin = null; });
   }
 
   // ---------- Updates ----------
@@ -382,6 +421,7 @@ function start() {
     locking = true;
     if (kontoWin && !kontoWin.isDestroyed()) kontoWin.destroy();
     if (updateWin && !updateWin.isDestroyed() && !installing) updateWin.destroy();
+    if (newsWin && !newsWin.isDestroyed()) newsWin.destroy();
     if (noteWin && !noteWin.isDestroyed()) noteWin.destroy();
     const others = [...contentWindows].filter((w) => w !== mainWin);
     if (others.length) others.forEach((w) => w.close()); else continueLock();
@@ -518,6 +558,7 @@ function start() {
   function enterApp(e) {
     openMain();
     scheduleUpdateChecks();
+    maybeShowNews();
     const w = BrowserWindow.fromWebContents(e.sender);
     if (w && w === loginWin) { loginWin = null; w.close(); }
   }
@@ -682,8 +723,13 @@ function start() {
 
   handle('close', async (e) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (w && (w === kontoWin || (w === updateWin && !installing))) w.close();
+    if (w && (w === kontoWin || w === newsWin || (w === updateWin && !installing))) w.close();
     return { ok: true };
+  });
+
+  handle('news', async () => {
+    if (!ready()) throw new Error('Gesperrt.');
+    return { ok: true, version: app.getVersion(), entries: newsToShow };
   });
 
   handle('updateCheck', async () => {

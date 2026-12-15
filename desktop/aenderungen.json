@@ -1,0 +1,21 @@
+[
+  {
+    "nr": 1,
+    "datum": "2026-12-15",
+    "titel": "Update-Knopf und neue Startseite",
+    "punkte": [
+      "Neue Startseite mit Fotos in den Kacheln.",
+      "Update-Symbol oben rechts: neue Versionen kommen direkt ins installierte Programm."
+    ]
+  },
+  {
+    "nr": 2,
+    "datum": "2026-12-15",
+    "titel": "Liefernotiz und „Was ist neu“",
+    "punkte": [
+      "Heizöl-Lager: Drucker-Symbol oben rechts druckt die Liefernotiz. Liefertag wählen, alle Vorbestellungen stehen untereinander mit Litern und Preis pro Liter inkl. USt, unten die Gesamtliter.",
+      "Die Rechnung in den Kalkulatoren ist dafür entfernt.",
+      "Nach jedem Update erscheint dieses Fenster mit den Änderungen."
+    ]
+  }
+]

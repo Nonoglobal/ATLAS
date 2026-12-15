@@ -41,7 +41,8 @@
       "build/icon.ico",
       "build/icon.png",
       "package.json",
-      "secrets.json"
+      "secrets.json",
+      "aenderungen.json"
     ],
     "asarUnpack": [
       "**/*.node"

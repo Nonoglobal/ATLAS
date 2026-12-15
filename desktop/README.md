@@ -85,3 +85,9 @@ liest diese Entwürfe mit seinem eingebauten Zugang. Die Versionsnummer zählt b
 
 Wichtig: Die Seiten (Startseite, Kalkulatoren, Lager …) stecken im Programm. Eine Änderung an der Website kommt
 nach dem Zusammenführen in `main` automatisch als Update.
+
+### „Was ist neu“
+
+Nach jedem Update zeigt das Programm beim ersten Start ein Fenster mit den Änderungen. Die Texte stehen in
+`desktop/aenderungen.json`: für jede neue Version einen Eintrag mit der nächsten `nr` anhängen. Jeder PC merkt
+sich (in `daten/neuigkeiten.json`), welche Einträge er schon gezeigt hat.

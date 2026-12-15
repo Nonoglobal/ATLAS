@@ -98,6 +98,13 @@ function startMock() {
   check('Login im (Ersatz-)Repo angelegt', mock.gh.files.has('logins/logins.enc'));
   await login(w);
   let m = await waitWin(app, /index\.html/);
+  // „Was ist neu“ erscheint beim ersten Start dieser Version
+  const nw = await waitWin(app, /login\.html#neu/);
+  await nw.waitForSelector('.news');
+  check('Fenster „Was ist neu“ mit Änderungen', (await nw.textContent('#view')).includes('Liefernotiz'));
+  if (process.env.E2E_SHOTS) await nw.screenshot({ path: path.join(process.env.E2E_SHOTS, 'neu.png') });
+  await nw.click('text=Alles klar'); await sleep(400);
+  check('„Was ist neu“ schließt mit „Alles klar“', !app.windows().some((x) => /#neu/.test(x.url())));
 
   // 2. Buchung im Heizöl-Lager
   await m.goto('app://transoil/heizoel-lager.html'); await sleep(3000);
@@ -117,6 +124,8 @@ function startMock() {
   ({ app, w } = await launch());
   await login(w);
   m = await waitWin(app, /index\.html/);
+  await sleep(2000);
+  check('„Was ist neu“ kommt nach dem Neustart nicht nochmal', !app.windows().some((x) => /#neu/.test(x.url())));
   await m.goto('app://transoil/heizoel-lager.html'); await sleep(3000);
   const marker = await m.evaluate(() => (JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}')).e2eMarker);
   check('Buchung nach Neustart noch da', marker === 'BUCHUNG-123', marker);

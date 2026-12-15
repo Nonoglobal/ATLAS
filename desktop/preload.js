@@ -28,6 +28,7 @@ if (isNotePage) {
     helloEnable: () => call('helloEnable'),
     helloDisable: () => call('helloDisable'),
     close: () => call('close'),
+    news: () => call('news'),
     updateCheck: () => call('updateCheck'),
     updateInstall: () => call('updateInstall'),
     onUpdateProgress: (cb) => { ipcRenderer.on('update:progress', (_e, pct) => cb(Number(pct) || 0)); },
