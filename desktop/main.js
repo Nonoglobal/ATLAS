@@ -5,7 +5,10 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const config = require('./config');
-const { Vault } = require('./lib/vault');
+const { Vault, fallbackPublicKey, scrypt } = require('./lib/vault');
+const { DataVault } = require('./lib/datavault');
+const { LoginStore } = require('./lib/logins');
+const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 
 const ORIGIN = 'app://transoil';
@@ -33,6 +36,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 app.setAppUserModelId('at.transoil.desktop');
+app.commandLine.appendSwitch('lang', 'de-AT'); // Datumsfelder usw. auf Deutsch
 if (process.env.TRANSOIL_USER_DATA) app.setPath('userData', process.env.TRANSOIL_USER_DATA);
 
 if (!app.requestSingleInstanceLock()) {
@@ -42,15 +46,21 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function start() {
-  const DATA_DIR = path.join(app.getPath('userData'), 'tresor');
-  let vault = null;
+  const DATA_DIR = path.join(app.getPath('userData'), 'daten');
+  const LEGACY_DIR = path.join(app.getPath('userData'), 'tresor'); // Version 1.0/1.1 (ein Konto pro PC)
+  const HELLO_FILE = path.join(DATA_DIR, 'hello.json');
+  const LAST_FILE = path.join(DATA_DIR, 'zuletzt.json');
+  let data = null;        // verschlüsselte Programmdaten auf diesem PC
+  let store = null;       // Login-Daten im Repo
+  let currentUser = null; // angemeldeter Nutzer { name, fullName }
+  let pendingLegacy = false;
+  const ready = () => !!(currentUser && data && data.isOpen() && !pendingLegacy);
   let loginWin = null;
   let kontoWin = null;
   let mainWin = null;
   let ablageWin = null;
   let locking = false;
   const contentWindows = new Set();
-  const pending = { mustSetPassword: false, recoveryCode: null };
   let failed = 0;
 
   // ---------- Seiten ausliefern ----------
@@ -77,7 +87,7 @@ function start() {
       if (!file.startsWith(base + path.sep)) return notFound();
       const ext = path.extname(file).toLowerCase();
       // Programmseiten erst nach der Anmeldung
-      if (base === WEB_DIR && ext === '.html' && !(vault && vault.isUnlocked() && !pending.mustSetPassword)) {
+      if (base === WEB_DIR && ext === '.html' && !ready()) {
         return new Response('Gesperrt', { status: 403 });
       }
       let buf;
@@ -107,7 +117,7 @@ function start() {
   function showLogin() {
     if (loginWin && !loginWin.isDestroyed()) { loginWin.show(); loginWin.focus(); return; }
     const win = new BrowserWindow({
-      width: 480, height: 680, resizable: false, maximizable: false, fullscreenable: false,
+      width: 480, height: 780, resizable: false, maximizable: false, fullscreenable: false,
       title: 'TransOil – Anmeldung', icon: ICON, backgroundColor: '#000000', show: false,
       ...FRAME, webPreferences: webPrefs(),
     });
@@ -123,7 +133,7 @@ function start() {
   }
 
   function openKonto() {
-    if (!vault || !vault.isUnlocked()) return;
+    if (!ready()) return;
     if (kontoWin && !kontoWin.isDestroyed()) { kontoWin.focus(); return; }
     const win = new BrowserWindow({
       width: 500, height: 720, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
@@ -232,11 +242,105 @@ function start() {
     });
   }
 
+  // ---------- Rechnung drucken ----------
+  let invoiceSnap = null;
+  let invoiceWin = null;
+  const FIRMA_KEY = 'transoil-desktop-firma';
+  const NR_KEY = 'transoil-desktop-rechnungsnr';
+  const isInvoiceUrl = (url) => typeof url === 'string' && url.startsWith(ORIGIN + '/__app/rechnung.html');
+
+  function cleanSnap(x) {
+    if (!x || typeof x !== 'object') return null;
+    const rows = (a) => (Array.isArray(a) ? a.slice(0, 40).filter(Array.isArray).map((r) => [String(r[0] ?? '').slice(0, 80), String(r[1] ?? '').slice(0, 80)]) : []);
+    return { kind: ['diesel', 'heizoel'].includes(x.kind) ? x.kind : '', title: String(x.title || '').slice(0, 120), inputs: rows(x.inputs), results: rows(x.results) };
+  }
+
+  function openInvoice(snap) {
+    if (!ready()) return;
+    invoiceSnap = snap;
+    if (invoiceWin && !invoiceWin.isDestroyed()) { invoiceWin.reload(); invoiceWin.focus(); return; }
+    const win = new BrowserWindow({
+      width: 1240, height: 920, minWidth: 900, minHeight: 600, title: 'Rechnung – TransOil', icon: ICON,
+      backgroundColor: '#2a2b30', show: false, ...FRAME, webPreferences: webPrefs(),
+    });
+    invoiceWin = win;
+    guardNavigation(win);
+    shortcuts(win);
+    win.loadURL(ORIGIN + '/__app/rechnung.html');
+    win.once('ready-to-show', () => win.show());
+    win.on('closed', () => { if (invoiceWin === win) invoiceWin = null; });
+  }
+
+  function nextInvoiceNr() {
+    const y = new Date().getFullYear();
+    let last = null;
+    try { last = JSON.parse(data.getAll()[NR_KEY] || 'null'); } catch (e) { /* egal */ }
+    const n = last && last.year === y ? last.n + 1 : 1;
+    return y + '-' + String(n).padStart(4, '0');
+  }
+
+  function rememberInvoiceNr(nr) {
+    const m = /^(\d{4})-(\d{1,6})$/.exec(String(nr || '').trim());
+    if (!m) return;
+    const y = Number(m[1]);
+    const n = Number(m[2]);
+    let last = null;
+    try { last = JSON.parse(data.getAll()[NR_KEY] || 'null'); } catch (e) { /* egal */ }
+    if (!last || last.year !== y || n > last.n) data.set(NR_KEY, JSON.stringify({ year: y, n }));
+  }
+
+  ipcMain.on('invoice:open', (e, snap) => {
+    if (isContentUrl(e.senderFrame && e.senderFrame.url) && ready()) openInvoice(cleanSnap(snap));
+  });
+
+  function invHandle(name, fn) {
+    ipcMain.handle('inv:' + name, async (e, ...args) => {
+      if (!isInvoiceUrl(e.senderFrame && e.senderFrame.url) || !ready()) return { ok: false, error: 'Nicht angemeldet.' };
+      try { return await fn(e, ...args); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
+    });
+  }
+
+  invHandle('init', async () => {
+    let firma = {};
+    try { firma = JSON.parse(data.getAll()[FIRMA_KEY] || '{}'); } catch (e) { /* egal */ }
+    return { ok: true, user: { name: currentUser.name, fullName: currentUser.fullName }, firma, snap: invoiceSnap, nextNr: nextInvoiceNr() };
+  });
+
+  invHandle('saveFirma', async (e, f) => {
+    const o = {};
+    for (const k of ['fAdr', 'fTel', 'fMail', 'fUid', 'fIban']) o[k] = String((f && f[k]) || '').slice(0, 200);
+    data.set(FIRMA_KEY, JSON.stringify(o));
+    return { ok: true };
+  });
+
+  invHandle('print', (e, nr) => new Promise((resolve) => {
+    e.sender.print({ printBackground: true, pageSize: 'A4', margins: { marginType: 'none' } }, (success, reason) => {
+      if (success) { rememberInvoiceNr(nr); resolve({ ok: true }); } else if (/cancel/i.test(String(reason))) resolve({ ok: true, canceled: true });
+      else resolve({ ok: false, error: 'Drucken hat nicht geklappt (' + reason + ').' });
+    });
+  }));
+
+  invHandle('pdf', async (e, nr, kunde) => {
+    const safe = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const name = ['Rechnung', safe(nr), safe(kunde)].filter(Boolean).join(' ') + '.pdf';
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: 'Rechnung als PDF speichern', defaultPath: path.join(app.getPath('documents'), name),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    });
+    if (r.canceled || !r.filePath) return { ok: true, canceled: true };
+    const pdf = await e.sender.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
+    fs.writeFileSync(r.filePath, pdf);
+    rememberInvoiceNr(nr);
+    shell.showItemInFolder(r.filePath);
+    return { ok: true };
+  });
+
   // ---------- Sperren ----------
   function lock() {
-    if (!vault || !vault.isUnlocked() || locking) return;
+    if (!ready() || locking) return;
     locking = true;
     if (kontoWin && !kontoWin.isDestroyed()) kontoWin.destroy();
+    if (invoiceWin && !invoiceWin.isDestroyed()) invoiceWin.destroy();
     const others = [...contentWindows].filter((w) => w !== mainWin);
     if (others.length) others.forEach((w) => w.close()); else continueLock();
   }
@@ -247,9 +351,9 @@ function start() {
     if (others.length) return;
     const m = mainWin;
     mainWin = null;
-    vault.lock();
-    pending.mustSetPassword = false;
-    pending.recoveryCode = null;
+    data.lock();
+    currentUser = null;
+    pendingLegacy = false;
     showLogin();
     if (m && !m.isDestroyed()) m.destroy();
     locking = false;
@@ -257,8 +361,8 @@ function start() {
 
   // ---------- Sicherung ----------
   async function backup() {
-    if (!vault || !vault.isUnlocked()) return;
-    vault.flush();
+    if (!ready()) return;
+    data.flush();
     const r = await dialog.showOpenDialog(mainWin, {
       title: 'Ordner für die verschlüsselte Sicherung wählen', properties: ['openDirectory', 'createDirectory'],
     });
@@ -267,19 +371,20 @@ function start() {
     const stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const target = path.join(r.filePaths[0], 'TransOil-Sicherung-' + stamp);
     fs.mkdirSync(target, { recursive: true });
-    fs.copyFileSync(vault.accountFile, path.join(target, 'konto.json'));
-    if (fs.existsSync(vault.dataFile)) fs.copyFileSync(vault.dataFile, path.join(target, 'daten.enc'));
+    fs.copyFileSync(data.keyFile, path.join(target, 'schluessel.dpapi'));
+    if (fs.existsSync(data.dataFile)) fs.copyFileSync(data.dataFile, path.join(target, 'daten.enc'));
     fs.writeFileSync(path.join(target, 'LIESMICH.txt'),
       'Verschlüsselte Sicherung von TransOil (' + stamp + ').\r\n\r\n' +
-      'Wiederherstellen: TransOil beenden, beide Dateien (konto.json, daten.enc) in den Ordner\r\n' +
-      DATA_DIR + '\r\nkopieren und TransOil neu starten. Anmeldung mit dem Passwort, das zum Zeitpunkt der Sicherung galt.\r\n');
+      'Wiederherstellen: TransOil beenden, beide Dateien (schluessel.dpapi, daten.enc) in den Ordner\r\n' +
+      DATA_DIR + '\r\nkopieren und TransOil neu starten.\r\n' +
+      'Der Schlüssel ist an das Windows-Benutzerkonto dieses PCs gebunden: die Sicherung lässt sich nur dort wiederherstellen.\r\n');
     dialog.showMessageBox(mainWin, { type: 'info', title: 'TransOil', message: 'Sicherung gespeichert.', detail: target });
   }
 
   function about() {
     dialog.showMessageBox(mainWin || undefined, {
       type: 'info', title: 'Über TransOil', message: 'TransOil Desktop ' + app.getVersion(),
-      detail: 'Angemeldet: ' + (vault && vault.userName() ? vault.userName() : '–') +
+      detail: 'Angemeldet: ' + (currentUser ? currentUser.fullName + ' (' + currentUser.name + ')' : '–') +
         '\nDaten verschlüsselt gespeichert (AES-256-GCM) in:\n' + DATA_DIR,
     });
   }
@@ -329,20 +434,21 @@ function start() {
 
   ipcMain.on('ui:action', (e, action) => {
     const url = e.senderFrame && e.senderFrame.url;
-    if (!isAppUrl(url) || !vault || !vault.isUnlocked() || pending.mustSetPassword) return;
+    if (!isAppUrl(url) || !ready()) return;
     uiAction(String(action), BrowserWindow.fromWebContents(e.sender));
   });
 
   // ---------- Speicher (statt localStorage) ----------
   const fromContent = (e) => isContentUrl(e.senderFrame && e.senderFrame.url);
-  const ready = () => vault && vault.isUnlocked() && !pending.mustSetPassword;
 
-  ipcMain.on('store:load', (e) => { e.returnValue = fromContent(e) && ready() ? vault.getAll() : {}; });
+  ipcMain.on('store:load', (e) => { e.returnValue = fromContent(e) && ready() ? data.getAll() : {}; });
   ipcMain.on('store:set', (e, k, v) => {
-    if (fromContent(e) && ready() && typeof k === 'string' && typeof v === 'string' && v.length <= MAX_VALUE) vault.set(k, v);
+    if (fromContent(e) && ready() && typeof k === 'string' && typeof v === 'string' && v.length <= MAX_VALUE) data.set(k, v);
   });
-  ipcMain.on('store:remove', (e, k) => { if (fromContent(e) && ready() && typeof k === 'string') vault.remove(k); });
-  ipcMain.on('store:clear', (e) => { if (fromContent(e) && ready()) vault.clear(); });
+  ipcMain.on('store:remove', (e, k) => { if (fromContent(e) && ready() && typeof k === 'string') data.remove(k); });
+  ipcMain.on('store:clear', (e) => { if (fromContent(e) && ready()) data.clear(); });
+  // Angemeldeter Nutzer (für den Namen auf Rechnungen)
+  ipcMain.on('user:get', (e) => { e.returnValue = fromContent(e) && ready() ? { name: currentUser.name, fullName: currentUser.fullName } : null; });
 
   // ---------- Anmeldung ----------
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -350,7 +456,8 @@ function start() {
 
   function handle(name, fn) {
     ipcMain.handle('auth:' + name, async (e, ...args) => {
-      if (!isAuthUrl(e.senderFrame && e.senderFrame.url)) return { ok: false, error: 'Nicht erlaubt.' };
+      const u = e.senderFrame && e.senderFrame.url;
+      if (!isAuthUrl(u) || isInvoiceUrl(u)) return { ok: false, error: 'Nicht erlaubt.' };
       try { return await fn(e, ...args); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
     });
   }
@@ -369,67 +476,118 @@ function start() {
     if (w && w === loginWin) { loginWin = null; w.close(); }
   }
 
-  handle('status', async (e) => ({
-    ok: true,
-    exists: vault.exists(),
-    user: vault.userName(),
-    unlocked: vault.isUnlocked(),
-    mustSetPassword: pending.mustSetPassword,
-    recoveryCode: pending.recoveryCode,
-    recoveryType: config.recovery.type,
-    helloAvailable: hello.available(),
-    helloEnrolled: !!vault.helloInfo(),
-    minLength: config.minPasswordLength,
-    version: app.getVersion(),
-    dataDir: vault.isUnlocked() ? DATA_DIR : '',
-  }));
+  // Genehmigungspasswort und Notfall-Passwort stehen nicht im Programm, nur Hashes/Schlüssel.
+  async function approvalOk(input) {
+    const h = await scrypt(String(input || ''), Buffer.from(config.approval.salt, 'utf8'));
+    const want = Buffer.from(config.approval.hash, 'base64');
+    return h.length === want.length && crypto.timingSafeEqual(h, want);
+  }
+  async function fallbackOk(input) {
+    const got = Buffer.from(await fallbackPublicKey(String(input || '')), 'base64');
+    const want = Buffer.from(config.recovery.publicKey, 'base64');
+    return got.length === want.length && crypto.timingSafeEqual(got, want);
+  }
 
-  handle('setup', async (e, user, pw) => {
-    user = str(user).trim(); pw = str(pw);
-    if (vault.exists()) throw new Error('Auf diesem PC ist bereits ein Konto eingerichtet.');
-    if (!user) throw new Error('Bitte einen Namen eingeben.');
-    checkNewPassword(pw);
-    const r = await vault.create(user, pw);
-    pending.recoveryCode = r.recoveryCode;
-    return { ok: true, recoveryCode: r.recoveryCode, helloAvailable: hello.available() };
+  const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
+  const writeJson = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o)); };
+
+  // Daten aus Version 1.0/1.1 (ein Konto pro PC) übernehmen
+  function legacyVault() {
+    if (!fs.existsSync(path.join(LEGACY_DIR, 'konto.json'))) return null;
+    try { return new Vault(LEGACY_DIR, { recovery: config.recovery }); } catch (e) { return null; }
+  }
+  async function tryLegacy(secretsToTry) {
+    const lv = legacyVault();
+    if (!lv) return true;
+    for (const s of secretsToTry.filter(Boolean)) {
+      for (const how of ['unlockWithPassword', 'unlockWithRecovery']) {
+        try {
+          await lv[how](s);
+          data.importAll(lv.getAll(), false);
+          lv.lock();
+          const d = new Date().toISOString().slice(0, 10);
+          try { fs.renameSync(LEGACY_DIR, LEGACY_DIR + '-uebernommen-' + d); } catch (e) { /* egal */ }
+          return true;
+        } catch (e) { /* nächster Versuch */ }
+      }
+    }
+    return false;
+  }
+
+  async function finishLogin(e, user, secretsToTry) {
+    try { data.open(); } catch (err) {
+      throw new Error('Die Daten auf diesem PC konnten nicht geöffnet werden: ' + err.message);
+    }
+    currentUser = user;
+    writeJson(LAST_FILE, { user: user.name });
+    pendingLegacy = !(await tryLegacy(secretsToTry));
+    if (pendingLegacy) return { ok: true, legacy: true };
+    enterApp(e);
+    return { ok: true };
+  }
+
+  handle('status', async () => {
+    const h = readJson(HELLO_FILE);
+    const last = readJson(LAST_FILE);
+    return {
+      ok: true,
+      configured: store.configured(),
+      lastUser: last && last.user ? last.user : '',
+      loggedIn: ready(),
+      user: currentUser ? currentUser.name : '',
+      fullName: currentUser ? currentUser.fullName : '',
+      legacyPending: pendingLegacy,
+      helloAvailable: hello.available(),
+      helloUser: h && h.user ? h.user : '',
+      minLength: config.minPasswordLength,
+      version: app.getVersion(),
+      dataDir: ready() ? DATA_DIR : '',
+    };
   });
 
-  handle('login', async (e, pw) => {
+  handle('login', async (e, name, pw) => {
     await throttle();
-    try { await vault.unlockWithPassword(str(pw)); } catch (err) {
-      failed++;
-      throw new Error('Passwort falsch.');
+    let user;
+    try { user = await store.verify(str(name), str(pw)); } catch (err) {
+      if (err.code === 'wrong') failed++;
+      throw err;
     }
     failed = 0;
-    const code = await vault.syncRecoveryType();
-    if (code) { pending.recoveryCode = code; return { ok: true, recoveryCode: code }; }
+    return finishLogin(e, user, [str(pw)]);
+  });
+
+  handle('createUser', async (e, name, fullName, pw, approval) => {
+    await throttle();
+    if (!(await approvalOk(str(approval)))) { failed++; throw new Error('Login-Genehmigungspasswort falsch.'); }
+    failed = 0;
+    checkNewPassword(str(pw));
+    const u = await store.addUser(str(name), str(fullName), str(pw));
+    return { ok: true, name: u.name };
+  });
+
+  handle('recover', async (e, name, fallback, newPw) => {
+    await throttle();
+    if (!(await fallbackOk(str(fallback)))) { failed++; throw new Error('Notfall-Passwort falsch.'); }
+    failed = 0;
+    checkNewPassword(str(newPw));
+    await store.setPassword(str(name), str(newPw));
+    const user = await store.exists(str(name));
+    return finishLogin(e, user, [str(fallback)]);
+  });
+
+  handle('legacyImport', async (e, secret) => {
+    if (!currentUser || !pendingLegacy) throw new Error('Nicht erlaubt.');
+    await throttle();
+    if (!(await tryLegacy([str(secret)]))) { failed++; throw new Error('Passwort passt nicht zu den alten Daten.'); }
+    failed = 0;
+    pendingLegacy = false;
     enterApp(e);
     return { ok: true };
   });
 
-  handle('recover', async (e, secret) => {
-    await throttle();
-    try { await vault.unlockWithRecovery(str(secret)); } catch (err) {
-      failed++;
-      throw new Error(config.recovery.type === 'code' ? 'Wiederherstellungscode falsch.' : 'Notfall-Passwort falsch.');
-    }
-    failed = 0;
-    pending.mustSetPassword = true;
-    return { ok: true };
-  });
-
-  handle('setNewPassword', async (e, pw) => {
-    pw = str(pw);
-    if (!vault.isUnlocked() || !pending.mustSetPassword) throw new Error('Nicht erlaubt.');
-    checkNewPassword(pw);
-    await vault.setPassword(pw);
-    pending.mustSetPassword = false;
-    // Ein benutzter Wiederherstellungscode wird ersetzt.
-    if (config.recovery.type === 'code') {
-      pending.recoveryCode = await vault.renewRecovery();
-      return { ok: true, recoveryCode: pending.recoveryCode };
-    }
-    await vault.syncRecoveryType();
+  handle('legacySkip', async (e) => {
+    if (!currentUser || !pendingLegacy) throw new Error('Nicht erlaubt.');
+    pendingLegacy = false;
     enterApp(e);
     return { ok: true };
   });
@@ -437,45 +595,42 @@ function start() {
   handle('changePassword', async (e, oldPw, newPw) => {
     if (!ready()) throw new Error('Gesperrt.');
     await throttle();
-    if (!(await vault.verifyPassword(str(oldPw)))) { failed++; throw new Error('Bisheriges Passwort falsch.'); }
+    try { await store.verify(currentUser.name, str(oldPw)); } catch (err) {
+      if (err.code === 'wrong') { failed++; throw new Error('Bisheriges Passwort falsch.'); }
+      throw err;
+    }
     failed = 0;
     checkNewPassword(str(newPw));
-    await vault.setPassword(str(newPw));
+    await store.setPassword(currentUser.name, str(newPw));
     return { ok: true };
-  });
-
-  handle('renewRecovery', async (e, pw) => {
-    if (!ready()) throw new Error('Gesperrt.');
-    if (config.recovery.type !== 'code') throw new Error('Nicht verfügbar.');
-    await throttle();
-    if (!(await vault.verifyPassword(str(pw)))) { failed++; throw new Error('Passwort falsch.'); }
-    failed = 0;
-    return { ok: true, recoveryCode: await vault.renewRecovery() };
   });
 
   handle('helloLogin', async (e) => {
-    try { await hello.unlock(vault, safeStorage); } catch (err) { throw new Error(hello.friendlyError(err)); }
+    const h = readJson(HELLO_FILE);
+    if (!h || !h.user) throw new Error('Windows Hello ist nicht eingerichtet.');
+    try { await hello.verify(h.accountId, Buffer.from(h.pub, 'base64')); } catch (err) { throw new Error(hello.friendlyError(err)); }
+    const user = await store.exists(h.user); // Nutzer muss im Login-Speicher noch existieren
+    if (!user) throw new Error('Diesen Nutzer gibt es nicht mehr.');
     failed = 0;
-    enterApp(e);
-    return { ok: true };
+    return finishLogin(e, user, []);
   });
 
   handle('helloEnable', async () => {
-    if (!vault.isUnlocked()) throw new Error('Gesperrt.');
-    try { await hello.enroll(vault, safeStorage); } catch (err) { throw new Error(hello.friendlyError(err)); }
+    if (!ready()) throw new Error('Gesperrt.');
+    const old = readJson(HELLO_FILE);
+    const accountId = 'TransOil-Desktop-' + crypto.randomBytes(6).toString('hex');
+    let pub;
+    try { pub = await hello.enroll(accountId); } catch (err) { throw new Error(hello.friendlyError(err)); }
+    writeJson(HELLO_FILE, { user: currentUser.name, accountId, pub: pub.toString('base64') });
+    if (old && old.accountId) await hello.remove(old.accountId);
     return { ok: true };
   });
 
   handle('helloDisable', async () => {
-    if (!vault.isUnlocked()) throw new Error('Gesperrt.');
-    await hello.disable(vault);
-    return { ok: true };
-  });
-
-  handle('finish', async (e) => {
-    if (!vault.isUnlocked() || pending.mustSetPassword) throw new Error('Nicht erlaubt.');
-    pending.recoveryCode = null;
-    enterApp(e);
+    if (!ready()) throw new Error('Gesperrt.');
+    const old = readJson(HELLO_FILE);
+    try { fs.unlinkSync(HELLO_FILE); } catch (e) { /* egal */ }
+    if (old && old.accountId) await hello.remove(old.accountId);
     return { ok: true };
   });
 
@@ -492,22 +647,28 @@ function start() {
   });
 
   app.on('window-all-closed', () => { if (!locking) app.quit(); });
-  app.on('before-quit', () => { if (vault) vault.flush(); });
-  app.on('will-quit', () => { if (vault) vault.lock(); });
+  app.on('before-quit', () => { if (data) data.flush(); });
+  app.on('will-quit', () => { if (data) data.lock(); });
 
   app.on('web-contents-created', (ev, wc) => {
     wc.on('will-attach-webview', (e) => e.preventDefault());
   });
 
   app.whenReady().then(() => {
-    try {
-      vault = new Vault(DATA_DIR, { recovery: config.recovery });
-    } catch (err) {
-      dialog.showErrorBox('TransOil', 'Die Kontodaten konnten nicht gelesen werden.\n\n' + err.message + '\n\nOrdner: ' + DATA_DIR);
-      app.quit();
-      return;
+    // Unter Windows schützt DPAPI den Datenschlüssel. Nur zum Entwickeln unter Linux ohne Schlüsselbund:
+    if (process.platform === 'linux' && !app.isPackaged && !safeStorage.isEncryptionAvailable() && safeStorage.setUsePlainTextEncryption) {
+      safeStorage.setUsePlainTextEncryption(true);
     }
+    data = new DataVault(DATA_DIR, {
+      encrypt: (buf) => safeStorage.encryptString(buf.toString('base64')),
+      decrypt: (buf) => Buffer.from(safeStorage.decryptString(buf), 'base64'),
+    });
+    const sec = secrets.load(!app.isPackaged);
     const ses = session.fromPartition(PARTITION);
+    store = new LoginStore({
+      ...config.logins, token: sec.token, fileKey: sec.fileKey, apiBase: sec.apiBase,
+      fetch: (url, opts) => ses.fetch(url, { ...opts, cache: 'no-store', bypassCustomProtocolHandlers: true }),
+    });
     registerProtocol(ses);
     ses.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
     Menu.setApplicationMenu(null);

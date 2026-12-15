@@ -43,154 +43,129 @@
     return h('form', { on: { submit: (e) => { e.preventDefault(); onSubmit(e); } } }, ...kids);
   }
 
-  // ---------- Erstes Einrichten ----------
-  function setupView() {
-    const m = msgEl();
-    const btn = h('button', { class: 'btn', type: 'submit' }, 'Konto anlegen');
+  const link = (text, fn) => h('button', { class: 'link', type: 'button', on: { click: fn } }, text);
+
+  function notConfigured() {
     render(
-      h('h1', {}, 'Willkommen bei TransOil'),
-      h('p', {}, 'Auf diesem PC wird genau ein Konto eingerichtet. Danach ist das Programm nur mit diesem Passwort zugänglich, alle Daten werden verschlüsselt gespeichert.'),
-      form(async () => {
-        if (val('pw1') !== val('pw2')) return setMsg(m, 'Die Passwörter stimmen nicht überein.');
-        await busy(btn, async () => {
-          const r = await api.setup(val('name'), val('pw1'));
-          if (!r.ok) return setMsg(m, r.error);
-          st = await api.status();
-          if (r.recoveryCode) codeView(r.recoveryCode, () => afterSetup());
-          else afterSetup();
-        });
-      },
-      h('label', { for: 'name' }, 'Name'),
-      h('input', { id: 'name', type: 'text', autocomplete: 'name', maxlength: '60' }),
-      ...pwField('pw1', 'Passwort (mindestens ' + st.minLength + ' Zeichen)', 'new-password'),
-      ...pwField('pw2', 'Passwort wiederholen', 'new-password'),
-      btn, m),
-    );
-  }
-
-  function afterSetup() {
-    if (st.helloAvailable) helloOfferView(); else finish();
-  }
-
-  async function finish() {
-    const r = await api.finish();
-    if (r && !r.ok) render(h('p', { class: 'msg error' }, r.error));
-  }
-
-  // ---------- Wiederherstellungscode anzeigen (nur im Code-Modus) ----------
-  function codeView(code, next) {
-    const btn = h('button', { class: 'btn', type: 'button', disabled: true, on: { click: next } }, 'Weiter');
-    const cb = h('input', { type: 'checkbox', id: 'ok', on: { change: () => { btn.disabled = !cb.checked; } } });
-    const copy = h('button', { class: 'btn alt', type: 'button', on: { click: async () => {
-      try { await navigator.clipboard.writeText(code); copy.textContent = 'Kopiert ✓'; } catch (e) { copy.textContent = 'Kopieren nicht möglich'; }
-    } } }, 'Code kopieren');
-    render(
-      h('h1', {}, 'Ihr Wiederherstellungscode'),
-      h('p', {}, 'Falls Sie Ihr Passwort vergessen, kommen Sie nur mit diesem Code wieder an Ihre Daten. Bitte aufschreiben und sicher aufbewahren. Er wird nur jetzt angezeigt.'),
-      h('div', { class: 'code' }, code),
-      copy,
-      h('label', { class: 'check' }, cb, 'Ich habe den Code sicher notiert.'),
-      btn,
-    );
-  }
-
-  // ---------- Windows Hello anbieten ----------
-  function helloOfferView() {
-    const m = msgEl();
-    const yes = h('button', { class: 'btn', type: 'button', on: { click: () => busy(yes, async () => {
-      setMsg(m, 'Bitte im Windows-Hello-Fenster bestätigen …', true);
-      const r = await api.helloEnable();
-      if (!r.ok) return setMsg(m, r.error);
-      setMsg(m, 'Windows Hello ist eingerichtet.', true);
-      setTimeout(finish, 600);
-    }) } }, h('span', { class: 'ico' }, '☺'), 'Windows Hello einrichten');
-    render(
-      h('h1', {}, 'Schneller anmelden?'),
-      h('p', {}, 'Dieser PC unterstützt Windows Hello. Sie können sich dann auch mit Fingerabdruck, Gesichtserkennung oder Windows-PIN anmelden. Das Passwort funktioniert weiterhin.'),
-      yes,
-      h('button', { class: 'btn alt', type: 'button', on: { click: finish } }, 'Später'),
-      m,
+      h('h1', {}, 'Login-Speicher nicht eingerichtet'),
+      h('p', {}, 'Diese Version des Programms hat keinen Zugang zum Login-Speicher. Bitte die aktuelle Version installieren.'),
     );
   }
 
   // ---------- Anmelden ----------
-  function loginView(note) {
+  function loginView(note, name) {
+    if (!st.configured) return notConfigured();
     const m = msgEl();
     const btn = h('button', { class: 'btn', type: 'submit' }, 'Anmelden');
-    const initial = (st.user || '?').trim().charAt(0).toUpperCase();
     const nodes = [
-      h('div', { class: 'user' }, h('div', { class: 'avatar' }, initial), h('div', {}, h('h1', {}, st.user || 'Anmeldung'), h('p', { class: 'small', style: false }, 'Bitte anmelden'))),
+      h('h1', {}, 'Anmelden'),
+      h('p', { class: 'small' }, 'Mit Ihrem TransOil-Login.'),
       form(async () => {
         await busy(btn, async () => {
-          const r = await api.login(val('pw'));
+          const r = await api.login(val('user'), val('pw'));
           if (!r.ok) { setMsg(m, r.error); const f = document.getElementById('pw'); if (f) { f.value = ''; f.focus(); } return; }
-          if (r.recoveryCode) { st = await api.status(); codeView(r.recoveryCode, finish); }
+          if (r.legacy) legacyView();
         });
-      }, ...pwField('pw', 'Passwort'), btn),
+      },
+      h('label', { for: 'user' }, 'Nutzername'),
+      h('input', { id: 'user', type: 'text', autocomplete: 'username', value: name || st.lastUser || '', spellcheck: 'false' }),
+      ...pwField('pw', 'Passwort'), btn),
     ];
-    if (st.helloEnrolled) {
+    if (st.helloUser) {
       const hb = h('button', { class: 'btn alt', type: 'button', on: { click: () => busy(hb, async () => {
         setMsg(m, 'Bitte im Windows-Hello-Fenster bestätigen …', true);
         const r = await api.helloLogin();
-        if (!r.ok) setMsg(m, r.error);
-      }) } }, h('span', { class: 'ico' }, '☺'), 'Mit Windows Hello anmelden');
+        if (!r.ok) return setMsg(m, r.error);
+        setMsg(m, '');
+        if (r.legacy) legacyView();
+      }) } }, h('span', { class: 'ico' }, '☺'), 'Windows Hello (' + st.helloUser + ')');
       nodes.push(hb);
     }
-    nodes.push(m, h('button', { class: 'link', type: 'button', on: { click: recoverView } }, 'Passwort vergessen?'));
+    nodes.push(m, h('div', { class: 'links' }, link('Login anlegen', createView), link('Passwort vergessen?', recoverView)));
     render(...nodes);
+    // Fokus aufs Passwort, wenn der Name schon da ist
+    if (val('user')) document.getElementById('pw').focus();
     if (note) setMsg(m, note, true);
+  }
+
+  // ---------- Login anlegen ----------
+  function createView() {
+    const m = msgEl();
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Login anlegen');
+    render(
+      h('h1', {}, 'Login anlegen'),
+      h('p', { class: 'small' }, 'Neue Nutzer brauchen das Login-Genehmigungspasswort.'),
+      form(async () => {
+        if (val('pw1') !== val('pw2')) return setMsg(m, 'Die Passwörter stimmen nicht überein.');
+        await busy(btn, async () => {
+          const r = await api.createUser(val('user'), val('full'), val('pw1'), val('appr'));
+          if (!r.ok) return setMsg(m, r.error);
+          loginView('Login „' + r.name + '“ angelegt. Jetzt anmelden.', r.name);
+        });
+      },
+      h('label', { for: 'full' }, 'Vor- und Nachname (steht auf den Rechnungen)'),
+      h('input', { id: 'full', type: 'text', autocomplete: 'name', maxlength: '80' }),
+      h('label', { for: 'user' }, 'Nutzername'),
+      h('input', { id: 'user', type: 'text', autocomplete: 'off', maxlength: '40', spellcheck: 'false' }),
+      ...pwField('pw1', 'Passwort (mindestens ' + st.minLength + ' Zeichen)', 'new-password'),
+      ...pwField('pw2', 'Passwort wiederholen', 'new-password'),
+      h('div', { class: 'sep' }),
+      ...pwField('appr', 'Login-Genehmigungspasswort', 'off'),
+      btn, m),
+      link('Zurück zur Anmeldung', () => loginView()),
+    );
   }
 
   // ---------- Passwort vergessen ----------
   function recoverView() {
     const m = msgEl();
-    const isCode = st.recoveryType === 'code';
-    const btn = h('button', { class: 'btn', type: 'submit' }, 'Weiter');
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Neues Passwort speichern');
     render(
       h('h1', {}, 'Passwort vergessen'),
-      h('p', {}, isCode ? 'Geben Sie Ihren Wiederherstellungscode ein. Danach legen Sie ein neues Passwort fest.'
-        : 'Geben Sie das Notfall-Passwort ein. Danach legen Sie ein neues Passwort fest.'),
+      h('p', { class: 'small' }, 'Mit dem Notfall-Passwort ein neues Passwort für Ihren Login festlegen.'),
       form(async () => {
+        if (val('pw1') !== val('pw2')) return setMsg(m, 'Die neuen Passwörter stimmen nicht überein.');
         await busy(btn, async () => {
-          const r = await api.recover(val('rec'));
+          const r = await api.recover(val('user'), val('rec'), val('pw1'));
           if (!r.ok) return setMsg(m, r.error);
-          newPasswordView();
+          if (r.legacy) legacyView();
         });
       },
-      h('label', { for: 'rec' }, isCode ? 'Wiederherstellungscode' : 'Notfall-Passwort'),
-      h('input', { id: 'rec', type: isCode ? 'text' : 'password', autocomplete: 'off', spellcheck: 'false' }),
-      btn, m),
-      h('button', { class: 'link', type: 'button', on: { click: () => loginView() } }, 'Zurück zur Anmeldung'),
-    );
-  }
-
-  function newPasswordView() {
-    const m = msgEl();
-    const btn = h('button', { class: 'btn', type: 'submit' }, 'Passwort speichern');
-    render(
-      h('h1', {}, 'Neues Passwort festlegen'),
-      h('p', {}, 'Bitte ein neues Passwort wählen. Ab jetzt gilt nur noch dieses.'),
-      form(async () => {
-        if (val('pw1') !== val('pw2')) return setMsg(m, 'Die Passwörter stimmen nicht überein.');
-        await busy(btn, async () => {
-          const r = await api.setNewPassword(val('pw1'));
-          if (!r.ok) return setMsg(m, r.error);
-          if (r.recoveryCode) codeView(r.recoveryCode, finish);
-        });
-      },
+      h('label', { for: 'user' }, 'Nutzername'),
+      h('input', { id: 'user', type: 'text', autocomplete: 'username', value: st.lastUser || '', spellcheck: 'false' }),
+      ...pwField('rec', 'Notfall-Passwort', 'off'),
       ...pwField('pw1', 'Neues Passwort (mindestens ' + st.minLength + ' Zeichen)', 'new-password'),
       ...pwField('pw2', 'Neues Passwort wiederholen', 'new-password'),
       btn, m),
+      link('Zurück zur Anmeldung', () => loginView()),
+    );
+  }
+
+  // ---------- Daten aus der Vorversion ----------
+  function legacyView() {
+    const m = msgEl();
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Daten übernehmen');
+    render(
+      h('h1', {}, 'Daten aus der Vorversion'),
+      h('p', {}, 'Auf diesem PC liegen noch Daten aus der ersten Version (z. B. Lager-Buchungen). Zum Übernehmen bitte das damalige Passwort oder das Notfall-Passwort eingeben.'),
+      form(async () => {
+        await busy(btn, async () => {
+          const r = await api.legacyImport(val('old'));
+          if (!r.ok) setMsg(m, r.error);
+        });
+      }, ...pwField('old', 'Damaliges Passwort oder Notfall-Passwort', 'off'), btn, m),
+      link('Später', async () => { const r = await api.legacySkip(); if (!r.ok) setMsg(m, r.error); }),
     );
   }
 
   // ---------- Konto-Einstellungen (aus dem Menü) ----------
   function kontoView() {
-    const m1 = msgEl(), m2 = msgEl(), m3 = msgEl();
+    const m1 = msgEl(), m2 = msgEl();
+    const helloMine = !!st.helloUser && st.helloUser.toLowerCase() === String(st.user).toLowerCase();
     const save = h('button', { class: 'btn', type: 'submit' }, 'Passwort ändern');
     const nodes = [
-      h('h1', {}, 'Konto: ' + (st.user || '')),
-      h('p', { class: 'small' }, 'Alle Daten liegen verschlüsselt auf diesem PC.'),
+      h('h1', {}, st.fullName || st.user || 'Konto'),
+      h('p', { class: 'small' }, 'Angemeldet als ' + st.user + '. Das Passwort gilt auf allen PCs.'),
       form(async () => {
         if (val('n1') !== val('n2')) return setMsg(m1, 'Die neuen Passwörter stimmen nicht überein.');
         await busy(save, async () => {
@@ -205,11 +180,11 @@
       ...pwField('n2', 'Neues Passwort wiederholen', 'new-password'),
       save, m1),
       h('div', { class: 'sep' }),
-      h('h1', {}, 'Windows Hello', h('span', { class: 'badge' + (st.helloEnrolled ? ' on' : '') }, st.helloEnrolled ? 'aktiv' : 'aus')),
+      h('h1', {}, 'Windows Hello', h('span', { class: 'badge' + (helloMine ? ' on' : '') }, helloMine ? 'aktiv' : 'aus')),
     ];
-    if (!st.helloAvailable && !st.helloEnrolled) {
+    if (!st.helloAvailable && !helloMine) {
       nodes.push(h('p', { class: 'small' }, 'Auf diesem Gerät ist Windows Hello (Fingerabdruck, Gesicht oder PIN) nicht eingerichtet. Das geht in den Windows-Einstellungen unter Konten › Anmeldeoptionen.'));
-    } else if (st.helloEnrolled) {
+    } else if (helloMine) {
       const off = h('button', { class: 'btn alt', type: 'button', on: { click: () => busy(off, async () => {
         const r = await api.helloDisable();
         if (!r.ok) return setMsg(m2, r.error);
@@ -223,19 +198,8 @@
         if (!r.ok) return setMsg(m2, r.error);
         st = await api.status(); kontoView();
       }) } }, 'Windows Hello einschalten');
-      nodes.push(h('p', { class: 'small' }, 'Zusätzlich zum Passwort mit Fingerabdruck, Gesicht oder Windows-PIN anmelden.'), on, m2);
-    }
-    if (st.recoveryType === 'code') {
-      const renew = h('button', { class: 'btn alt', type: 'submit' }, 'Neuen Wiederherstellungscode erzeugen');
-      nodes.push(h('div', { class: 'sep' }), h('h1', {}, 'Wiederherstellungscode'),
-        h('p', { class: 'small' }, 'Der alte Code wird dabei ungültig.'),
-        form(async () => {
-          await busy(renew, async () => {
-            const r = await api.renewRecovery(val('rpw'));
-            if (!r.ok) return setMsg(m3, r.error);
-            codeView(r.recoveryCode, () => kontoView());
-          });
-        }, ...pwField('rpw', 'Passwort zur Bestätigung'), renew, m3));
+      nodes.push(h('p', { class: 'small' }, 'An diesem PC zusätzlich mit Fingerabdruck, Gesicht oder Windows-PIN anmelden.' +
+        (st.helloUser ? ' (Ersetzt Windows Hello von ' + st.helloUser + '.)' : '')), on, m2);
     }
     nodes.push(h('button', { class: 'link', type: 'button', on: { click: () => api.close() } }, 'Schließen'));
     nodes.push(h('div', { class: 'foot' }, 'TransOil ' + st.version + ' · Daten verschlüsselt in ' + st.dataDir));
@@ -246,11 +210,10 @@
     st = await api.status();
     if (konto) {
       document.title = 'Konto – TransOil';
-      if (st.unlocked) kontoView(); else api.close();
+      if (st.loggedIn) kontoView(); else api.close();
       return;
     }
-    if (!st.exists) setupView();
-    else if (st.unlocked && st.mustSetPassword) newPasswordView();
+    if (st.legacyPending) legacyView();
     else loginView();
   }
 

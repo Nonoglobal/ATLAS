@@ -5,13 +5,20 @@ als eigenständiges Windows-Programm mit Installer (`TransOil-Setup-x.y.z.exe`).
 
 ## Herunterladen
 
-Jede Änderung auf `main` baut automatisch einen neuen Installer:
-
-- **Releases** des Repos → `TransOil für Windows x.y.z` → `TransOil-Setup-x.y.z.exe`
-- oder unter **Actions → Windows-Programm bauen →** letzter Lauf → *TransOil-Windows-Installer*
+Jede Änderung baut automatisch einen neuen Installer. Weil die EXE den Zugang zum Login-Speicher enthält,
+wird sie **nicht öffentlich** veröffentlicht, sondern nur als privater Release-Entwurf
+(Repo → Releases → Entwurf „TransOil für Windows x.y.z“, nur für Repo-Mitglieder sichtbar).
 
 Windows zeigt beim ersten Start evtl. „Der Computer wurde durch Windows geschützt“, weil der Installer
 nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
+
+## Einrichtung (einmalig)
+
+Unter *Settings → Secrets and variables → Actions* des Repos zwei Secrets anlegen:
+
+- `LOGIN_REPO_TOKEN`: Fine-grained Personal Access Token, nur für dieses Repo, Berechtigung *Contents: Read and write*.
+- `LOGIN_FILE_KEY`: beliebige lange Zufallszeichenfolge (mind. 16 Zeichen). Verschlüsselt die Login-Datei.
+  **Nicht mehr ändern**, sonst kann die vorhandene Login-Datei nicht mehr gelesen werden.
 
 ## Was das Programm macht
 
@@ -21,13 +28,21 @@ nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
   für die Bereiche, Strg+Umschalt+H Startseite, Strg+Umschalt+A Ablage, Strg+L Sperren, Strg+P Drucken,
   F11 Vollbild, Strg+Plus/Minus/0 Zoom.
 - **Ablage als zweites Fenster**: öffnet sich auf dem zweiten Bildschirm, wenn einer angeschlossen ist.
-- **Anmeldung**: Beim ersten Start wird genau ein Konto (Name + Passwort) für diesen PC angelegt.
-  Danach geht das Programm nur mit dem Passwort auf.
-- **Passwort vergessen**: Mit dem festen Notfall-Passwort kommt man hinein und legt sofort ein neues Passwort fest.
+- **Anmeldung mit Nutzername und Passwort**: Mehrere Nutzer. Die Login-Daten liegen verschlüsselt in
+  `logins/logins.enc` in diesem Repo (nicht auf dem PC); die EXE ruft sie beim Anmelden ab.
+  Passwörter stehen nur als scrypt-Hash darin. Ohne Internet ist keine Anmeldung möglich.
+- **Login anlegen**: Vor- und Nachname (steht auf Rechnungen), Nutzername, Passwort und das
+  Login-Genehmigungspasswort (im Programm nur als Hash hinterlegt).
+- **Passwort vergessen**: Nutzername + festes Notfall-Passwort + neues Passwort.
+- **Rechnung drucken**: In Diesel- und Heizöl-Kalkulation oben rechts das Drucker-Symbol. Öffnet eine
+  A4-Rechnung (Logo, TRANS-OIL, Name des angemeldeten Nutzers, Liefertag) mit Kunde, Menge, Preis, USt.
+  Drucken oder als PDF speichern. Firmendaten werden gespeichert, Rechnungsnummern laufen pro Jahr hoch.
 - **Windows Hello** (Fingerabdruck, Gesicht, Windows-PIN): wird angeboten, wenn der PC das unterstützt.
-  Einschalten/Ausschalten unter das Konto-Symbol oben rechts.
+  Einschalten/Ausschalten über das Konto-Symbol oben rechts.
 - **Verschlüsselte Daten**: Alles, was die Seiten speichern (z. B. Heizöl-Lager-Buchungen), liegt
-  verschlüsselt (AES-256-GCM) in `%APPDATA%\TransOil\tresor\` (`konto.json`, `daten.enc`).
+  verschlüsselt (AES-256-GCM) in `%APPDATA%\TransOil\daten\daten.enc`. Der Schlüssel dazu
+  (`schluessel.dpapi`) ist mit Windows-DPAPI an das Windows-Benutzerkonto gebunden; alle TransOil-Nutzer
+  an diesem PC sehen dieselben Daten. Daten aus Version 1.x (`tresor\`) werden beim ersten Anmelden übernommen.
   Das Sicherungs-Symbol oben rechts kopiert beides in einen Ordner nach Wahl.
 
 ## Technik
@@ -38,9 +53,9 @@ nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
 - `localStorage` der Seiten wird im Programm durch einen verschlüsselten Speicher ersetzt
   (`ui/shim.js` → `preload.js` → `main.js` → `lib/vault.js`). Der Browser-Speicher von Electron
   liegt nur im Arbeitsspeicher.
-- Schlüssel: zufälliger Datenschlüssel, eingepackt mit scrypt(Passwort); Notfall-Zugang über einen
-  X25519-Schlüssel, der aus dem Notfall-Passwort abgeleitet ist – im Programm steht nur der öffentliche
-  Schlüssel, nicht das Passwort. Windows Hello über `passport-desktop` (Schlüssel im TPM).
+- Logins: `lib/logins.js` (GitHub-Contents-API, AES-256-GCM, scrypt pro Nutzer). Notfall-Passwort und
+  Genehmigungspasswort stehen nicht im Code: geprüft wird gegen einen X25519-Public-Key bzw. einen scrypt-Hash.
+- Windows Hello über `passport-desktop` (Schlüssel im TPM), pro PC für einen Nutzer.
 - Neues Notfall-Passwort festlegen: `node scripts/notfall-schluessel.js`, Ergebnis in `config.js` eintragen.
   Bestehende Konten übernehmen es bei der nächsten Anmeldung.
 

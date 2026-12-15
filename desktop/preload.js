@@ -4,28 +4,38 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const isApp = location.protocol === 'app:' && location.host === 'transoil';
-const isAuthPage = isApp && location.pathname.startsWith('/__app/');
+const isInvoicePage = isApp && location.pathname === '/__app/rechnung.html';
+const isAuthPage = isApp && location.pathname.startsWith('/__app/') && !isInvoicePage;
 
-if (isAuthPage) {
+if (isInvoicePage) {
+  const call = (name, ...args) => ipcRenderer.invoke('inv:' + name, ...args);
+  contextBridge.exposeInMainWorld('transoilInvoice', {
+    init: () => call('init'),
+    saveFirma: (f) => call('saveFirma', f),
+    print: (nr) => call('print', String(nr || '')),
+    pdf: (nr, kunde) => call('pdf', String(nr || ''), String(kunde || '')),
+  });
+} else if (isAuthPage) {
   const call = (name, ...args) => ipcRenderer.invoke('auth:' + name, ...args);
   contextBridge.exposeInMainWorld('transoilAuth', {
     status: () => call('status'),
-    setup: (user, password) => call('setup', user, password),
-    login: (password) => call('login', password),
-    recover: (secret) => call('recover', secret),
-    setNewPassword: (password) => call('setNewPassword', password),
+    login: (name, password) => call('login', name, password),
+    createUser: (name, fullName, password, approval) => call('createUser', name, fullName, password, approval),
+    recover: (name, fallback, newPassword) => call('recover', name, fallback, newPassword),
+    legacyImport: (secret) => call('legacyImport', secret),
+    legacySkip: () => call('legacySkip'),
     changePassword: (oldPassword, newPassword) => call('changePassword', oldPassword, newPassword),
-    renewRecovery: (password) => call('renewRecovery', password),
     helloLogin: () => call('helloLogin'),
     helloEnable: () => call('helloEnable'),
     helloDisable: () => call('helloDisable'),
-    finish: () => call('finish'),
     close: () => call('close'),
   });
 } else if (isApp) {
   contextBridge.exposeInMainWorld('transoilDesktop', {
     isDesktop: true,
     ui: { action: (a) => ipcRenderer.send('ui:action', String(a)) },
+    user: () => ipcRenderer.sendSync('user:get'),
+    invoice: (snap) => ipcRenderer.send('invoice:open', snap),
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),
       set: (k, v) => ipcRenderer.send('store:set', String(k), String(v)),

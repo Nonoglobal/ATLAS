@@ -30,6 +30,7 @@
   // zu einer leicht getönten, unscharfen Leiste.
   var BAR = 36;
   var isAblage = /\/ablage\.html$/.test(location.pathname);
+  var calcKind = /\/dieselkalkulation\.html$/.test(location.pathname) ? 'diesel' : /\/heizoel\.html$/.test(location.pathname) ? 'heizoel' : '';
   var css = ''
     + '#to-bar{position:fixed;top:0;left:0;right:0;height:' + BAR + 'px;z-index:2147483600;pointer-events:none;'
     + '-webkit-app-region:drag;transition:background-color .25s ease,box-shadow .25s ease,backdrop-filter .25s ease}'
@@ -47,6 +48,8 @@
     + '#to-tip{position:fixed;top:' + (BAR + 4) + 'px;z-index:2147483601;pointer-events:none;background:rgba(20,20,20,.92);color:#fff;font:600 12px/1 "Segoe UI",system-ui,sans-serif;padding:7px 9px;border-radius:6px;opacity:0;transform:translateY(-3px);transition:opacity .12s,transform .12s;white-space:nowrap}'
     + '#to-tip.on{opacity:1;transform:none}'
     + '@media print{#to-bar,#to-tip{display:none!important}}'
+    // Hinweise der Webseite, die im Programm nicht stimmen, ausblenden
+    + '.nodata{display:none!important}'
     // Ablage: schwarzer Kopf wird um die Leiste höher, damit die Fensterknöpfe nichts verdecken
     + (isAblage ? '.top{padding-top:' + (BAR + 10) + 'px!important}' : '');
   try {
@@ -59,6 +62,7 @@
     ablage: '<rect x="2.5" y="5" width="11" height="13" rx="2"/><rect x="10.5" y="3" width="11" height="13" rx="2"/>',
     konto: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.5 7.5-5.5s6.2 1.9 7.5 5.5"/>',
     backup: '<path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16"/>',
+    print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>'
   };
   function build() {
@@ -66,27 +70,40 @@
     var bar = document.createElement('div'); bar.id = 'to-bar';
     var hole = document.createElement('div'); hole.className = 'hole'; bar.appendChild(hole);
     var tools = document.createElement('div'); tools.id = 'to-tools';
-    var items = isAblage ? [] : [
+    var items = isAblage ? [] : (calcKind ? [['print', 'Rechnung drucken (A4)'], ['sep']] : []).concat([
       ['home', 'Startseite  (Strg+Umschalt+H)'],
       ['ablage', 'Ablage öffnen  (Strg+Umschalt+A)'],
       ['konto', 'Konto: Passwort und Windows Hello'],
       ['backup', 'Verschlüsselte Sicherung speichern'],
       ['sep'],
       ['lock', 'Sperren  (Strg+L)']
-    ];
+    ]);
     var tip = document.createElement('div'); tip.id = 'to-tip';
+    var tipTimer = null;
+    function showTip(btn, text, ms) {
+      clearTimeout(tipTimer);
+      tip.textContent = text; tip.classList.add('on');
+      var r = btn.getBoundingClientRect();
+      var w = tip.offsetWidth;
+      tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+      if (ms) tipTimer = setTimeout(function () { tip.classList.remove('on'); }, ms);
+    }
     items.forEach(function (it) {
       if (it[0] === 'sep') { var s = document.createElement('span'); s.className = 'sep'; tools.appendChild(s); return; }
       var btn = document.createElement('button');
       btn.type = 'button'; btn.className = it[0]; btn.setAttribute('aria-label', it[1]);
       btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[it[0]] + '</svg>';
-      btn.addEventListener('click', function () { tip.classList.remove('on'); if (b.ui) b.ui.action(it[0]); });
-      btn.addEventListener('mouseenter', function () {
-        tip.textContent = it[1]; tip.classList.add('on');
-        var r = btn.getBoundingClientRect();
-        var w = tip.offsetWidth;
-        tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+      btn.addEventListener('click', function () {
+        tip.classList.remove('on');
+        if (it[0] === 'print') {
+          var snap = window.cmpSnap;
+          if (!snap) { showTip(btn, 'Zuerst „Berechnen“ drücken, dann drucken.', 2600); return; }
+          b.invoice({ kind: calcKind, title: snap.title, inputs: snap.inputs, results: snap.results });
+          return;
+        }
+        if (b.ui) b.ui.action(it[0]);
       });
+      btn.addEventListener('mouseenter', function () { showTip(btn, it[1]); });
       btn.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
       tools.appendChild(btn);
     });

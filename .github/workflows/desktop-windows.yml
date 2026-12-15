@@ -40,6 +40,12 @@ jobs:
       - name: Tests
         run: npm test
 
+      - name: Login-Zugang einsetzen (aus den Secrets)
+        run: node scripts/write-secrets.js
+        env:
+          LOGIN_REPO_TOKEN: ${{ secrets.LOGIN_REPO_TOKEN }}
+          LOGIN_FILE_KEY: ${{ secrets.LOGIN_FILE_KEY }}
+
       - name: EXE bauen
         run: npm run dist:win
         env:
@@ -53,30 +59,23 @@ jobs:
           ls dist/win-unpacked/resources/app.asar.unpacked/node_modules/passport-desktop-win32-x64-msvc/*.node
           ./dist/win-unpacked/TransOil.exe -e "const p=require(process.cwd()+'/dist/win-unpacked/resources/app.asar/node_modules/passport-desktop');console.log('Windows Hello Modul geladen, verfuegbar auf dem Runner:',p.Passport.available())"
 
-      - name: Installer als Download bereitstellen
-        uses: actions/upload-artifact@v4
-        with:
-          name: TransOil-Windows-Installer
-          path: desktop/dist/*.exe
-          if-no-files-found: error
-
       - name: Version lesen
         id: ver
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      # main: öffentliches Release. Pull Requests: privater Entwurf (nur für Repo-Mitglieder sichtbar) zum Testen.
-      - name: Release veröffentlichen
+      # Die EXE enthält den Zugang zum Login-Speicher, darum wird sie nie öffentlich veröffentlicht:
+      # nur als privater Release-Entwurf (sichtbar für Repo-Mitglieder).
+      - name: Privaten Release-Entwurf ablegen
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'pull_request' && format('desktop-test-pr{0}', github.event.pull_request.number) || format('desktop-v{0}', steps.ver.outputs.version) }}
-          draft: ${{ github.event_name == 'pull_request' }}
+          draft: true
           name: ${{ github.event_name == 'pull_request' && format('TEST PR {0} – TransOil für Windows {1}', github.event.pull_request.number, steps.ver.outputs.version) || format('TransOil für Windows {0}', steps.ver.outputs.version) }}
           target_commitish: ${{ github.sha }}
           body: |
-            TransOil als Windows-Programm.
-            Herunterladen: **TransOil-Setup-${{ steps.ver.outputs.version }}.exe** unten bei "Assets", doppelklicken und installieren.
-            Beim ersten Start wird das Konto (Name und Passwort) eingerichtet.
+            TransOil als Windows-Programm (privater Entwurf, nicht öffentlich).
+            Herunterladen: TransOil-Setup-${{ steps.ver.outputs.version }}.exe unten bei "Assets".
           files: desktop/dist/*.exe
           overwrite_files: true

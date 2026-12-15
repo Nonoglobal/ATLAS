@@ -2,11 +2,15 @@
 // Einstellungen des Desktopprogramms.
 module.exports = {
   appName: 'TransOil',
-  // Notfall-Zugang bei vergessenem Passwort:
-  //  'fixed' = festes Notfall-Passwort. Hier steht NICHT das Passwort, sondern nur ein daraus
-  //            abgeleiteter öffentlicher Schlüssel. Neues Notfall-Passwort: node scripts/notfall-schluessel.js
-  //  'code'  = beim Einrichten wird einmal ein persönlicher Wiederherstellungscode angezeigt
+  // Login-Daten aller Nutzer liegen verschlüsselt in diesem Repo (nicht auf dem PC).
+  // Zugriffsschlüssel und Datei-Schlüssel kommen beim Bauen aus den GitHub-Secrets
+  // LOGIN_REPO_TOKEN und LOGIN_FILE_KEY (siehe scripts/write-secrets.js).
+  logins: { owner: 'Nonoglobal', repo: 'ATLAS', branch: 'main', path: 'logins/logins.enc' },
+  // Login-Genehmigungspasswort (zum Anlegen neuer Nutzer). Hier steht nur ein scrypt-Hash.
+  approval: { salt: 'transoil-genehmigung-v1', hash: 'f1urjup+qvHR3dMl+dKF2WmCISM2mKbRnTUTOzc4rVw=' },
+  // Passwort vergessen: festes Notfall-Passwort. Hier steht nur ein daraus abgeleiteter öffentlicher
+  // Schlüssel. Neues Notfall-Passwort: node scripts/notfall-schluessel.js
   recovery: { type: 'fixed', publicKey: 'i0e1HY0fSTFN9PJG+W4mbWdBfbFkpIx0pRDu/+HNjW0=' },
-  // Mindestlänge für das Login-Passwort
+  // Mindestlänge für Login-Passwörter
   minPasswordLength: 8,
 };

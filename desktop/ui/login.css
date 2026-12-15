@@ -36,3 +36,6 @@ input:focus{border-color:var(--y);box-shadow:0 0 0 3px rgba(247,246,53,.18)}
 /* Fenster ohne Titelleiste: oben zum Verschieben greifen */
 body::before{content:"";position:fixed;left:0;right:0;top:0;height:36px;-webkit-app-region:drag;z-index:10}
 .foot{font-size:12px;color:var(--dg);margin-top:20px;text-align:center;user-select:text;word-break:break-all}
+.links{display:flex;justify-content:center;gap:22px}
+.links .link{margin:16px 0 0}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#2e3036;border-radius:8px}::-webkit-scrollbar-track{background:transparent}

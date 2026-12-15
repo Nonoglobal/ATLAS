@@ -306,4 +306,4 @@ class Vault {
   }
 }
 
-module.exports = { Vault, normalizeCode, newRecoveryCode, fallbackPublicKey, hkdf, b64, unb64 };
+module.exports = { Vault, normalizeCode, newRecoveryCode, fallbackPublicKey, hkdf, b64, unb64, seal, open, scrypt, writeAtomic };
