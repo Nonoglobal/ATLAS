@@ -11,6 +11,8 @@ module.exports = {
   // Passwort vergessen: festes Notfall-Passwort. Hier steht nur ein daraus abgeleiteter öffentlicher
   // Schlüssel. Neues Notfall-Passwort: node scripts/notfall-schluessel.js
   recovery: { type: 'fixed', publicKey: 'i0e1HY0fSTFN9PJG+W4mbWdBfbFkpIx0pRDu/+HNjW0=' },
+  // Programm-Updates: privater Release-Entwurf mit diesem Tag (wird bei jedem Bauen auf main befüllt)
+  updates: { channel: 'desktop-update' },
   // Mindestlänge für Login-Passwörter
   minPasswordLength: 8,
 };

@@ -40,11 +40,21 @@ jobs:
       - name: Tests
         run: npm test
 
+      # Fortlaufende Versionsnummer (z. B. 2.1.57), damit der Update-Knopf neue Versionen erkennt
+      - name: Versionsnummer setzen
+        shell: bash
+        run: npm pkg set version="$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").${{ github.run_number }}"
+
+      # Startet das echte Programm unter Windows: Login, Buchung, Neustart (Buchung muss bleiben), Update
+      - name: Programm unter Windows testen (Buchungen bleiben gespeichert, Update)
+        run: npm run e2e
+
       - name: Login-Zugang einsetzen (aus den Secrets)
         run: node scripts/write-secrets.js
         env:
           LOGIN_REPO_TOKEN: ${{ secrets.LOGIN_REPO_TOKEN }}
           LOGIN_FILE_KEY: ${{ secrets.LOGIN_FILE_KEY }}
+          UPDATE_CHANNEL: ${{ github.event_name == 'pull_request' && format('desktop-test-pr{0}', github.event.pull_request.number) || 'desktop-update' }}
 
       - name: EXE bauen
         run: npm run dist:win
@@ -70,12 +80,13 @@ jobs:
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'pull_request' && format('desktop-test-pr{0}', github.event.pull_request.number) || format('desktop-v{0}', steps.ver.outputs.version) }}
+          tag_name: ${{ github.event_name == 'pull_request' && format('desktop-test-pr{0}', github.event.pull_request.number) || 'desktop-update' }}
           draft: true
-          name: ${{ github.event_name == 'pull_request' && format('TEST PR {0} – TransOil für Windows {1}', github.event.pull_request.number, steps.ver.outputs.version) || format('TransOil für Windows {0}', steps.ver.outputs.version) }}
+          name: ${{ github.event_name == 'pull_request' && format('TEST PR {0} – TransOil für Windows {1}', github.event.pull_request.number, steps.ver.outputs.version) || 'TransOil für Windows – Updates (privat)' }}
           target_commitish: ${{ github.sha }}
           body: |
             TransOil als Windows-Programm (privater Entwurf, nicht öffentlich).
-            Herunterladen: TransOil-Setup-${{ steps.ver.outputs.version }}.exe unten bei "Assets".
+            Neueste Version: TransOil-Setup-${{ steps.ver.outputs.version }}.exe unten bei "Assets".
+            Installierte Programme holen sich neue Versionen von hier über den Update-Knopf.
           files: desktop/dist/*.exe
           overwrite_files: true

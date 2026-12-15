@@ -43,6 +43,10 @@
     + '#to-tools button:active{background:rgba(255,255,255,.22)}'
     + '#to-tools button:focus-visible{outline:2px solid #F7F635;outline-offset:-2px}'
     + '#to-tools button.lock:hover{color:#F7F635}'
+    + '#to-tools button.update{position:relative}'
+    + '#to-tools button.update i{display:none;position:absolute;top:4px;right:6px;width:8px;height:8px;border-radius:50%;background:#F7F635;box-shadow:0 0 0 2px rgba(0,0,0,.55)}'
+    + '#to-tools button.update.has i{display:block}'
+    + '#to-tools button.update.has{color:#F7F635}'
     + '#to-tools .sep{width:1px;height:16px;background:rgba(255,255,255,.18);margin:0 4px}'
     + '#to-tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}'
     + '#to-tip{position:fixed;top:' + (BAR + 4) + 'px;z-index:2147483601;pointer-events:none;background:rgba(20,20,20,.92);color:#fff;font:600 12px/1 "Segoe UI",system-ui,sans-serif;padding:7px 9px;border-radius:6px;opacity:0;transform:translateY(-3px);transition:opacity .12s,transform .12s;white-space:nowrap}'
@@ -63,6 +67,7 @@
     konto: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.5 7.5-5.5s6.2 1.9 7.5 5.5"/>',
     backup: '<path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16"/>',
     print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
+    update: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><path d="M12 8v5l3 2"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>'
   };
   function build() {
@@ -75,11 +80,13 @@
       ['ablage', 'Ablage öffnen  (Strg+Umschalt+A)'],
       ['konto', 'Konto: Passwort und Windows Hello'],
       ['backup', 'Verschlüsselte Sicherung speichern'],
+      ['update', 'Nach Updates suchen'],
       ['sep'],
       ['lock', 'Sperren  (Strg+L)']
     ]);
     var tip = document.createElement('div'); tip.id = 'to-tip';
     var tipTimer = null;
+    var updBtn = null, updLabel = '';
     function showTip(btn, text, ms) {
       clearTimeout(tipTimer);
       tip.textContent = text; tip.classList.add('on');
@@ -92,7 +99,8 @@
       if (it[0] === 'sep') { var s = document.createElement('span'); s.className = 'sep'; tools.appendChild(s); return; }
       var btn = document.createElement('button');
       btn.type = 'button'; btn.className = it[0]; btn.setAttribute('aria-label', it[1]);
-      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[it[0]] + '</svg>';
+      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[it[0]] + '</svg>' + (it[0] === 'update' ? '<i></i>' : '');
+      if (it[0] === 'update') updBtn = btn;
       btn.addEventListener('click', function () {
         tip.classList.remove('on');
         if (it[0] === 'print') {
@@ -103,12 +111,20 @@
         }
         if (b.ui) b.ui.action(it[0]);
       });
-      btn.addEventListener('mouseenter', function () { showTip(btn, it[1]); });
+      btn.addEventListener('mouseenter', function () { showTip(btn, btn === updBtn && updLabel ? updLabel : it[1]); });
       btn.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
       tools.appendChild(btn);
     });
     bar.appendChild(tools);
     document.body.appendChild(bar);
+    // Punkt am Update-Symbol, wenn eine neue Version bereitliegt
+    function showUpdate(st) {
+      if (!updBtn) return;
+      var on = !!(st && st.available);
+      updBtn.classList.toggle('has', on);
+      updLabel = on ? 'Update auf Version ' + st.version + ' installieren' : '';
+    }
+    if (b.update) { try { showUpdate(b.update.state()); b.update.onState(showUpdate); } catch (e) {} }
     document.body.appendChild(tip);
     var upd = function () {
       var se = document.scrollingElement || document.documentElement;

@@ -3,6 +3,7 @@
   const api = window.transoilAuth;
   const view = document.getElementById('view');
   const konto = location.hash === '#konto';
+  const updatePage = location.hash === '#update';
   let st = null;
 
   // kleines DOM-Hilfsmittel (kein innerHTML mit Benutzertext)
@@ -206,8 +207,70 @@
     render(...nodes);
   }
 
+  // ---------- Programm-Update ----------
+  function fmtDate(iso) {
+    const d = iso ? new Date(iso) : null;
+    return d && !isNaN(d) ? d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  }
+
+  async function updateView(r) {
+    const m = msgEl();
+    const close = h('button', { class: 'link', type: 'button', on: { click: () => api.close() } }, 'Schließen');
+    if (!r) {
+      render(h('h1', {}, 'Programm-Update'), h('p', { class: 'small' }, 'Suche nach Updates …'));
+      try { r = await api.updateCheck(); } catch (err) { r = { ok: false, error: String(err && err.message || err) }; }
+    }
+    const head = [h('h1', {}, 'Programm-Update'), h('p', { class: 'small' }, 'Installiert: Version ' + st.version)];
+    if (!r.ok) {
+      const again = h('button', { class: 'btn alt', type: 'button', on: { click: () => updateView() } }, 'Erneut prüfen');
+      render(...head, again, m, close);
+      return setMsg(m, r.error);
+    }
+    if (!r.configured) {
+      render(...head, h('p', {}, 'Diese Version kann noch nicht selbst aktualisieren.'), close);
+      return;
+    }
+    if (!r.latest) {
+      const again = h('button', { class: 'btn alt', type: 'button', on: { click: () => updateView() } }, 'Erneut prüfen');
+      render(...head, h('div', { class: 'upd ok' }, h('b', {}, 'Alles aktuell.'), ' Du hast die neueste Version.'), again, close);
+      return;
+    }
+    const bar = h('div', { class: 'bar' }, h('span', {}));
+    const prog = h('div', { class: 'prog hidden' }, bar, h('div', { class: 'small pct' }, ''));
+    const go = h('button', { class: 'btn', type: 'button' }, 'Jetzt aktualisieren');
+    const date = fmtDate(r.latest.date);
+    const mb = r.latest.size ? ' · ' + Math.round(r.latest.size / 1048576) + ' MB' : '';
+    go.addEventListener('click', async () => {
+      go.disabled = true; go.textContent = 'Wird heruntergeladen …';
+      close.disabled = true;
+      prog.classList.remove('hidden');
+      setMsg(m, '');
+      const res = await api.updateInstall();
+      if (!res.ok) {
+        go.disabled = false; go.textContent = 'Nochmal versuchen'; close.disabled = false;
+        prog.classList.add('hidden');
+        return setMsg(m, res.error);
+      }
+      go.textContent = 'Wird installiert …';
+      setMsg(m, 'TransOil schließt sich jetzt, installiert Version ' + res.version + ' und startet von selbst neu.', true);
+    });
+    api.onUpdateProgress((pct) => {
+      bar.firstChild.style.width = pct + '%';
+      prog.querySelector('.pct').textContent = pct + ' %';
+    });
+    render(...head,
+      h('div', { class: 'upd' }, h('b', {}, 'Version ' + r.latest.version + ' ist da.'), (date ? ' Vom ' + date : '') + mb),
+      h('p', { class: 'small' }, 'Das Update wird über die installierte Version gespielt. Deine Daten, Logins und Windows Hello bleiben erhalten. Das Programm schließt sich kurz und startet danach von selbst neu.'),
+      go, prog, m, close);
+  }
+
   async function init() {
     st = await api.status();
+    if (updatePage) {
+      document.title = 'Update – TransOil';
+      if (st.loggedIn) updateView(); else api.close();
+      return;
+    }
     if (konto) {
       document.title = 'Konto – TransOil';
       if (st.loggedIn) kontoView(); else api.close();

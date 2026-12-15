@@ -9,6 +9,22 @@ const fs = require('fs');
 const path = require('path');
 const { seal, open, writeAtomic } = require('./vault');
 
+// Windows: Virenscanner/Indexer halten neue Dateien manchmal kurz offen. Dann ein paar Mal neu versuchen.
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function writeRetry(file, data) {
+  let last;
+  for (let i = 0; i < 8; i++) {
+    try { writeAtomic(file, data); return; } catch (e) {
+      last = e;
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) break;
+      sleepSync(60 * (i + 1));
+    }
+  }
+  // letzter Versuch: direkt in die Datei schreiben
+  try { fs.writeFileSync(file, data); return; } catch (e) { /* unten melden */ }
+  throw last;
+}
+
 class DataVault {
   /**
    * @param {string} dir
@@ -22,6 +38,7 @@ class DataVault {
     this.dek = null;
     this.data = null;
     this.saveTimer = null;
+    this.onError = null; // wird aufgerufen, wenn Speichern scheitert
   }
 
   isOpen() { return !!this.dek; }
@@ -90,7 +107,9 @@ class DataVault {
 
   scheduleSave() {
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => this.flush(), 250);
+    this.saveTimer = setTimeout(() => {
+      try { this.flush(); } catch (e) { if (this.onError) this.onError(e); }
+    }, 250);
   }
 
   flush() {
@@ -101,7 +120,7 @@ class DataVault {
     if (fs.existsSync(this.dataFile)) {
       try { fs.copyFileSync(this.dataFile, this.dataFile + '.bak'); } catch (e) { /* egal */ }
     }
-    writeAtomic(this.dataFile, out);
+    writeRetry(this.dataFile, out);
   }
 }
 

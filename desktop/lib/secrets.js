@@ -23,18 +23,21 @@ function fileKeyFrom(secret) {
 function load(dev) {
   let token = '';
   let fileSecret = '';
+  let channel = '';
   try {
     const j = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'secrets.json'), 'utf8'));
     token = reveal(j.a);
     fileSecret = reveal(j.b);
+    channel = typeof j.c === 'string' ? j.c : '';
   } catch (e) { /* nicht eingerichtet */ }
   let apiBase = 'https://api.github.com';
   if (dev) {
     if (process.env.TRANSOIL_LOGIN_TOKEN) token = process.env.TRANSOIL_LOGIN_TOKEN;
     if (process.env.TRANSOIL_LOGIN_KEY) fileSecret = process.env.TRANSOIL_LOGIN_KEY;
     if (process.env.TRANSOIL_LOGIN_API) apiBase = process.env.TRANSOIL_LOGIN_API;
+    if (process.env.TRANSOIL_UPDATE_CHANNEL) channel = process.env.TRANSOIL_UPDATE_CHANNEL;
   }
-  return { token, fileKey: fileKeyFrom(fileSecret), apiBase };
+  return { token, fileKey: fileKeyFrom(fileSecret), apiBase, channel };
 }
 
 module.exports = { load, hide, reveal, fileKeyFrom };

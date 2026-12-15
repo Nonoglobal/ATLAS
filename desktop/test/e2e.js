@@ -1,0 +1,145 @@
+'use strict';
+// Ende-zu-Ende-Test des echten Programms (läuft lokal und in GitHub Actions unter Windows):
+// Login anlegen, Buchung im Heizöl-Lager, Programm schließen, neu starten -> Buchung muss noch da sein.
+// Danach: Update-Knopf findet eine neue Version, lädt sie (mit Weiterleitung) und startet den Installer.
+const { _electron: electron } = require('playwright-core');
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { fakeGitHub } = require('./fake-github');
+
+const APP = path.join(__dirname, '..');
+const TOKEN = 'testtoken';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failures = 0;
+function check(name, ok, info) {
+  console.log((ok ? 'OK    ' : 'FEHLER') + '  ' + name + (info !== undefined ? '  (' + info + ')' : ''));
+  if (!ok) failures++;
+}
+
+// GitHub-Ersatz: Contents-API (Logins) + Releases (Updates) + Download mit Weiterleitung
+const SETUP = Buffer.concat([Buffer.from('MZ-TransOil-Test-Setup-'), crypto.randomBytes(300000)]);
+function startMock() {
+  const gh = fakeGitHub(TOKEN);
+  const seen = { download: null };
+  const srv = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', async () => {
+      const u = new URL(req.url, 'http://x');
+      const json = (st, o) => { res.writeHead(st, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (/\/releases$/.test(u.pathname)) {
+        if (req.headers.authorization !== 'Bearer ' + TOKEN) return json(401, {});
+        return json(200, [
+          { tag_name: 'desktop-update', draft: true, assets: [
+            { id: 11, name: 'TransOil-Setup-9.9.9.exe', size: SETUP.length, state: 'uploaded', updated_at: '2026-12-15T10:00:00Z',
+              digest: 'sha256:' + crypto.createHash('sha256').update(SETUP).digest('hex') },
+            { id: 10, name: 'TransOil-Setup-1.0.0.exe', size: 5, state: 'uploaded' },
+          ] },
+          { tag_name: 'etwas-anderes', assets: [{ id: 12, name: 'TransOil-Setup-99.0.0.exe', size: 5 }] },
+        ]);
+      }
+      if (/\/releases\/assets\/11$/.test(u.pathname)) {
+        if (req.headers.authorization !== 'Bearer ' + TOKEN) return json(401, {});
+        res.writeHead(302, { location: 'http://127.0.0.1:' + srv.address().port + '/download/setup?sig=abc' });
+        return res.end();
+      }
+      if (u.pathname === '/download/setup') {
+        seen.download = { auth: req.headers.authorization || null };
+        if (req.headers.authorization) { res.writeHead(400); return res.end('auth not allowed'); }
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': SETUP.length });
+        return res.end(SETUP);
+      }
+      const r = await gh.fetch('http://x' + req.url, { method: req.method, headers: { Authorization: req.headers.authorization }, body: body || undefined });
+      json(r.status, await r.json());
+    });
+  });
+  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ srv, gh, seen, url: 'http://127.0.0.1:' + srv.address().port })));
+}
+
+(async () => {
+  const mock = await startMock();
+  const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-e2e-'));
+  const dry = path.join(ud, 'installer.json');
+  const env = {
+    ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: 'test-datei-schluessel-123',
+    TRANSOIL_LOGIN_API: mock.url, TRANSOIL_UPDATE_CHANNEL: 'desktop-test', TRANSOIL_UPDATE_DRYRUN: dry,
+  };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const launch = async () => {
+    const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env });
+    const w = await app.firstWindow();
+    await w.waitForLoadState('domcontentloaded');
+    return { app, w };
+  };
+  const waitWin = async (app, re) => {
+    for (let i = 0; i < 100; i++) {
+      const m = app.windows().find((x) => re.test(x.url()));
+      if (m) { await m.waitForLoadState('domcontentloaded'); return m; }
+      await sleep(150);
+    }
+    throw new Error('Fenster fehlt: ' + re);
+  };
+  const login = async (w) => {
+    await w.waitForSelector('#pw');
+    await w.fill('#user', 'luka'); await w.fill('#pw', 'Passwort123');
+    await w.click('button[type=submit]');
+  };
+
+  // 1. Login anlegen und anmelden
+  let { app, w } = await launch();
+  await w.waitForSelector('#user');
+  await w.click('text=Login anlegen'); await w.waitForSelector('#full');
+  await w.fill('#full', 'Test Person'); await w.fill('#user', 'luka');
+  await w.fill('#pw1', 'Passwort123'); await w.fill('#pw2', 'Passwort123'); await w.fill('#appr', 'RAT');
+  await w.click('button[type=submit]'); await sleep(2500);
+  check('Login im (Ersatz-)Repo angelegt', mock.gh.files.has('logins/logins.enc'));
+  await login(w);
+  let m = await waitWin(app, /index\.html/);
+
+  // 2. Buchung im Heizöl-Lager
+  await m.goto('app://transoil/heizoel-lager.html'); await sleep(3000);
+  check('Programmleiste (Shim) läuft auf der Lager-Seite', await m.evaluate(() => !!document.getElementById('to-bar')));
+  await m.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}');
+    d.e2eMarker = 'BUCHUNG-123';
+    localStorage.setItem('transoil-heizoel-v1', JSON.stringify(d));
+  });
+  await sleep(50); // sofort schließen, wie ein Nutzer
+  const closed = app.waitForEvent('close');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((x) => x.close()));
+  await closed;
+  check('Datendatei auf der Platte', fs.existsSync(path.join(ud, 'daten', 'daten.enc')));
+
+  // 3. Neustart -> Buchung noch da
+  ({ app, w } = await launch());
+  await login(w);
+  m = await waitWin(app, /index\.html/);
+  await m.goto('app://transoil/heizoel-lager.html'); await sleep(3000);
+  const marker = await m.evaluate(() => (JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}')).e2eMarker);
+  check('Buchung nach Neustart noch da', marker === 'BUCHUNG-123', marker);
+
+  // 4. Update-Knopf
+  await m.waitForFunction(() => { const b = document.querySelector('#to-tools button.update'); return b && b.classList.contains('has'); }, null, { timeout: 20000 })
+    .then(() => check('Update-Symbol zeigt neue Version an', true), () => check('Update-Symbol zeigt neue Version an', false));
+  await m.click('#to-tools button.update');
+  const u = await waitWin(app, /login\.html#update/);
+  await u.waitForSelector('text=Jetzt aktualisieren', { timeout: 15000 });
+  check('Update-Fenster nennt Version 9.9.9', (await u.textContent('#view')).includes('9.9.9'));
+  if (process.env.E2E_SHOTS) await u.screenshot({ path: path.join(process.env.E2E_SHOTS, 'update.png') });
+  const quit = app.waitForEvent('close', { timeout: 30000 });
+  await u.click('text=Jetzt aktualisieren');
+  await quit.then(() => check('Programm beendet sich für die Installation', true),
+    async () => check('Programm beendet sich für die Installation', false, await u.textContent('.msg').catch(() => '?')));
+  const inst = fs.existsSync(dry) ? JSON.parse(fs.readFileSync(dry, 'utf8')) : null;
+  check('Installer gestartet mit /S --updated --force-run', !!inst && inst.args.join(' ') === '--updated /S --force-run');
+  check('Download ohne Zugang an den Download-Server', !!mock.seen.download && mock.seen.download.auth === null);
+  check('Heruntergeladene Datei vollständig', !!inst && fs.existsSync(inst.file) && fs.readFileSync(inst.file).equals(SETUP));
+
+  mock.srv.close();
+  try { fs.rmSync(ud, { recursive: true, force: true }); } catch (e) { /* egal */ }
+  console.log(failures ? failures + ' Fehler' : 'Alles OK');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error('ABBRUCH', e); process.exit(1); });

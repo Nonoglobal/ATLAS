@@ -70,3 +70,18 @@ npm run dist:win   # Installer bauen (unter Windows)
 ```
 
 Neue Version: `version` in `package.json` erhöhen – der nächste Lauf auf `main` legt ein neues Release an.
+
+## Updates
+
+Oben rechts im Programm gibt es das Update-Symbol (Kreis mit Pfeil). Liegt eine neuere Version bereit, bekommt
+es einen gelben Punkt. Klick darauf: „Jetzt aktualisieren“ lädt die neue Setup-Datei, prüft die Prüfsumme und
+installiert sie still über die bestehende Version (Daten, Logins und Windows Hello bleiben). Danach startet
+TransOil von selbst neu.
+
+Woher die Updates kommen: Jeder Build auf `main` legt die neue `TransOil-Setup-<Version>.exe` in den **privaten**
+Release-Entwurf `desktop-update` (Test-Builds aus einem Pull Request in `desktop-test-pr<Nummer>`). Das Programm
+liest diese Entwürfe mit seinem eingebauten Zugang. Die Versionsnummer zählt bei jedem Build automatisch hoch
+(`2.1.<Build-Nummer>`), es muss also nichts von Hand erhöht werden.
+
+Wichtig: Die Seiten (Startseite, Kalkulatoren, Lager …) stecken im Programm. Eine Änderung an der Website kommt
+nach dem Zusammenführen in `main` automatisch als Update.

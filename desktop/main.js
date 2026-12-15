@@ -1,6 +1,6 @@
 'use strict';
 // TransOil Desktop – Hauptprozess (Electron)
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, dialog, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, dialog, safeStorage, screen, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -10,6 +10,8 @@ const { DataVault } = require('./lib/datavault');
 const { LoginStore } = require('./lib/logins');
 const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
+const { Updater } = require('./lib/updater');
+const { spawn } = require('child_process');
 
 const ORIGIN = 'app://transoil';
 // Ohne "persist:" bleibt der Browser-Speicher nur im Arbeitsspeicher – nichts Unverschlüsseltes auf der Platte.
@@ -57,6 +59,11 @@ function start() {
   const ready = () => !!(currentUser && data && data.isOpen() && !pendingLegacy);
   let loginWin = null;
   let kontoWin = null;
+  let updateWin = null;
+  let updater = null;     // sucht neue Programmversionen
+  let updateInfo = null;  // gefundene neuere Version oder null
+  let updateTimer = null;
+  let installing = false;
   let mainWin = null;
   let ablageWin = null;
   let locking = false;
@@ -148,6 +155,65 @@ function start() {
     win.on('closed', () => { if (kontoWin === win) kontoWin = null; });
   }
 
+  function openUpdate() {
+    if (!ready()) return;
+    if (updateWin && !updateWin.isDestroyed()) { updateWin.focus(); return; }
+    const win = new BrowserWindow({
+      width: 500, height: 560, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+      parent: mainWin || undefined, modal: !!mainWin, title: 'Update – TransOil', icon: ICON,
+      backgroundColor: '#000000', show: false, ...FRAME, webPreferences: webPrefs(),
+    });
+    updateWin = win;
+    win.removeMenu();
+    guardNavigation(win);
+    win.loadURL(ORIGIN + '/__app/login.html#update');
+    win.once('ready-to-show', () => win.show());
+    win.on('closed', () => { if (updateWin === win) updateWin = null; });
+  }
+
+  // ---------- Updates ----------
+  function updateState() {
+    return updateInfo ? { available: true, version: updateInfo.version } : { available: false };
+  }
+
+  function broadcastUpdate() {
+    const s = updateState();
+    for (const w of contentWindows) if (!w.isDestroyed()) w.webContents.send('update:state', s);
+  }
+
+  async function checkUpdates() {
+    if (!updater || !updater.configured()) return { current: app.getVersion(), latest: null };
+    const r = await updater.check();
+    updateInfo = r.latest;
+    broadcastUpdate();
+    return r;
+  }
+
+  function scheduleUpdateChecks() {
+    if (updateTimer) return;
+    setTimeout(() => { checkUpdates().catch(() => {}); }, 8000);
+    updateTimer = setInterval(() => { if (ready()) checkUpdates().catch(() => {}); }, 4 * 60 * 60 * 1000);
+  }
+
+  function runInstaller(file) {
+    if (process.env.TRANSOIL_UPDATE_DRYRUN && !app.isPackaged) {
+      fs.writeFileSync(process.env.TRANSOIL_UPDATE_DRYRUN, JSON.stringify({ file, args: ['--updated', '/S', '--force-run'] }));
+    } else if (process.platform === 'win32') {
+      // still installieren (über die bestehende Version) und danach das Programm wieder starten
+      const child = spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' });
+      child.unref();
+    } else {
+      throw new Error('Updates werden nur unter Windows installiert.');
+    }
+    // Daten sichern und beenden, damit der Installer die Dateien ersetzen kann
+    if (data) data.flush();
+    setTimeout(() => {
+      locking = true; // verhindert Dialoge beim Schließen
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.destroy();
+      app.quit();
+    }, 600);
+  }
+
   function openMain() {
     if (mainWin && !mainWin.isDestroyed()) { mainWin.show(); mainWin.focus(); return; }
     const win = new BrowserWindow({
@@ -205,6 +271,8 @@ function start() {
   function setupContent(win) {
     contentWindows.add(win);
     shortcuts(win);
+    win.on('close', () => { if (data && data.isOpen()) { try { data.flush(); } catch (e) { if (data.onError) data.onError(e); } } });
+    win.on('session-end', () => { if (data && data.isOpen()) { try { data.flush(); } catch (e) { /* Windows fährt herunter */ } } });
     win.on('closed', () => {
       contentWindows.delete(win);
       if (ablageWin === win) ablageWin = null;
@@ -340,6 +408,7 @@ function start() {
     if (!ready() || locking) return;
     locking = true;
     if (kontoWin && !kontoWin.isDestroyed()) kontoWin.destroy();
+    if (updateWin && !updateWin.isDestroyed() && !installing) updateWin.destroy();
     if (invoiceWin && !invoiceWin.isDestroyed()) invoiceWin.destroy();
     const others = [...contentWindows].filter((w) => w !== mainWin);
     if (others.length) others.forEach((w) => w.close()); else continueLock();
@@ -400,6 +469,7 @@ function start() {
     switch (action) {
       case 'ablage': return openAblage();
       case 'konto': return openKonto();
+      case 'update': return openUpdate();
       case 'backup': return backup();
       case 'lock': return lock();
       case 'about': return about();
@@ -448,6 +518,7 @@ function start() {
   ipcMain.on('store:remove', (e, k) => { if (fromContent(e) && ready() && typeof k === 'string') data.remove(k); });
   ipcMain.on('store:clear', (e) => { if (fromContent(e) && ready()) data.clear(); });
   // Angemeldeter Nutzer (für den Namen auf Rechnungen)
+  ipcMain.on('update:get', (e) => { e.returnValue = fromContent(e) && ready() ? updateState() : { available: false }; });
   ipcMain.on('user:get', (e) => { e.returnValue = fromContent(e) && ready() ? { name: currentUser.name, fullName: currentUser.fullName } : null; });
 
   // ---------- Anmeldung ----------
@@ -472,6 +543,7 @@ function start() {
 
   function enterApp(e) {
     openMain();
+    scheduleUpdateChecks();
     const w = BrowserWindow.fromWebContents(e.sender);
     if (w && w === loginWin) { loginWin = null; w.close(); }
   }
@@ -636,8 +708,35 @@ function start() {
 
   handle('close', async (e) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (w && w === kontoWin) w.close();
+    if (w && (w === kontoWin || (w === updateWin && !installing))) w.close();
     return { ok: true };
+  });
+
+  handle('updateCheck', async () => {
+    if (!ready()) throw new Error('Gesperrt.');
+    if (!updater.configured()) return { ok: true, configured: false, current: app.getVersion(), latest: null };
+    const r = await checkUpdates();
+    return { ok: true, configured: true, current: r.current, latest: r.latest && { version: r.latest.version, size: r.latest.size, date: r.latest.date } };
+  });
+
+  handle('updateInstall', async (e) => {
+    if (!ready()) throw new Error('Gesperrt.');
+    if (installing) throw new Error('Das Update läuft bereits.');
+    const r = await checkUpdates();
+    if (!r.latest) throw new Error('Es gibt kein neueres Update.');
+    installing = true;
+    try {
+      let last = -1;
+      const file = await updater.download(r.latest, (got, total) => {
+        const pct = total ? Math.floor((got / total) * 100) : 0;
+        if (pct !== last && !e.sender.isDestroyed()) { last = pct; e.sender.send('update:progress', pct); }
+      });
+      runInstaller(file);
+      return { ok: true, version: r.latest.version };
+    } catch (err) {
+      installing = false;
+      throw err;
+    }
   });
 
   // ---------- Start ----------
@@ -647,7 +746,7 @@ function start() {
   });
 
   app.on('window-all-closed', () => { if (!locking) app.quit(); });
-  app.on('before-quit', () => { if (data) data.flush(); });
+  app.on('before-quit', () => { if (data) { try { data.flush(); } catch (e) { /* schon gemeldet */ } } });
   app.on('will-quit', () => { if (data) data.lock(); });
 
   app.on('web-contents-created', (ev, wc) => {
@@ -663,12 +762,39 @@ function start() {
       encrypt: (buf) => safeStorage.encryptString(buf.toString('base64')),
       decrypt: (buf) => Buffer.from(safeStorage.decryptString(buf), 'base64'),
     });
+    let saveWarned = false;
+    data.onError = (err) => {
+      if (saveWarned) return;
+      saveWarned = true;
+      dialog.showMessageBox(mainWin || undefined, {
+        type: 'error', title: 'TransOil', message: 'Speichern auf diesem PC hat nicht geklappt.',
+        detail: String((err && err.message) || err) + '\n\nOrdner: ' + DATA_DIR,
+      }).finally(() => { saveWarned = false; });
+    };
     const sec = secrets.load(!app.isPackaged);
     const ses = session.fromPartition(PARTITION);
     store = new LoginStore({
       ...config.logins, token: sec.token, fileKey: sec.fileKey, apiBase: sec.apiBase,
       fetch: (url, opts) => ses.fetch(url, { ...opts, cache: 'no-store', bypassCustomProtocolHandlers: true }),
     });
+    updater = new Updater({
+      owner: config.logins.owner, repo: config.logins.repo, token: sec.token, apiBase: sec.apiBase,
+      channels: [sec.channel, config.updates.channel], current: app.getVersion(),
+      dir: path.join(app.getPath('temp'), 'TransOil-Update'),
+      fetch: (url, opts) => ses.fetch(url, { ...opts, cache: 'no-store', bypassCustomProtocolHandlers: true }),
+      // Weiterleitung nur ermitteln, nicht folgen (sonst ginge der Zugang mit)
+      locate: (url, headers) => new Promise((resolve, reject) => {
+        const req = net.request({ url, session: ses, redirect: 'manual', useSessionCookies: false });
+        for (const [k, v] of Object.entries(headers)) req.setHeader(k, v);
+        let done = false;
+        req.on('redirect', (status, method, redirectUrl) => { done = true; resolve(redirectUrl); req.abort(); });
+        req.on('response', (res) => { if (!done) { done = true; resolve(null); } res.on('data', () => {}); res.on('error', () => {}); });
+        req.on('error', (err) => { if (!done) { done = true; reject(err); } });
+        req.on('abort', () => { if (!done) { done = true; resolve(null); } });
+        req.end();
+      }),
+    });
+    updater.cleanup();
     registerProtocol(ses);
     ses.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
     Menu.setApplicationMenu(null);

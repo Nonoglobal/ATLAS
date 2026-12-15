@@ -15,5 +15,6 @@ if (key && key.length < 16) {
   console.error('LOGIN_FILE_KEY ist zu kurz (mindestens 16 Zeichen).');
   process.exit(1);
 }
-fs.writeFileSync(out, JSON.stringify({ a: hide(token), b: hide(key) }));
-console.log('secrets.json geschrieben (Token: ' + (token ? 'ja' : 'nein') + ', Datei-Schlüssel: ' + (key ? 'ja' : 'nein') + ').');
+const channel = (process.env.UPDATE_CHANNEL || '').trim(); // Release-Tag, in dem dieses Programm nach Updates sucht
+fs.writeFileSync(out, JSON.stringify({ a: hide(token), b: hide(key), c: channel }));
+console.log('secrets.json geschrieben (Token: ' + (token ? 'ja' : 'nein') + ', Datei-Schlüssel: ' + (key ? 'ja' : 'nein') + ', Update-Kanal: ' + (channel || '–') + ').');

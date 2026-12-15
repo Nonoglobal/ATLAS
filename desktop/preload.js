@@ -29,12 +29,19 @@ if (isInvoicePage) {
     helloEnable: () => call('helloEnable'),
     helloDisable: () => call('helloDisable'),
     close: () => call('close'),
+    updateCheck: () => call('updateCheck'),
+    updateInstall: () => call('updateInstall'),
+    onUpdateProgress: (cb) => { ipcRenderer.on('update:progress', (_e, pct) => cb(Number(pct) || 0)); },
   });
 } else if (isApp) {
   contextBridge.exposeInMainWorld('transoilDesktop', {
     isDesktop: true,
     ui: { action: (a) => ipcRenderer.send('ui:action', String(a)) },
     user: () => ipcRenderer.sendSync('user:get'),
+    update: {
+      state: () => ipcRenderer.sendSync('update:get'),
+      onState: (cb) => { ipcRenderer.on('update:state', (_e, st) => cb({ available: !!(st && st.available), version: String((st && st.version) || '') })); },
+    },
     invoice: (snap) => ipcRenderer.send('invoice:open', snap),
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),

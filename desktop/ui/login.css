@@ -39,3 +39,14 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:36px;-webkit-
 .links{display:flex;justify-content:center;gap:22px}
 .links .link{margin:16px 0 0}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#2e3036;border-radius:8px}::-webkit-scrollbar-track{background:transparent}
+
+/* Update */
+.upd{background:rgba(247,246,53,.1);border:1px solid rgba(247,246,53,.45);border-radius:12px;padding:12px 14px;margin:14px 0 6px;font-size:14px;color:#ddd}
+.upd b{color:#F7F635}
+.upd.ok{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.15)}
+.upd.ok b{color:#fff}
+.prog{margin-top:12px}
+.prog.hidden{display:none}
+.prog .bar{height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+.prog .bar span{display:block;height:100%;width:0;background:#F7F635;transition:width .2s}
+.prog .pct{text-align:right;margin-top:4px}
