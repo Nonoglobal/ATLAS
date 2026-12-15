@@ -31,12 +31,12 @@ Unter *Settings → Secrets and variables → Actions* des Repos zwei Secrets an
 - **Anmeldung mit Nutzername und Passwort**: Mehrere Nutzer. Die Login-Daten liegen verschlüsselt in
   `logins/logins.enc` in diesem Repo (nicht auf dem PC); die EXE ruft sie beim Anmelden ab.
   Passwörter stehen nur als scrypt-Hash darin. Ohne Internet ist keine Anmeldung möglich.
-- **Login anlegen**: Vor- und Nachname (steht auf Rechnungen), Nutzername, Passwort und das
+- **Login anlegen**: Vor- und Nachname (steht auf der Liefernotiz), Nutzername, Passwort und das
   Login-Genehmigungspasswort (im Programm nur als Hash hinterlegt).
 - **Passwort vergessen**: Nutzername + festes Notfall-Passwort + neues Passwort.
-- **Rechnung drucken**: In Diesel- und Heizöl-Kalkulation oben rechts das Drucker-Symbol. Öffnet eine
-  A4-Rechnung (Logo, TRANS-OIL, Name des angemeldeten Nutzers, Liefertag) mit Kunde, Menge, Preis, USt.
-  Drucken oder als PDF speichern. Firmendaten werden gespeichert, Rechnungsnummern laufen pro Jahr hoch.
+- **Liefernotiz drucken**: Im Heizöl-Lager oben rechts das Drucker-Symbol. Liefertag wählen: alle
+  Vorbestellungen dieses Tages untereinander (Kunde/Referenz, Liter, Verkaufspreis pro Liter inkl. USt wie dem
+  Kunden gesagt, Häkchen-Kästchen), unten die Gesamtliter. Keine Rechnung, nur eine Notiz. Drucken oder als PDF.
 - **Windows Hello** (Fingerabdruck, Gesicht, Windows-PIN): wird angeboten, wenn der PC das unterstützt.
   Einschalten/Ausschalten über das Konto-Symbol oben rechts.
 - **Verschlüsselte Daten**: Alles, was die Seiten speichern (z. B. Heizöl-Lager-Buchungen), liegt

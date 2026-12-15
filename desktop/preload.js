@@ -4,16 +4,15 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const isApp = location.protocol === 'app:' && location.host === 'transoil';
-const isInvoicePage = isApp && location.pathname === '/__app/rechnung.html';
-const isAuthPage = isApp && location.pathname.startsWith('/__app/') && !isInvoicePage;
+const isNotePage = isApp && location.pathname === '/__app/liefernotiz.html';
+const isAuthPage = isApp && location.pathname.startsWith('/__app/') && !isNotePage;
 
-if (isInvoicePage) {
-  const call = (name, ...args) => ipcRenderer.invoke('inv:' + name, ...args);
-  contextBridge.exposeInMainWorld('transoilInvoice', {
+if (isNotePage) {
+  const call = (name, ...args) => ipcRenderer.invoke('note:' + name, ...args);
+  contextBridge.exposeInMainWorld('transoilNote', {
     init: () => call('init'),
-    saveFirma: (f) => call('saveFirma', f),
-    print: (nr) => call('print', String(nr || '')),
-    pdf: (nr, kunde) => call('pdf', String(nr || ''), String(kunde || '')),
+    print: () => call('print'),
+    pdf: (day) => call('pdf', String(day || '')),
   });
 } else if (isAuthPage) {
   const call = (name, ...args) => ipcRenderer.invoke('auth:' + name, ...args);
@@ -42,7 +41,6 @@ if (isInvoicePage) {
       state: () => ipcRenderer.sendSync('update:get'),
       onState: (cb) => { ipcRenderer.on('update:state', (_e, st) => cb({ available: !!(st && st.available), version: String((st && st.version) || '') })); },
     },
-    invoice: (snap) => ipcRenderer.send('invoice:open', snap),
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),
       set: (k, v) => ipcRenderer.send('store:set', String(k), String(v)),

@@ -104,7 +104,7 @@
           loginView('Login „' + r.name + '“ angelegt. Jetzt anmelden.', r.name);
         });
       },
-      h('label', { for: 'full' }, 'Vor- und Nachname (steht auf den Rechnungen)'),
+      h('label', { for: 'full' }, 'Vor- und Nachname (steht auf der Liefernotiz)'),
       h('input', { id: 'full', type: 'text', autocomplete: 'name', maxlength: '80' }),
       h('label', { for: 'user' }, 'Nutzername'),
       h('input', { id: 'user', type: 'text', autocomplete: 'off', maxlength: '40', spellcheck: 'false' }),

@@ -121,7 +121,42 @@ function startMock() {
   const marker = await m.evaluate(() => (JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}')).e2eMarker);
   check('Buchung nach Neustart noch da', marker === 'BUCHUNG-123', marker);
 
-  // 4. Update-Knopf
+  // 4. Liefernotiz: Vorbestellungen eines Liefertags
+  await m.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}');
+    const mk = (id, day, ref, qty, netQuote) => {
+      const vat = 20; const grossUnit = grossPrice(netQuote, vat); // grossPrice kommt aus der Lager-Seite
+      return { id, day, booked: '2026-12-15', ref, qty, netQuote, vat, grossUnit, unit: grossUnit / (1 + vat / 100) };
+    };
+    d.days = [...new Set([...(d.days || []), '2026-12-18', '2026-12-19'])];
+    d.orders = [mk(1, '2026-12-18', 'Huber, Villach', 1500, 0.99), mk(2, '2026-12-18', 'Gasthof Post', 3000, 0.95),
+      mk(3, '2026-12-18', 'Maier', 800, 1.02), mk(4, '2026-12-19', 'Anderer Tag', 999, 1)];
+    d.nextOrderId = 5;
+    localStorage.setItem('transoil-heizoel-v1', JSON.stringify(d));
+  });
+  await m.goto('app://transoil/heizoel-lager.html'); await sleep(2500);
+  await m.click('#to-tools button.liefernotiz');
+  const n = await waitWin(app, /liefernotiz\.html/);
+  await n.waitForFunction(() => document.querySelectorAll('#pRows tr').length > 0);
+  await n.selectOption('#tag', '2026-12-18');
+  await sleep(200);
+  const rows = await n.$$eval('#pRows tr', (t) => t.length);
+  check('Liefernotiz: 3 Vorbestellungen am 18.12.', rows === 3, rows);
+  const total = (await n.textContent('#pGesamt')).replace(/\s/g, ' ');
+  check('Liefernotiz: Gesamtliter unten', /5[.\u202f ]?300 Liter/.test(total), total);
+  check('Liefernotiz: Name der Person', (await n.textContent('#pPerson')) === 'Test Person');
+  if (process.env.E2E_SHOTS) {
+    await n.setViewportSize({ width: 1240, height: 1180 }).catch(() => {});
+    await n.screenshot({ path: path.join(process.env.E2E_SHOTS, 'liefernotiz.png') });
+    const pdf = await app.evaluate(async ({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => /liefernotiz/.test(x.webContents.getURL()));
+      return (await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })).toString('base64');
+    });
+    fs.writeFileSync(path.join(process.env.E2E_SHOTS, 'liefernotiz.pdf'), Buffer.from(pdf, 'base64'));
+  }
+  await n.close();
+
+  // 5. Update-Knopf
   await m.waitForFunction(() => { const b = document.querySelector('#to-tools button.update'); return b && b.classList.contains('has'); }, null, { timeout: 20000 })
     .then(() => check('Update-Symbol zeigt neue Version an', true), () => check('Update-Symbol zeigt neue Version an', false));
   await m.click('#to-tools button.update');
