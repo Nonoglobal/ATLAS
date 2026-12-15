@@ -103,7 +103,9 @@ function startMock() {
   await nw.waitForSelector('.news');
   check('Fenster „Was ist neu“ mit Änderungen', (await nw.textContent('#view')).includes('Liefernotiz'));
   if (process.env.E2E_SHOTS) await nw.screenshot({ path: path.join(process.env.E2E_SHOTS, 'neu.png') });
-  await nw.click('text=Alles klar'); await sleep(400);
+  // Das Fenster schließt sich beim Klick sofort; das darf den Klick nicht als Fehler werten
+  await nw.click('text=Alles klar', { noWaitAfter: true }).catch((e) => { if (!/closed/i.test(e.message)) throw e; });
+  await sleep(600);
   check('„Was ist neu“ schließt mit „Alles klar“', !app.windows().some((x) => /#neu/.test(x.url())));
 
   // 2. Buchung im Heizöl-Lager
