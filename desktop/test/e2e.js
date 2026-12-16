@@ -108,8 +108,22 @@ function startMock() {
   await sleep(600);
   check('„Was ist neu“ schließt mit „Alles klar“', !app.windows().some((x) => /#neu/.test(x.url())));
 
+  // Aufbau-Animation: Startseite -> Diesel-Kalkulation (einmal pro Programmstart)
+  await m.goto('app://transoil/dieselkalkulation.html');
+  const animOn = await m.waitForSelector('#to-cur', { timeout: 12000 }).then(() => true, () => false);
+  check('Aufbau-Animation mit Mauszeigern läuft', animOn);
+  if (animOn && process.env.E2E_SHOTS) { await sleep(900); await m.screenshot({ path: path.join(process.env.E2E_SHOTS, 'aufbau.png') }); }
+  await m.waitForFunction(() => !document.getElementById('to-cur') && !document.querySelector('.to-pre'), null, { timeout: 15000 })
+    .then(() => check('Seite danach vollständig sichtbar', true), () => check('Seite danach vollständig sichtbar', false));
+  await m.goto('app://transoil/index.html'); await sleep(800);
+  await m.goto('app://transoil/dieselkalkulation.html'); await sleep(5000);
+  check('Animation kommt im selben Programmlauf nicht nochmal', !(await m.$('#to-cur')) && !(await m.$('.to-pre')));
+  await m.goto('app://transoil/index.html'); await sleep(500);
+
   // 2. Buchung im Heizöl-Lager
   await m.goto('app://transoil/heizoel-lager.html'); await sleep(3000);
+  const sb = await m.evaluate(() => { const d = document.createElement('div'); d.style.height = '4000px'; document.body.appendChild(d); const r = { over: document.documentElement.scrollHeight > innerHeight, w: innerWidth - document.documentElement.clientWidth }; d.remove(); return r; });
+  check('Keine Scrollleiste am Fensterrand', sb.over && sb.w === 0, JSON.stringify(sb));
   check('Programmleiste (Shim) läuft auf der Lager-Seite', await m.evaluate(() => !!document.getElementById('to-bar')));
   await m.evaluate(() => {
     const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}');
