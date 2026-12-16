@@ -30,8 +30,12 @@ function startUpdateRestart(o) {
     fs.writeFileSync(script, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), fs.readFileSync(path.join(__dirname, 'update-neustart.ps1'))]));
     let logo = '';
     if (o.logo) { logo = path.join(o.dir, 'logo.png'); fs.writeFileSync(logo, o.logo); }
-    const child = spawn(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], {
-      detached: true, stdio: 'ignore', windowsHide: true,
+    // Über „start“ bekommt PowerShell eine eigene (versteckte) Konsole und läuft weiter, wenn TransOil sich beendet.
+    // Direkt mit detached gestartet beendet sich Windows PowerShell sofort, ohne das Skript auszuführen.
+    const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script];
+    const line = 'start "" /min "' + powershellPath() + '" ' + args.map((a) => '"' + a + '"').join(' ');
+    const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', line], {
+      detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true,
       env: { ...process.env, TO_SETUP: o.setup, TO_APP: o.app, TO_LOGO: logo, TO_READY: ready, TO_ABORT: abort, TO_VERSION: o.version || '', ...(o.extraEnv || {}) },
     });
     child.on('error', () => fallback(o.setup));
