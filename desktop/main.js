@@ -11,7 +11,7 @@ const { LoginStore } = require('./lib/logins');
 const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
-const { spawn } = require('child_process');
+const { startUpdateRestart, waitForFile } = require('./lib/restart');
 
 const ORIGIN = 'app://transoil';
 // Ohne "persist:" bleibt der Browser-Speicher nur im Arbeitsspeicher – nichts Unverschlüsseltes auf der Platte.
@@ -234,23 +234,26 @@ function start() {
     updateTimer = setInterval(() => { if (ready()) checkUpdates().catch(() => {}); }, 4 * 60 * 60 * 1000);
   }
 
-  function runInstaller(file) {
+  function runInstaller(file, version) {
+    let wait = Promise.resolve();
     if (process.env.TRANSOIL_UPDATE_DRYRUN && !app.isPackaged) {
-      fs.writeFileSync(process.env.TRANSOIL_UPDATE_DRYRUN, JSON.stringify({ file, args: ['--updated', '/S', '--force-run'] }));
+      fs.writeFileSync(process.env.TRANSOIL_UPDATE_DRYRUN, JSON.stringify({ file, args: ['--updated', '/S'], app: process.execPath }));
     } else if (process.platform === 'win32') {
-      // still installieren (über die bestehende Version) und danach das Programm wieder starten
-      const child = spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' });
-      child.unref();
+      // Ladefenster zeigen, still installieren und danach TransOil wieder starten
+      let logo = null;
+      try { logo = fs.readFileSync(path.join(WEB_DIR, 'Asset 2@1x.png')); } catch (e) { /* ohne Logo */ }
+      const r = startUpdateRestart({ dir: path.dirname(file), setup: file, app: process.execPath, logo, version });
+      wait = waitForFile(r.ready, 6000);
     } else {
       throw new Error('Updates werden nur unter Windows installiert.');
     }
     // Daten sichern und beenden, damit der Installer die Dateien ersetzen kann
     if (data) data.flush();
-    setTimeout(() => {
+    wait.then(() => {
       locking = true; // verhindert Dialoge beim Schließen
       for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.destroy();
       app.quit();
-    }, 600);
+    });
   }
 
   function openMain() {
@@ -755,7 +758,7 @@ function start() {
         const pct = total ? Math.floor((got / total) * 100) : 0;
         if (pct !== last && !e.sender.isDestroyed()) { last = pct; e.sender.send('update:progress', pct); }
       });
-      runInstaller(file);
+      runInstaller(file, r.latest.version);
       return { ok: true, version: r.latest.version };
     } catch (err) {
       installing = false;

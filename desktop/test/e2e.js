@@ -183,9 +183,25 @@ function startMock() {
   await quit.then(() => check('Programm beendet sich für die Installation', true),
     async () => check('Programm beendet sich für die Installation', false, await u.textContent('.msg').catch(() => '?')));
   const inst = fs.existsSync(dry) ? JSON.parse(fs.readFileSync(dry, 'utf8')) : null;
-  check('Installer gestartet mit /S --updated --force-run', !!inst && inst.args.join(' ') === '--updated /S --force-run');
+  check('Installer still (--updated /S), danach Neustart von TransOil', !!inst && inst.args.join(' ') === '--updated /S' && !!inst.app);
   check('Download ohne Zugang an den Download-Server', !!mock.seen.download && mock.seen.download.auth === null);
   check('Heruntergeladene Datei vollständig', !!inst && fs.existsSync(inst.file) && fs.readFileSync(inst.file).equals(SETUP));
+
+  // Windows: Ladefenster + Installer + Neustart wirklich ausführen (mit Platzhaltern statt Setup/TransOil)
+  if (process.platform === 'win32') {
+    const { startUpdateRestart, waitForFile } = require('../lib/restart');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-neustart-'));
+    const mark = path.join(dir, 'neustart.ok');
+    fs.writeFileSync(path.join(dir, 'setup.js'), 'setTimeout(()=>{}, 3000)');
+    fs.writeFileSync(path.join(dir, 'app.js'), 'require("fs").writeFileSync(' + JSON.stringify(mark) + ', process.argv.slice(2).join(" ") || "ok")');
+    const t0 = Date.now();
+    const r = startUpdateRestart({ dir, setup: process.execPath, app: process.execPath, version: '9.9.9',
+      logo: fs.readFileSync(path.join(APP, 'web', 'Asset 2@1x.png')),
+      extraEnv: { TO_SETUP_ARGS: '"' + path.join(dir, 'setup.js') + '"', TO_APP_ARGS: '"' + path.join(dir, 'app.js') + '"' } });
+    check('Ladefenster erscheint', await waitForFile(r.ready, 15000));
+    const started = await waitForFile(mark, 30000);
+    check('Nach dem Installer startet das Programm neu', started, ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+  }
 
   mock.srv.close();
   try { fs.rmSync(ud, { recursive: true, force: true }); } catch (e) { /* egal */ }
