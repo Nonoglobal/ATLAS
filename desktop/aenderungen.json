@@ -62,5 +62,13 @@
       "Verkauf: Die automatische Preisermittlung ist weg. Du gibst den Bruttopreis pro Liter selbst ein, der Nettopreis wird darunter angezeigt.",
       "Das gilt für Vorbestellungen und Direktverkäufe. Bestehende Vorbestellungen und Buchungen bleiben unverändert."
     ]
+  },
+  {
+    "nr": 7,
+    "datum": "2026-12-16",
+    "titel": "Nettopreis rechts neben dem Bruttopreis",
+    "punkte": [
+      "Verkauf: Rechts neben dem Bruttopreis steht jetzt in einem eigenen Kasten der Nettopreis. Er wird automatisch berechnet und kann nicht eingegeben werden."
+    ]
   }
 ]
