@@ -38,6 +38,7 @@ if (isNotePage) {
     isDesktop: true,
     ui: { action: (a) => ipcRenderer.send('ui:action', String(a)) },
     user: () => ipcRenderer.sendSync('user:get'),
+    anim: () => ipcRenderer.sendSync('anim:should'),
     update: {
       state: () => ipcRenderer.sendSync('update:get'),
       onState: (cb) => { ipcRenderer.on('update:state', (_e, st) => cb({ available: !!(st && st.available), version: String((st && st.version) || '') })); },

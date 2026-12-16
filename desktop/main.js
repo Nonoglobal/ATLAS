@@ -11,7 +11,7 @@ const { LoginStore } = require('./lib/logins');
 const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
-const { startUpdateRestart, waitForFile } = require('./lib/restart');
+const { startUpdateRestart, waitForFile, giveUp } = require('./lib/restart');
 
 const ORIGIN = 'app://transoil';
 // Ohne "persist:" bleibt der Browser-Speicher nur im Arbeitsspeicher – nichts Unverschlüsseltes auf der Platte.
@@ -71,6 +71,8 @@ function start() {
   let ablageWin = null;
   let locking = false;
   const contentWindows = new Set();
+  const navState = new Map();      // webContents-ID -> { prev, cur }
+  const animatedPages = new Set(); // Bereiche, die in diesem Programmlauf schon aufgebaut wurden
   let failed = 0;
 
   // ---------- Seiten ausliefern ----------
@@ -243,7 +245,7 @@ function start() {
       let logo = null;
       try { logo = fs.readFileSync(path.join(WEB_DIR, 'Asset 2@1x.png')); } catch (e) { /* ohne Logo */ }
       const r = startUpdateRestart({ dir: path.dirname(file), setup: file, app: process.execPath, logo, version });
-      wait = waitForFile(r.ready, 6000);
+      wait = waitForFile(r.ready, 6000).then((ok) => { if (!ok) giveUp(r, file); });
     } else {
       throw new Error('Updates werden nur unter Windows installiert.');
     }
@@ -313,6 +315,13 @@ function start() {
   function setupContent(win) {
     contentWindows.add(win);
     shortcuts(win);
+    // für die Aufbau-Animation merken, von welcher Seite man kommt
+    const wcId = win.webContents.id;
+    win.webContents.on('did-start-navigation', (details) => {
+      if (!details || !details.isMainFrame || details.isSameDocument) return;
+      navState.set(wcId, { prev: win.webContents.getURL() || '', cur: details.url });
+    });
+    win.on('closed', () => navState.delete(wcId));
     win.on('close', () => { if (data && data.isOpen()) { try { data.flush(); } catch (e) { if (data.onError) data.onError(e); } } });
     win.on('session-end', () => { if (data && data.isOpen()) { try { data.flush(); } catch (e) { /* Windows fährt herunter */ } } });
     win.on('closed', () => {
@@ -539,6 +548,24 @@ function start() {
   ipcMain.on('store:remove', (e, k) => { if (fromContent(e) && ready() && typeof k === 'string') data.remove(k); });
   ipcMain.on('store:clear', (e) => { if (fromContent(e) && ready()) data.clear(); });
   // Angemeldeter Nutzer (für den Namen auf Rechnungen)
+  // Aufbau-Animation: nur beim Wechsel von der Startseite in einen Bereich, je Bereich einmal pro Programmstart
+  const ANIM_PAGES = /^\/(dieselkalkulation|heizoel|heizoel-lager|thg)\.html$/;
+  // Achtung: Electron antwortet beim ersten Setzen von returnValue – daher nur einmal setzen.
+  ipcMain.on('anim:should', (e) => {
+    let ok = false;
+    try {
+      const st = fromContent(e) && ready() ? navState.get(e.sender.id) : null;
+      if (st) {
+        const page = new URL(st.cur).pathname;
+        const prev = new URL(st.prev || 'app://transoil/').pathname;
+        if (ANIM_PAGES.test(page) && (prev === '/index.html' || prev === '/') && !animatedPages.has(page)) {
+          animatedPages.add(page);
+          ok = true;
+        }
+      }
+    } catch (err) { ok = false; }
+    e.returnValue = ok;
+  });
   ipcMain.on('update:get', (e) => { e.returnValue = fromContent(e) && ready() ? updateState() : { available: false }; });
   ipcMain.on('user:get', (e) => { e.returnValue = fromContent(e) && ready() ? { name: currentUser.name, fullName: currentUser.fullName } : null; });
 
@@ -778,6 +805,8 @@ function start() {
 
   app.on('web-contents-created', (ev, wc) => {
     wc.on('will-attach-webview', (e) => e.preventDefault());
+    // keine sichtbare Scrollleiste am Fensterrand – Scrollen mit Mausrad/Touchpad bleibt
+    wc.on('dom-ready', () => { wc.insertCSS('html,body{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}', { cssOrigin: 'user' }).catch(() => {}); });
   });
 
   app.whenReady().then(() => {

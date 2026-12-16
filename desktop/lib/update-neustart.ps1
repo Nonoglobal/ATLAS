@@ -29,7 +29,7 @@ $titel = New-Object System.Windows.Forms.Label
 $titel.Text = 'Update wird installiert ' + [char]0x2026
 if ($env:TO_VERSION) { $titel.Text = 'Version ' + $env:TO_VERSION + ' wird installiert ' + [char]0x2026 }
 $titel.ForeColor = [System.Drawing.Color]::White
-$titel.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+$titel.Font = New-Object System.Drawing.Font('Segoe UI', 13, 'Bold')
 $titel.TextAlign = 'MiddleCenter'
 $titel.Size = New-Object System.Drawing.Size(480, 32)
 $titel.Location = New-Object System.Drawing.Point(0, 116)
@@ -74,6 +74,9 @@ function Schritt {
 
 # kurz warten, bis TransOil sich beendet hat
 Weiter 1200
+
+# Programm hat inzwischen selbst den Installer gestartet (Ladefenster kam zu spät)
+if ($env:TO_ABORT -and (Test-Path -LiteralPath $env:TO_ABORT)) { $f.Close(); if ($env:TO_LOG) { Stop-Transcript | Out-Null }; exit }
 
 $setupArgs = '--updated /S'
 if ($env:TO_SETUP_ARGS) { $setupArgs = $env:TO_SETUP_ARGS }

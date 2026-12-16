@@ -21,7 +21,7 @@
   {
     "nr": 3,
     "datum": "2026-12-16",
-    "titel": "Vorbestellungen, Preise, Direktlieferungen und Update-Neustart",
+    "titel": "Vorbestellungen, Preise, Startseite und Update-Neustart",
     "punkte": [
       "Verkauf › Vorbestellung: Der kalkulierte Preis steht jetzt groß als Bruttopreis, der Nettopreis klein daneben.",
       "Neue Felder bei jeder Vorbestellung: Kundennummer, Lieferort und eine Notiz. Die Notiz ist in der Liste immer sichtbar.",
@@ -30,7 +30,10 @@
       "Lagerkapazität auf 105.000 l erhöht. Deine gespeicherten Buchungen bleiben unverändert, nur die Anzeigen werden neu berechnet.",
       "Aktuelle Verkaufspreise: Jede Kachel zeigt jetzt den Bruttopreis = Mischpreis brutto + Aufschlag (z. B. 1,46 € + 0,10 € = 1,56 €). Neue Vorbestellungen rechnen genauso.",
       "Direktlieferungen: Sobald Ist-Liter und tatsächliche Zugmenge eingetragen sind, füllt sich „Rest ins Lager“ automatisch.",
-      "Updates: Ab jetzt erscheint beim Installieren ein Ladefenster und TransOil startet danach von selbst neu."
+      "Updates: Ab jetzt erscheint beim Installieren ein Ladefenster und TransOil startet danach von selbst neu.",
+      "Neue Aufbau-Animation: Wenn du von der Startseite in einen Kalkulator, das Lager oder die THG-Prämie gehst, setzen Mauszeiger die Seite zusammen – einmal pro Programmstart. Ein Klick überspringt sie.",
+      "Startseite: neue Bilder für Heizöl und THG-Prämie.",
+      "Die Scrollleiste am rechten Fensterrand ist weg. Scrollen mit Mausrad oder Touchpad geht wie gewohnt."
     ]
   }
 ]

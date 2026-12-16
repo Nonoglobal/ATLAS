@@ -22,7 +22,8 @@ function powershellPath() {
 function startUpdateRestart(o) {
   fs.mkdirSync(o.dir, { recursive: true });
   const ready = path.join(o.dir, 'ladefenster.ok');
-  try { fs.unlinkSync(ready); } catch (e) { /* egal */ }
+  const abort = path.join(o.dir, 'abbruch.ok');
+  for (const f of [ready, abort]) { try { fs.unlinkSync(f); } catch (e) { /* egal */ } }
   try {
     const script = path.join(o.dir, 'update-neustart.ps1');
     // mit BOM, damit Windows PowerShell 5.1 die Datei als UTF-8 liest
@@ -31,15 +32,21 @@ function startUpdateRestart(o) {
     if (o.logo) { logo = path.join(o.dir, 'logo.png'); fs.writeFileSync(logo, o.logo); }
     const child = spawn(powershellPath(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], {
       detached: true, stdio: 'ignore', windowsHide: true,
-      env: { ...process.env, TO_SETUP: o.setup, TO_APP: o.app, TO_LOGO: logo, TO_READY: ready, TO_VERSION: o.version || '', ...(o.extraEnv || {}) },
+      env: { ...process.env, TO_SETUP: o.setup, TO_APP: o.app, TO_LOGO: logo, TO_READY: ready, TO_ABORT: abort, TO_VERSION: o.version || '', ...(o.extraEnv || {}) },
     });
     child.on('error', () => fallback(o.setup));
     child.unref();
-    return { ready };
+    return { ready, abort };
   } catch (e) {
     fallback(o.setup);
-    return { ready: null };
+    return { ready: null, abort: null };
   }
+}
+
+/** Ladefenster kam nicht: Hilfsskript abbrechen und den Installer direkt starten */
+function giveUp(r, setup) {
+  if (r && r.abort) { try { fs.writeFileSync(r.abort, 'x'); } catch (e) { /* egal */ } }
+  fallback(setup);
 }
 
 let fellBack = false;
@@ -65,4 +72,4 @@ function waitForFile(file, ms) {
   });
 }
 
-module.exports = { startUpdateRestart, waitForFile };
+module.exports = { startUpdateRestart, waitForFile, giveUp };
