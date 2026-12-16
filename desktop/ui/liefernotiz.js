@@ -20,7 +20,7 @@
     const body = $('pRows');
     body.replaceChildren();
     if (!orders.length) {
-      const tr = el('tr', 'empty'); const td = el('td', '', 'Keine Vorbestellungen für diesen Tag.'); td.colSpan = 5; tr.append(td); body.append(tr);
+      const tr = el('tr', 'empty'); const td = el('td', '', 'Keine Vorbestellungen für diesen Tag.'); td.colSpan = 4; tr.append(td); body.append(tr);
     }
     let sum = 0;
     orders.forEach((o, i) => {
@@ -29,13 +29,11 @@
       const who = el('td', 'ref', o.ref);
       const info = [o.custNo ? 'Kd.-Nr. ' + o.custNo : '', o.place].filter(Boolean).join(' · ');
       if (info) who.append(el('div', 'sub', info));
+      if (o.delivered) who.append(el('div', 'sub', '✓ geliefert'));
       if (o.note) who.append(el('div', 'onote', 'Notiz: ' + o.note));
       const pr = el('td', 'r', nf(2).format(o.price) + ' €');
       if (o.net != null) pr.append(el('div', 'sub', 'netto ' + nf(2).format(o.net) + ' €'));
       tr.append(el('td', '', String(i + 1)), who, el('td', 'r', nf(0).format(o.qty) + ' l'), pr);
-      const c = el('td', 'c');
-      if (o.delivered) c.textContent = '✓ geliefert'; else c.append(el('span', 'box'));
-      tr.append(c);
       body.append(tr);
     });
     $('pGesamt').textContent = nf(0).format(sum) + ' Liter';
@@ -48,13 +46,21 @@
   }
 
   // Beim Drucken alles auf eine A4-Seite bringen (bei vielen Bestellungen etwas verkleinern)
+  // Bei wenigen Bestellungen werden die Zeilen höher, damit die Seite gut lesbar gefüllt ist.
   function fit() {
-    const pg = $('page');
+    const pg = $('page'), root = document.documentElement.style;
+    root.setProperty('--rowpad', '3mm');
     pg.style.minHeight = '0';
-    const h = pg.getBoundingClientRect().height;
-    pg.style.minHeight = '';
+    let h = pg.getBoundingClientRect().height;
     const max = 277 * 96 / 25.4 - 8;
-    document.documentElement.style.setProperty('--fit', String(h > max ? Math.max(0.35, max / h) : 1));
+    const rows = pg.querySelectorAll('.pos tbody tr:not(.empty)').length;
+    if (rows && h < max) {
+      const mm = 96 / 25.4, extra = Math.min(14 * mm, (max - h - 4) / rows);
+      if (extra > 0) root.setProperty('--rowpad', (3 * mm + extra / 2).toFixed(1) + 'px');
+      h = pg.getBoundingClientRect().height;
+    }
+    pg.style.minHeight = '';
+    root.setProperty('--fit', String(h > max ? Math.max(0.35, max / h) : 1));
   }
 
   async function output(kind) {
