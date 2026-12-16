@@ -70,5 +70,14 @@
     "punkte": [
       "Verkauf: Rechts neben dem Bruttopreis steht jetzt in einem eigenen Kasten der Nettopreis. Er wird automatisch berechnet und kann nicht eingegeben werden."
     ]
+  },
+  {
+    "nr": 8,
+    "datum": "2026-12-16",
+    "titel": "Druck der Vorbestellungen",
+    "punkte": [
+      "Beim Drucken der Vorbestellungen und der Liefernotiz sind die Zeilen jetzt größer und füllen die A4-Seite. Bei bis zu 15 Bestellungen bleibt alles gut lesbar.",
+      "Die Kästchen rechts sind weg."
+    ]
   }
 ]
