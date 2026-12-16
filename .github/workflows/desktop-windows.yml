@@ -77,7 +77,7 @@ jobs:
       # Die EXE enthält den Zugang zum Login-Speicher, darum wird sie nie öffentlich veröffentlicht:
       # nur als privater Release-Entwurf (sichtbar für Repo-Mitglieder).
       - name: Privaten Release-Entwurf ablegen
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'pull_request' && format('desktop-test-pr{0}', github.event.pull_request.number) || 'desktop-update' }}

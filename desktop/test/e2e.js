@@ -197,10 +197,15 @@ function startMock() {
     const t0 = Date.now();
     const r = startUpdateRestart({ dir, setup: process.execPath, app: process.execPath, version: '9.9.9',
       logo: fs.readFileSync(path.join(APP, 'web', 'Asset 2@1x.png')),
-      extraEnv: { TO_SETUP_ARGS: '"' + path.join(dir, 'setup.js') + '"', TO_APP_ARGS: '"' + path.join(dir, 'app.js') + '"' } });
+      extraEnv: { TO_LOG: path.join(dir, 'log.txt'), TO_SETUP_ARGS: '"' + path.join(dir, 'setup.js') + '"', TO_APP_ARGS: '"' + path.join(dir, 'app.js') + '"' } });
     check('Ladefenster erscheint', await waitForFile(r.ready, 15000));
     const started = await waitForFile(mark, 30000);
     check('Nach dem Installer startet das Programm neu', started, ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+    if (!started) {
+      console.log('--- PowerShell-Protokoll ---');
+      try { console.log(fs.readFileSync(path.join(dir, 'log.txt'), 'utf8')); } catch (e) { console.log('(kein Protokoll)', e.message); }
+      console.log('Dateien:', fs.readdirSync(dir));
+    }
   }
 
   mock.srv.close();

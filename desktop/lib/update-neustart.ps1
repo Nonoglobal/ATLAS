@@ -2,6 +2,7 @@
 # Wird vom Programm in den Temp-Ordner geschrieben und mit Umgebungsvariablen gestartet:
 #   TO_SETUP, TO_SETUP_ARGS, TO_APP, TO_APP_ARGS, TO_LOGO, TO_READY, TO_VERSION
 $ErrorActionPreference = 'SilentlyContinue'
+if ($env:TO_LOG) { $ErrorActionPreference = 'Continue'; Start-Transcript -LiteralPath $env:TO_LOG -Force | Out-Null }
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -86,3 +87,4 @@ if ($env:TO_APP_ARGS) { $appArgs = $env:TO_APP_ARGS }
 Start-Process -FilePath $env:TO_APP -ArgumentList $appArgs
 Weiter 2500
 $f.Close()
+if ($env:TO_LOG) { Stop-Transcript | Out-Null }
