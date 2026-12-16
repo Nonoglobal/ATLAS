@@ -1,0 +1,215 @@
+'use strict';
+// Ende-zu-Ende-Test des echten Programms (läuft lokal und in GitHub Actions unter Windows):
+// Login anlegen, Buchung im Heizöl-Lager, Programm schließen, neu starten -> Buchung muss noch da sein.
+// Danach: Update-Knopf findet eine neue Version, lädt sie (mit Weiterleitung) und startet den Installer.
+const { _electron: electron } = require('playwright-core');
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { fakeGitHub } = require('./fake-github');
+
+const APP = path.join(__dirname, '..');
+const TOKEN = 'testtoken';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failures = 0;
+function check(name, ok, info) {
+  console.log((ok ? 'OK    ' : 'FEHLER') + '  ' + name + (info !== undefined ? '  (' + info + ')' : ''));
+  if (!ok) failures++;
+}
+
+// GitHub-Ersatz: Contents-API (Logins) + Releases (Updates) + Download mit Weiterleitung
+const SETUP = Buffer.concat([Buffer.from('MZ-TransOil-Test-Setup-'), crypto.randomBytes(300000)]);
+function startMock() {
+  const gh = fakeGitHub(TOKEN);
+  const seen = { download: null };
+  const srv = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', async () => {
+      const u = new URL(req.url, 'http://x');
+      const json = (st, o) => { res.writeHead(st, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (/\/releases$/.test(u.pathname)) {
+        if (req.headers.authorization !== 'Bearer ' + TOKEN) return json(401, {});
+        return json(200, [
+          { tag_name: 'desktop-update', draft: true, assets: [
+            { id: 11, name: 'TransOil-Setup-9.9.9.exe', size: SETUP.length, state: 'uploaded', updated_at: '2026-12-15T10:00:00Z',
+              digest: 'sha256:' + crypto.createHash('sha256').update(SETUP).digest('hex') },
+            { id: 10, name: 'TransOil-Setup-1.0.0.exe', size: 5, state: 'uploaded' },
+          ] },
+          { tag_name: 'etwas-anderes', assets: [{ id: 12, name: 'TransOil-Setup-99.0.0.exe', size: 5 }] },
+        ]);
+      }
+      if (/\/releases\/assets\/11$/.test(u.pathname)) {
+        if (req.headers.authorization !== 'Bearer ' + TOKEN) return json(401, {});
+        res.writeHead(302, { location: 'http://127.0.0.1:' + srv.address().port + '/download/setup?sig=abc' });
+        return res.end();
+      }
+      if (u.pathname === '/download/setup') {
+        seen.download = { auth: req.headers.authorization || null };
+        if (req.headers.authorization) { res.writeHead(400); return res.end('auth not allowed'); }
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': SETUP.length });
+        return res.end(SETUP);
+      }
+      const r = await gh.fetch('http://x' + req.url, { method: req.method, headers: { Authorization: req.headers.authorization }, body: body || undefined });
+      json(r.status, await r.json());
+    });
+  });
+  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ srv, gh, seen, url: 'http://127.0.0.1:' + srv.address().port })));
+}
+
+(async () => {
+  const mock = await startMock();
+  const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-e2e-'));
+  const dry = path.join(ud, 'installer.json');
+  const env = {
+    ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: 'test-datei-schluessel-123',
+    TRANSOIL_LOGIN_API: mock.url, TRANSOIL_UPDATE_CHANNEL: 'desktop-test', TRANSOIL_UPDATE_DRYRUN: dry,
+  };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const launch = async () => {
+    const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env });
+    const w = await app.firstWindow();
+    await w.waitForLoadState('domcontentloaded');
+    return { app, w };
+  };
+  const waitWin = async (app, re) => {
+    for (let i = 0; i < 100; i++) {
+      const m = app.windows().find((x) => re.test(x.url()));
+      if (m) { await m.waitForLoadState('domcontentloaded'); return m; }
+      await sleep(150);
+    }
+    throw new Error('Fenster fehlt: ' + re);
+  };
+  const login = async (w) => {
+    await w.waitForSelector('#pw');
+    await w.fill('#user', 'luka'); await w.fill('#pw', 'Passwort123');
+    await w.click('button[type=submit]');
+  };
+
+  // 1. Login anlegen und anmelden
+  let { app, w } = await launch();
+  await w.waitForSelector('#user');
+  await w.click('text=Login anlegen'); await w.waitForSelector('#full');
+  await w.fill('#full', 'Test Person'); await w.fill('#user', 'luka');
+  await w.fill('#pw1', 'Passwort123'); await w.fill('#pw2', 'Passwort123'); await w.fill('#appr', 'RAT');
+  await w.click('button[type=submit]'); await sleep(2500);
+  check('Login im (Ersatz-)Repo angelegt', mock.gh.files.has('logins/logins.enc'));
+  await login(w);
+  let m = await waitWin(app, /index\.html/);
+  // „Was ist neu“ erscheint beim ersten Start dieser Version
+  const nw = await waitWin(app, /login\.html#neu/);
+  await nw.waitForSelector('.news');
+  check('Fenster „Was ist neu“ mit Änderungen', (await nw.textContent('#view')).includes('Liefernotiz'));
+  if (process.env.E2E_SHOTS) await nw.screenshot({ path: path.join(process.env.E2E_SHOTS, 'neu.png') });
+  // Das Fenster schließt sich beim Klick sofort; das darf den Klick nicht als Fehler werten
+  await nw.click('text=Alles klar', { noWaitAfter: true }).catch((e) => { if (!/closed/i.test(e.message)) throw e; });
+  await sleep(600);
+  check('„Was ist neu“ schließt mit „Alles klar“', !app.windows().some((x) => /#neu/.test(x.url())));
+
+  // 2. Buchung im Heizöl-Lager
+  await m.goto('app://transoil/heizoel-lager.html'); await sleep(3000);
+  check('Programmleiste (Shim) läuft auf der Lager-Seite', await m.evaluate(() => !!document.getElementById('to-bar')));
+  await m.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}');
+    d.e2eMarker = 'BUCHUNG-123';
+    localStorage.setItem('transoil-heizoel-v1', JSON.stringify(d));
+  });
+  await sleep(50); // sofort schließen, wie ein Nutzer
+  const closed = app.waitForEvent('close');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((x) => x.close()));
+  await closed;
+  check('Datendatei auf der Platte', fs.existsSync(path.join(ud, 'daten', 'daten.enc')));
+
+  // 3. Neustart -> Buchung noch da
+  ({ app, w } = await launch());
+  await login(w);
+  m = await waitWin(app, /index\.html/);
+  await sleep(2000);
+  check('„Was ist neu“ kommt nach dem Neustart nicht nochmal', !app.windows().some((x) => /#neu/.test(x.url())));
+  await m.goto('app://transoil/heizoel-lager.html'); await sleep(3000);
+  const marker = await m.evaluate(() => (JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}')).e2eMarker);
+  check('Buchung nach Neustart noch da', marker === 'BUCHUNG-123', marker);
+
+  // 4. Liefernotiz: Vorbestellungen eines Liefertags
+  await m.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}');
+    const mk = (id, day, ref, qty, netQuote) => {
+      const vat = 20; const grossUnit = grossPrice(netQuote, vat); // grossPrice kommt aus der Lager-Seite
+      return { id, day, booked: '2026-12-15', ref, qty, netQuote, vat, grossUnit, unit: grossUnit / (1 + vat / 100),
+        ...(id === 1 ? { custNo: 'K-1042', place: 'Hauptstraße 12, 9500 Villach', note: 'Tank im Keller' } : {}) };
+    };
+    d.days = [...new Set([...(d.days || []), '2026-12-18', '2026-12-19'])];
+    d.orders = [mk(1, '2026-12-18', 'Huber, Villach', 1500, 0.99), mk(2, '2026-12-18', 'Gasthof Post', 3000, 0.95),
+      mk(3, '2026-12-18', 'Maier', 800, 1.02), mk(4, '2026-12-19', 'Anderer Tag', 999, 1)];
+    d.nextOrderId = 5;
+    localStorage.setItem('transoil-heizoel-v1', JSON.stringify(d));
+  });
+  await m.goto('app://transoil/heizoel-lager.html'); await sleep(2500);
+  await m.click('#to-tools button.liefernotiz');
+  const n = await waitWin(app, /liefernotiz\.html/);
+  await n.waitForFunction(() => document.querySelectorAll('#pRows tr').length > 0);
+  await n.selectOption('#tag', '2026-12-18');
+  await sleep(200);
+  const rows = await n.$$eval('#pRows tr', (t) => t.length);
+  check('Liefernotiz: 3 Vorbestellungen am 18.12.', rows === 3, rows);
+  const total = (await n.textContent('#pGesamt')).replace(/\s/g, ' ');
+  check('Liefernotiz: Gesamtliter unten', /5[.\u202f ]?300 Liter/.test(total), total);
+  check('Liefernotiz: Name der Person', (await n.textContent('#pPerson')) === 'Test Person');
+  const rowText = await n.textContent('#pRows');
+  check('Liefernotiz: Kundennummer, Lieferort und Notiz', rowText.includes('K-1042') && rowText.includes('9500 Villach') && rowText.includes('Tank im Keller'));
+  if (process.env.E2E_SHOTS) {
+    await n.setViewportSize({ width: 1240, height: 1180 }).catch(() => {});
+    await n.screenshot({ path: path.join(process.env.E2E_SHOTS, 'liefernotiz.png') });
+    const pdf = await app.evaluate(async ({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => /liefernotiz/.test(x.webContents.getURL()));
+      return (await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })).toString('base64');
+    });
+    fs.writeFileSync(path.join(process.env.E2E_SHOTS, 'liefernotiz.pdf'), Buffer.from(pdf, 'base64'));
+  }
+  await n.close();
+
+  // 5. Update-Knopf
+  await m.waitForFunction(() => { const b = document.querySelector('#to-tools button.update'); return b && b.classList.contains('has'); }, null, { timeout: 20000 })
+    .then(() => check('Update-Symbol zeigt neue Version an', true), () => check('Update-Symbol zeigt neue Version an', false));
+  await m.click('#to-tools button.update');
+  const u = await waitWin(app, /login\.html#update/);
+  await u.waitForSelector('text=Jetzt aktualisieren', { timeout: 15000 });
+  check('Update-Fenster nennt Version 9.9.9', (await u.textContent('#view')).includes('9.9.9'));
+  if (process.env.E2E_SHOTS) await u.screenshot({ path: path.join(process.env.E2E_SHOTS, 'update.png') });
+  const quit = app.waitForEvent('close', { timeout: 30000 });
+  await u.click('text=Jetzt aktualisieren');
+  await quit.then(() => check('Programm beendet sich für die Installation', true),
+    async () => check('Programm beendet sich für die Installation', false, await u.textContent('.msg').catch(() => '?')));
+  const inst = fs.existsSync(dry) ? JSON.parse(fs.readFileSync(dry, 'utf8')) : null;
+  check('Installer still (--updated /S), danach Neustart von TransOil', !!inst && inst.args.join(' ') === '--updated /S' && !!inst.app);
+  check('Download ohne Zugang an den Download-Server', !!mock.seen.download && mock.seen.download.auth === null);
+  check('Heruntergeladene Datei vollständig', !!inst && fs.existsSync(inst.file) && fs.readFileSync(inst.file).equals(SETUP));
+
+  // Windows: Ladefenster + Installer + Neustart wirklich ausführen (mit Platzhaltern statt Setup/TransOil)
+  if (process.platform === 'win32') {
+    const { startUpdateRestart, waitForFile } = require('../lib/restart');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-neustart-'));
+    const mark = path.join(dir, 'neustart.ok');
+    fs.writeFileSync(path.join(dir, 'setup.js'), 'setTimeout(()=>{}, 3000)');
+    fs.writeFileSync(path.join(dir, 'app.js'), 'require("fs").writeFileSync(' + JSON.stringify(mark) + ', process.argv.slice(2).join(" ") || "ok")');
+    const t0 = Date.now();
+    const r = startUpdateRestart({ dir, setup: process.execPath, app: process.execPath, version: '9.9.9',
+      logo: fs.readFileSync(path.join(APP, 'web', 'Asset 2@1x.png')),
+      extraEnv: { TO_LOG: path.join(dir, 'log.txt'), TO_SETUP_ARGS: '"' + path.join(dir, 'setup.js') + '"', TO_APP_ARGS: '"' + path.join(dir, 'app.js') + '"' } });
+    check('Ladefenster erscheint', await waitForFile(r.ready, 15000));
+    const started = await waitForFile(mark, 30000);
+    check('Nach dem Installer startet das Programm neu', started, ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+    if (!started) {
+      console.log('--- PowerShell-Protokoll ---');
+      try { console.log(fs.readFileSync(path.join(dir, 'log.txt'), 'utf8')); } catch (e) { console.log('(kein Protokoll)', e.message); }
+      console.log('Dateien:', fs.readdirSync(dir));
+    }
+  }
+
+  mock.srv.close();
+  try { fs.rmSync(ud, { recursive: true, force: true }); } catch (e) { /* egal */ }
+  console.log(failures ? failures + ' Fehler' : 'Alles OK');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error('ABBRUCH', e); process.exit(1); });

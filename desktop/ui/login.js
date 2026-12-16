@@ -1,0 +1,307 @@
+'use strict';
+(function () {
+  const api = window.transoilAuth;
+  const view = document.getElementById('view');
+  const konto = location.hash === '#konto';
+  const updatePage = location.hash === '#update';
+  const newsPage = location.hash === '#neu';
+  let st = null;
+
+  // kleines DOM-Hilfsmittel (kein innerHTML mit Benutzertext)
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'on') for (const [ev, fn] of Object.entries(v)) el.addEventListener(ev, fn);
+      else if (k === 'class') el.className = v;
+      else if (v === true) el.setAttribute(k, '');
+      else if (v !== false && v != null) el.setAttribute(k, v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return el;
+  }
+
+  function render(...nodes) {
+    view.replaceChildren(...nodes);
+    const f = view.querySelector('input:not([type=checkbox])');
+    if (f) f.focus();
+  }
+
+  function msgEl() { return h('div', { class: 'msg', role: 'status' }); }
+  function setMsg(el, text, ok) { el.textContent = text || ''; el.className = 'msg ' + (ok ? 'success' : 'error'); }
+
+  async function busy(btn, fn) {
+    const old = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Bitte warten …';
+    try { return await fn(); } finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = old; } }
+  }
+
+  function pwField(id, label, autocomplete) {
+    return [h('label', { for: id }, label), h('input', { id, type: 'password', autocomplete: autocomplete || 'current-password' })];
+  }
+
+  const val = (id) => document.getElementById(id).value;
+
+  function form(onSubmit, ...kids) {
+    return h('form', { on: { submit: (e) => { e.preventDefault(); onSubmit(e); } } }, ...kids);
+  }
+
+  const link = (text, fn) => h('button', { class: 'link', type: 'button', on: { click: fn } }, text);
+
+  function notConfigured() {
+    render(
+      h('h1', {}, 'Login-Speicher nicht eingerichtet'),
+      h('p', {}, 'Diese Version des Programms hat keinen Zugang zum Login-Speicher. Bitte die aktuelle Version installieren.'),
+    );
+  }
+
+  // ---------- Anmelden ----------
+  function loginView(note, name) {
+    if (!st.configured) return notConfigured();
+    const m = msgEl();
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Anmelden');
+    const nodes = [
+      h('h1', {}, 'Anmelden'),
+      h('p', { class: 'small' }, 'Mit Ihrem TransOil-Login.'),
+      form(async () => {
+        await busy(btn, async () => {
+          const r = await api.login(val('user'), val('pw'));
+          if (!r.ok) { setMsg(m, r.error); const f = document.getElementById('pw'); if (f) { f.value = ''; f.focus(); } return; }
+          if (r.legacy) legacyView();
+        });
+      },
+      h('label', { for: 'user' }, 'Nutzername'),
+      h('input', { id: 'user', type: 'text', autocomplete: 'username', value: name || st.lastUser || '', spellcheck: 'false' }),
+      ...pwField('pw', 'Passwort'), btn),
+    ];
+    if (st.helloUser) {
+      const hb = h('button', { class: 'btn alt', type: 'button', on: { click: () => busy(hb, async () => {
+        setMsg(m, 'Bitte im Windows-Hello-Fenster bestätigen …', true);
+        const r = await api.helloLogin();
+        if (!r.ok) return setMsg(m, r.error);
+        setMsg(m, '');
+        if (r.legacy) legacyView();
+      }) } }, h('span', { class: 'ico' }, '☺'), 'Windows Hello (' + st.helloUser + ')');
+      nodes.push(hb);
+    }
+    nodes.push(m, h('div', { class: 'links' }, link('Login anlegen', createView), link('Passwort vergessen?', recoverView)));
+    render(...nodes);
+    // Fokus aufs Passwort, wenn der Name schon da ist
+    if (val('user')) document.getElementById('pw').focus();
+    if (note) setMsg(m, note, true);
+  }
+
+  // ---------- Login anlegen ----------
+  function createView() {
+    const m = msgEl();
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Login anlegen');
+    render(
+      h('h1', {}, 'Login anlegen'),
+      h('p', { class: 'small' }, 'Neue Nutzer brauchen das Login-Genehmigungspasswort.'),
+      form(async () => {
+        if (val('pw1') !== val('pw2')) return setMsg(m, 'Die Passwörter stimmen nicht überein.');
+        await busy(btn, async () => {
+          const r = await api.createUser(val('user'), val('full'), val('pw1'), val('appr'));
+          if (!r.ok) return setMsg(m, r.error);
+          loginView('Login „' + r.name + '“ angelegt. Jetzt anmelden.', r.name);
+        });
+      },
+      h('label', { for: 'full' }, 'Vor- und Nachname (steht auf der Liefernotiz)'),
+      h('input', { id: 'full', type: 'text', autocomplete: 'name', maxlength: '80' }),
+      h('label', { for: 'user' }, 'Nutzername'),
+      h('input', { id: 'user', type: 'text', autocomplete: 'off', maxlength: '40', spellcheck: 'false' }),
+      ...pwField('pw1', 'Passwort (mindestens ' + st.minLength + ' Zeichen)', 'new-password'),
+      ...pwField('pw2', 'Passwort wiederholen', 'new-password'),
+      h('div', { class: 'sep' }),
+      ...pwField('appr', 'Login-Genehmigungspasswort', 'off'),
+      btn, m),
+      link('Zurück zur Anmeldung', () => loginView()),
+    );
+  }
+
+  // ---------- Passwort vergessen ----------
+  function recoverView() {
+    const m = msgEl();
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Neues Passwort speichern');
+    render(
+      h('h1', {}, 'Passwort vergessen'),
+      h('p', { class: 'small' }, 'Mit dem Notfall-Passwort ein neues Passwort für Ihren Login festlegen.'),
+      form(async () => {
+        if (val('pw1') !== val('pw2')) return setMsg(m, 'Die neuen Passwörter stimmen nicht überein.');
+        await busy(btn, async () => {
+          const r = await api.recover(val('user'), val('rec'), val('pw1'));
+          if (!r.ok) return setMsg(m, r.error);
+          if (r.legacy) legacyView();
+        });
+      },
+      h('label', { for: 'user' }, 'Nutzername'),
+      h('input', { id: 'user', type: 'text', autocomplete: 'username', value: st.lastUser || '', spellcheck: 'false' }),
+      ...pwField('rec', 'Notfall-Passwort', 'off'),
+      ...pwField('pw1', 'Neues Passwort (mindestens ' + st.minLength + ' Zeichen)', 'new-password'),
+      ...pwField('pw2', 'Neues Passwort wiederholen', 'new-password'),
+      btn, m),
+      link('Zurück zur Anmeldung', () => loginView()),
+    );
+  }
+
+  // ---------- Daten aus der Vorversion ----------
+  function legacyView() {
+    const m = msgEl();
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Daten übernehmen');
+    render(
+      h('h1', {}, 'Daten aus der Vorversion'),
+      h('p', {}, 'Auf diesem PC liegen noch Daten aus der ersten Version (z. B. Lager-Buchungen). Zum Übernehmen bitte das damalige Passwort oder das Notfall-Passwort eingeben.'),
+      form(async () => {
+        await busy(btn, async () => {
+          const r = await api.legacyImport(val('old'));
+          if (!r.ok) setMsg(m, r.error);
+        });
+      }, ...pwField('old', 'Damaliges Passwort oder Notfall-Passwort', 'off'), btn, m),
+      link('Später', async () => { const r = await api.legacySkip(); if (!r.ok) setMsg(m, r.error); }),
+    );
+  }
+
+  // ---------- Konto-Einstellungen (aus dem Menü) ----------
+  function kontoView() {
+    const m1 = msgEl(), m2 = msgEl();
+    const helloMine = !!st.helloUser && st.helloUser.toLowerCase() === String(st.user).toLowerCase();
+    const save = h('button', { class: 'btn', type: 'submit' }, 'Passwort ändern');
+    const nodes = [
+      h('h1', {}, st.fullName || st.user || 'Konto'),
+      h('p', { class: 'small' }, 'Angemeldet als ' + st.user + '. Das Passwort gilt auf allen PCs.'),
+      form(async () => {
+        if (val('n1') !== val('n2')) return setMsg(m1, 'Die neuen Passwörter stimmen nicht überein.');
+        await busy(save, async () => {
+          const r = await api.changePassword(val('old'), val('n1'));
+          if (!r.ok) return setMsg(m1, r.error);
+          ['old', 'n1', 'n2'].forEach((id) => { document.getElementById(id).value = ''; });
+          setMsg(m1, 'Passwort geändert.', true);
+        });
+      },
+      ...pwField('old', 'Bisheriges Passwort'),
+      ...pwField('n1', 'Neues Passwort', 'new-password'),
+      ...pwField('n2', 'Neues Passwort wiederholen', 'new-password'),
+      save, m1),
+      h('div', { class: 'sep' }),
+      h('h1', {}, 'Windows Hello', h('span', { class: 'badge' + (helloMine ? ' on' : '') }, helloMine ? 'aktiv' : 'aus')),
+    ];
+    if (!st.helloAvailable && !helloMine) {
+      nodes.push(h('p', { class: 'small' }, 'Auf diesem Gerät ist Windows Hello (Fingerabdruck, Gesicht oder PIN) nicht eingerichtet. Das geht in den Windows-Einstellungen unter Konten › Anmeldeoptionen.'));
+    } else if (helloMine) {
+      const off = h('button', { class: 'btn alt', type: 'button', on: { click: () => busy(off, async () => {
+        const r = await api.helloDisable();
+        if (!r.ok) return setMsg(m2, r.error);
+        st = await api.status(); kontoView();
+      }) } }, 'Windows Hello ausschalten');
+      nodes.push(h('p', { class: 'small' }, 'Anmeldung mit Fingerabdruck, Gesicht oder Windows-PIN ist aktiv.'), off, m2);
+    } else {
+      const on = h('button', { class: 'btn', type: 'button', on: { click: () => busy(on, async () => {
+        setMsg(m2, 'Bitte im Windows-Hello-Fenster bestätigen …', true);
+        const r = await api.helloEnable();
+        if (!r.ok) return setMsg(m2, r.error);
+        st = await api.status(); kontoView();
+      }) } }, 'Windows Hello einschalten');
+      nodes.push(h('p', { class: 'small' }, 'An diesem PC zusätzlich mit Fingerabdruck, Gesicht oder Windows-PIN anmelden.' +
+        (st.helloUser ? ' (Ersetzt Windows Hello von ' + st.helloUser + '.)' : '')), on, m2);
+    }
+    nodes.push(h('button', { class: 'link', type: 'button', on: { click: () => api.close() } }, 'Schließen'));
+    nodes.push(h('div', { class: 'foot' }, 'TransOil ' + st.version + ' · Daten verschlüsselt in ' + st.dataDir));
+    render(...nodes);
+  }
+
+  // ---------- Programm-Update ----------
+  function fmtDate(iso) {
+    const d = iso ? new Date(iso) : null;
+    return d && !isNaN(d) ? d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  }
+
+  async function updateView(r) {
+    const m = msgEl();
+    const close = h('button', { class: 'link', type: 'button', on: { click: () => api.close() } }, 'Schließen');
+    if (!r) {
+      render(h('h1', {}, 'Programm-Update'), h('p', { class: 'small' }, 'Suche nach Updates …'));
+      try { r = await api.updateCheck(); } catch (err) { r = { ok: false, error: String(err && err.message || err) }; }
+    }
+    const head = [h('h1', {}, 'Programm-Update'), h('p', { class: 'small' }, 'Installiert: Version ' + st.version)];
+    if (!r.ok) {
+      const again = h('button', { class: 'btn alt', type: 'button', on: { click: () => updateView() } }, 'Erneut prüfen');
+      render(...head, again, m, close);
+      return setMsg(m, r.error);
+    }
+    if (!r.configured) {
+      render(...head, h('p', {}, 'Diese Version kann noch nicht selbst aktualisieren.'), close);
+      return;
+    }
+    if (!r.latest) {
+      const again = h('button', { class: 'btn alt', type: 'button', on: { click: () => updateView() } }, 'Erneut prüfen');
+      render(...head, h('div', { class: 'upd ok' }, h('b', {}, 'Alles aktuell.'), ' Du hast die neueste Version.'), again, close);
+      return;
+    }
+    const bar = h('div', { class: 'bar' }, h('span', {}));
+    const prog = h('div', { class: 'prog hidden' }, bar, h('div', { class: 'small pct' }, ''));
+    const go = h('button', { class: 'btn', type: 'button' }, 'Jetzt aktualisieren');
+    const date = fmtDate(r.latest.date);
+    const mb = r.latest.size ? ' · ' + Math.round(r.latest.size / 1048576) + ' MB' : '';
+    go.addEventListener('click', async () => {
+      go.disabled = true; go.textContent = 'Wird heruntergeladen …';
+      close.disabled = true;
+      prog.classList.remove('hidden');
+      setMsg(m, '');
+      const res = await api.updateInstall();
+      if (!res.ok) {
+        go.disabled = false; go.textContent = 'Nochmal versuchen'; close.disabled = false;
+        prog.classList.add('hidden');
+        return setMsg(m, res.error);
+      }
+      go.textContent = 'Wird installiert …';
+      setMsg(m, 'TransOil schließt sich jetzt, installiert Version ' + res.version + ' und startet von selbst neu.', true);
+    });
+    api.onUpdateProgress((pct) => {
+      bar.firstChild.style.width = pct + '%';
+      prog.querySelector('.pct').textContent = pct + ' %';
+    });
+    render(...head,
+      h('div', { class: 'upd' }, h('b', {}, 'Version ' + r.latest.version + ' ist da.'), (date ? ' Vom ' + date : '') + mb),
+      h('p', { class: 'small' }, 'Das Update wird über die installierte Version gespielt. Deine Daten, Logins und Windows Hello bleiben erhalten. Das Programm schließt sich kurz und startet danach von selbst neu.'),
+      go, prog, m, close);
+  }
+
+  // ---------- Was ist neu (nach einem Update) ----------
+  async function newsView() {
+    const r = await api.news();
+    if (!r.ok || !r.entries.length) return api.close();
+    const nodes = [h('h1', {}, 'Neu in TransOil'), h('p', { class: 'small' }, 'Version ' + r.version + ' ist installiert.')];
+    for (const e of r.entries.slice().reverse()) {
+      nodes.push(h('div', { class: 'news' },
+        h('div', { class: 'nd' }, fmtDate(e.datum)),
+        h('b', {}, String(e.titel || '')),
+        h('ul', {}, (Array.isArray(e.punkte) ? e.punkte : []).map((p) => h('li', {}, String(p))))));
+    }
+    const ok = h('button', { class: 'btn', type: 'button', on: { click: () => api.close() } }, 'Alles klar');
+    nodes.push(ok);
+    render(...nodes);
+    ok.focus();
+  }
+
+  async function init() {
+    st = await api.status();
+    if (newsPage) {
+      document.title = 'Was ist neu – TransOil';
+      if (st.loggedIn) newsView(); else api.close();
+      return;
+    }
+    if (updatePage) {
+      document.title = 'Update – TransOil';
+      if (st.loggedIn) updateView(); else api.close();
+      return;
+    }
+    if (konto) {
+      document.title = 'Konto – TransOil';
+      if (st.loggedIn) kontoView(); else api.close();
+      return;
+    }
+    if (st.legacyPending) legacyView();
+    else loginView();
+  }
+
+  init();
+})();
