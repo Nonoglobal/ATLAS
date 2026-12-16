@@ -49,8 +49,10 @@
   {
     "nr": 5,
     "datum": "2026-12-16",
-    "titel": "Neues THG-Bild",
+    "titel": "Bruttopreis beim Verkauf und neues THG-Bild",
     "punkte": [
+      "Verkauf: Die automatische Preisermittlung ist weg. Du gibst den Bruttopreis pro Liter selbst ein, der Nettopreis wird darunter angezeigt.",
+      "Das gilt für Vorbestellungen und Direktverkäufe. Bestehende Vorbestellungen und Buchungen bleiben unverändert.",
       "Startseite: neues Bild für die THG-Prämie."
     ]
   }
