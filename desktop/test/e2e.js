@@ -101,7 +101,8 @@ function startMock() {
   // „Was ist neu“ erscheint beim ersten Start dieser Version
   const nw = await waitWin(app, /login\.html#neu/);
   await nw.waitForSelector('.news');
-  check('Fenster „Was ist neu“ mit Änderungen', (await nw.textContent('#view')).includes('Liefernotiz'));
+  const neuste = require('../aenderungen.json').slice(-1)[0];
+  check('Fenster „Was ist neu“ mit Änderungen', (await nw.textContent('#view')).includes(neuste.punkte[0].slice(0, 30)));
   if (process.env.E2E_SHOTS) await nw.screenshot({ path: path.join(process.env.E2E_SHOTS, 'neu.png') });
   // Das Fenster schließt sich beim Klick sofort; das darf den Klick nicht als Fehler werten
   await nw.click('text=Alles klar', { noWaitAfter: true }).catch((e) => { if (!/closed/i.test(e.message)) throw e; });
