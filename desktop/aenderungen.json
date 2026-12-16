@@ -35,5 +35,15 @@
       "Startseite: neue Bilder für Heizöl und THG-Prämie.",
       "Die Scrollleiste am rechten Fensterrand ist weg. Scrollen mit Mausrad oder Touchpad geht wie gewohnt."
     ]
+  },
+  {
+    "nr": 4,
+    "datum": "2026-12-16",
+    "titel": "Neue Startseite mit Karte",
+    "punkte": [
+      "Die Startseite hat jetzt einen schwarzen Hintergrund mit einer Karte von Österreich, Slowenien und Kroatien.",
+      "Eingezeichnet sind die Autobahnen und unsere Standorte Fürnitz und Zagreb.",
+      "Auf den Autobahnen fahren kleine LKWs."
+    ]
   }
 ]
