@@ -380,7 +380,11 @@ function start() {
       if (!o || typeof o.day !== 'string' || !Number.isFinite(Number(o.qty))) continue;
       const price = Number.isFinite(o.grossUnit) ? o.grossUnit : (Number.isFinite(o.unit) ? o.unit * (1 + (Number(o.vat) || 0) / 100) : 0);
       if (!days.has(o.day)) days.set(o.day, []);
-      days.get(o.day).push({ id: o.id, ref: String(o.ref || ''), qty: Number(o.qty), price, delivered: delivered.has(o.id) });
+      const txt = (v) => (typeof v === 'string' ? v : '');
+      days.get(o.day).push({
+        id: o.id, ref: String(o.ref || ''), qty: Number(o.qty), price, net: Number.isFinite(o.netQuote) ? o.netQuote : null,
+        custNo: txt(o.custNo), place: txt(o.place), note: txt(o.note), delivered: delivered.has(o.id),
+      });
     }
     return [...days.entries()].sort((x, y) => x[0].localeCompare(y[0]))
       .map(([day, orders]) => ({ day, orders: orders.sort((p, q) => (p.id || 0) - (q.id || 0)) }));

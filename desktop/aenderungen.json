@@ -17,5 +17,17 @@
       "Die Rechnung in den Kalkulatoren ist dafür entfernt.",
       "Nach jedem Update erscheint dieses Fenster mit den Änderungen."
     ]
+  },
+  {
+    "nr": 3,
+    "datum": "2026-12-16",
+    "titel": "Vorbestellungen: Brutto, Lieferort, Kundennummer, Notiz",
+    "punkte": [
+      "Verkauf › Vorbestellung: Der kalkulierte Preis steht jetzt groß als Bruttopreis, der Nettopreis klein daneben.",
+      "Neue Felder bei jeder Vorbestellung: Kundennummer, Lieferort und eine Notiz. Die Notiz ist in der Liste immer sichtbar.",
+      "Drucken druckt jetzt die offenen Vorbestellungen statt der Buchungen, alle auf einer A4-Seite (auch über den neuen Knopf auf der Seite Vorbestellungen).",
+      "Die Liefernotiz zeigt die neuen Angaben ebenfalls und passt immer auf eine A4-Seite.",
+      "Lagerkapazität auf 105.000 l erhöht. Deine gespeicherten Buchungen bleiben unverändert, nur die Anzeigen werden neu berechnet."
+    ]
   }
 ]

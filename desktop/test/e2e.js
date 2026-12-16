@@ -137,7 +137,8 @@ function startMock() {
     const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}');
     const mk = (id, day, ref, qty, netQuote) => {
       const vat = 20; const grossUnit = grossPrice(netQuote, vat); // grossPrice kommt aus der Lager-Seite
-      return { id, day, booked: '2026-12-15', ref, qty, netQuote, vat, grossUnit, unit: grossUnit / (1 + vat / 100) };
+      return { id, day, booked: '2026-12-15', ref, qty, netQuote, vat, grossUnit, unit: grossUnit / (1 + vat / 100),
+        ...(id === 1 ? { custNo: 'K-1042', place: 'Hauptstraße 12, 9500 Villach', note: 'Tank im Keller' } : {}) };
     };
     d.days = [...new Set([...(d.days || []), '2026-12-18', '2026-12-19'])];
     d.orders = [mk(1, '2026-12-18', 'Huber, Villach', 1500, 0.99), mk(2, '2026-12-18', 'Gasthof Post', 3000, 0.95),
@@ -156,6 +157,8 @@ function startMock() {
   const total = (await n.textContent('#pGesamt')).replace(/\s/g, ' ');
   check('Liefernotiz: Gesamtliter unten', /5[.\u202f ]?300 Liter/.test(total), total);
   check('Liefernotiz: Name der Person', (await n.textContent('#pPerson')) === 'Test Person');
+  const rowText = await n.textContent('#pRows');
+  check('Liefernotiz: Kundennummer, Lieferort und Notiz', rowText.includes('K-1042') && rowText.includes('9500 Villach') && rowText.includes('Tank im Keller'));
   if (process.env.E2E_SHOTS) {
     await n.setViewportSize({ width: 1240, height: 1180 }).catch(() => {});
     await n.screenshot({ path: path.join(process.env.E2E_SHOTS, 'liefernotiz.png') });

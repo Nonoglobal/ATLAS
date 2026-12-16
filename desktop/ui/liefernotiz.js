@@ -26,8 +26,13 @@
     orders.forEach((o, i) => {
       sum += o.qty;
       const tr = el('tr', o.delivered ? 'done' : '');
-      tr.append(el('td', '', String(i + 1)), el('td', 'ref', o.ref), el('td', 'r', nf(0).format(o.qty) + ' l'),
-        el('td', 'r', nf(2).format(o.price) + ' €'));
+      const who = el('td', 'ref', o.ref);
+      const info = [o.custNo ? 'Kd.-Nr. ' + o.custNo : '', o.place].filter(Boolean).join(' · ');
+      if (info) who.append(el('div', 'sub', info));
+      if (o.note) who.append(el('div', 'onote', 'Notiz: ' + o.note));
+      const pr = el('td', 'r', nf(2).format(o.price) + ' €');
+      if (o.net != null) pr.append(el('div', 'sub', 'netto ' + nf(2).format(o.net) + ' €'));
+      tr.append(el('td', '', String(i + 1)), who, el('td', 'r', nf(0).format(o.qty) + ' l'), pr);
       const c = el('td', 'c');
       if (o.delivered) c.textContent = '✓ geliefert'; else c.append(el('span', 'box'));
       tr.append(c);
@@ -38,7 +43,18 @@
     const now = new Date();
     $('pFoot').textContent = 'TRANS-OIL · Liefernotiz – keine Rechnung · erstellt ' + now.toLocaleDateString('de-AT') + ' ' +
       now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + (info.user.fullName ? ' von ' + info.user.fullName : '');
+    fit();
     return { ok: !!day && orders.length > 0, day: day ? day.day : '' };
+  }
+
+  // Beim Drucken alles auf eine A4-Seite bringen (bei vielen Bestellungen etwas verkleinern)
+  function fit() {
+    const pg = $('page');
+    pg.style.minHeight = '0';
+    const h = pg.getBoundingClientRect().height;
+    pg.style.minHeight = '';
+    const max = 277 * 96 / 25.4 - 8;
+    document.documentElement.style.setProperty('--fit', String(h > max ? Math.max(0.35, max / h) : 1));
   }
 
   async function output(kind) {

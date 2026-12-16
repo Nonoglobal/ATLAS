@@ -60,3 +60,8 @@ select{cursor:pointer}
 .total span{font-size:9pt;letter-spacing:.1em;text-transform:uppercase;color:var(--g);font-weight:700}
 .total b{font-size:18pt;font-weight:800}
 @media print{.page{height:auto;min-height:277mm;padding-top:6mm;padding-bottom:4mm}}
+
+/* Zusatzangaben je Bestellung */
+.pos td .sub{font-weight:400;font-size:8.5pt;color:#555;margin-top:1px}
+.pos td .onote{font-weight:500;font-size:9pt;margin-top:3px;padding:2px 6px;background:#fbfbc4;border-radius:4px;white-space:pre-wrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{.page{zoom:var(--fit,1)}}
