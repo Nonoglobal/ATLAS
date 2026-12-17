@@ -194,6 +194,8 @@ function startMock() {
   const dpIds = await m.$$eval('#dpList li[data-id]', (l) => l.map((x) => Number(x.dataset.id)));
   check('Disposition: 3 Bestellungen am 18.12.', dpIds.join(',') === '1,2,3', dpIds.join(','));
   await m.click('[data-dp-down="1"]');
+  // die Liste wird im nächsten Bild neu gezeichnet
+  await m.waitForFunction(() => [...document.querySelectorAll('#dpList li[data-id]')].map((x) => x.dataset.id).join(',') === '2,1,3', null, { timeout: 5000 }).catch(() => {});
   const dpAfter = await m.$$eval('#dpList li[data-id]', (l) => l.map((x) => Number(x.dataset.id)));
   const dpSaved = await m.evaluate(() => ((JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}').dispo || {}).seq || {})['2026-12-18']);
   check('Disposition: Reihenfolge verschieben und speichern', dpAfter.join(',') === '2,1,3' && (dpSaved || []).join(',') === '2,1,3', dpAfter.join(',') + ' / ' + JSON.stringify(dpSaved));
