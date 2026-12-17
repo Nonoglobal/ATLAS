@@ -440,7 +440,7 @@
       if (anduril && document.fonts) { try { await Promise.race([Promise.all(['500 10px "TO Grotesk"', '600 10px "TO Grotesk"', '500 10px "TO Mono"'].map((f) => document.fonts.load(f))), sleep(2500)]); } catch (e) {} }
       const two = (n) => String(n).padStart(2, '0');
       const meta = (k, v, cls) => '<div><i>' + k + '</i><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>';
-      const headAn = '<div class="hd"><div class="hdt"><img src="Asset%202@1x.png" alt="TRANSOIL"><span class="m">Disposition · Tourenplan für den Fahrer</span><span class="ar">↓</span></div>'
+      const headAn = '<div class="hd"><div class="hdt"><img src="bilder/logo-druck.png" alt="TRANSOIL"><span class="m">Disposition · Tourenplan für den Fahrer</span><span class="ar">↓</span></div>'
         + '<h1>Tourenplan <i>Heizöl</i></h1><div class="meta m">'
         + meta('Liefertag', esc(dayShort(sel)), 'y') + meta('Stopps', two(p.stops.length)) + meta('Gesamt', lit(total))
         + meta('Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + meta('Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—') + '</div></div>';

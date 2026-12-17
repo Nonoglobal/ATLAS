@@ -81,19 +81,19 @@ select{cursor:pointer}
 @font-face{font-family:"TO Mono";src:url(/schrift/JetBrainsMono-400.woff2) format("woff2");font-weight:400}
 @font-face{font-family:"TO Mono";src:url(/schrift/JetBrainsMono-500.woff2) format("woff2");font-weight:500}
 @font-face{font-family:"TO Mono";src:url(/schrift/JetBrainsMono-700.woff2) format("woff2");font-weight:700}
-.page.an{--ak:#F7F635;--ch:#1b1c1a;--mu:#8d9088;font-family:"TO Grotesk","Segoe UI",Arial,sans-serif;font-weight:500;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page.an{--ak:#F7F635;--ch:#ececE7;--mu:#6b6e66;font-family:"TO Grotesk","Segoe UI",Arial,sans-serif;font-weight:500;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page.an .m{font-family:"TO Mono",Consolas,monospace;font-weight:500;letter-spacing:.02em;text-transform:uppercase}
 .page.an .logo,.page.an .head,.page.an .title{display:none}
-.page.an .an-hd{display:block;background:var(--ch);color:#fff;border-radius:2.5mm;padding:6mm 7mm 5mm;margin-bottom:6mm}
+.page.an .an-hd{display:block;background:var(--ch);color:#111;border-radius:2.5mm;padding:6mm 7mm 5mm;margin-bottom:6mm}
 .an-top{display:flex;justify-content:space-between;align-items:center;font-size:6.5pt;color:var(--mu)}
 .an-top img{height:5mm;display:block}
-.an-ar{color:var(--ak);font-size:12pt;line-height:1}
+.an-ar{color:#111;font-size:12pt;line-height:1}
 .an-hd h1{font:600 34pt/1 "TO Grotesk","Segoe UI",Arial,sans-serif;letter-spacing:-.035em;margin:11mm 0 6mm}
-.an-hd h1 i{font-style:normal;color:var(--ak)}
-.an-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4mm;border-top:.3mm solid #3b3d39;padding-top:3mm}
+.an-hd h1 i{font-style:normal;color:#111;background:linear-gradient(transparent 60%,var(--ak) 60%,var(--ak) 90%,transparent 90%);padding:0 .6mm}
+.an-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4mm;border-top:.3mm solid #c9cac3;padding-top:3mm}
 .an-meta i{display:block;font-style:normal;font-size:6pt;color:var(--mu);margin-bottom:1mm}
-.an-meta b{display:block;font-weight:500;font-size:9.5pt;color:#fff;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.an-meta b.y{color:var(--ak)}
+.an-meta b{display:block;font-weight:500;font-size:9.5pt;color:#111;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-meta b.y{display:inline-block;max-width:100%;background:var(--ak);padding:.2mm 1.2mm;margin-left:-1.2mm;border-radius:.5mm}
 .page.an .pos th{font:500 6.5pt/1.2 "TO Mono",Consolas,monospace;letter-spacing:.04em;color:#6b6e66;border-bottom:.5mm solid #111;padding:1.5mm 2mm}
 .page.an .pos td{border-bottom:.2mm solid #d9dad4}
 .page.an .pos td:first-child{font:500 8.5pt "TO Mono",Consolas,monospace;color:#55584f}
