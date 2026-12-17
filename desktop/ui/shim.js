@@ -51,7 +51,19 @@
     + '#to-tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}'
     + '#to-tip{position:fixed;top:' + (BAR + 4) + 'px;z-index:2147483601;pointer-events:none;background:rgba(20,20,20,.92);color:#fff;font:600 12px/1 "Segoe UI",system-ui,sans-serif;padding:7px 9px;border-radius:6px;opacity:0;transform:translateY(-3px);transition:opacity .12s,transform .12s;white-space:nowrap}'
     + '#to-tip.on{opacity:1;transform:none}'
-    + '@media print{#to-bar,#to-tip{display:none!important}}'
+    // Kleines Hinweisfenster oben: neues Update verfügbar
+    + '#to-upd{position:fixed;top:' + (BAR + 8) + 'px;left:50%;z-index:2147483601;width:min(440px,calc(100vw - 24px));box-sizing:border-box;'
+    + 'display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;background:#0e0e0e;color:#fff;border:1px solid rgba(255,255,255,.14);border-left:4px solid #F7F635;'
+    + 'border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.35);font:500 13px/1.35 "Segoe UI",system-ui,sans-serif;'
+    + 'opacity:0;transform:translate(-50%,-10px);transition:opacity .25s ease,transform .3s cubic-bezier(.2,.85,.25,1.1)}'
+    + '#to-upd.on{opacity:1;transform:translate(-50%,0)}'
+    + '#to-upd svg{flex:0 0 auto;width:22px;height:22px;fill:none;stroke:#F7F635;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}'
+    + '#to-upd .t{flex:1 1 auto;min-width:0}#to-upd b{display:block;font-weight:800;font-size:14px}#to-upd span{color:rgba(255,255,255,.72)}'
+    + '#to-upd button{all:unset;box-sizing:border-box;cursor:default;font-weight:800;font-size:12.5px;padding:8px 12px;border-radius:9px;white-space:nowrap}'
+    + '#to-upd button.go{background:#F7F635;color:#000}#to-upd button.go:hover{background:#fff}'
+    + '#to-upd button.x{color:rgba(255,255,255,.75)}#to-upd button.x:hover{background:rgba(255,255,255,.12);color:#fff}'
+    + '#to-upd button:focus-visible{outline:2px solid #F7F635;outline-offset:2px}'
+    + '@media print{#to-bar,#to-tip,#to-upd{display:none!important}}'
     // Hinweise der Webseite, die im Programm nicht stimmen, ausblenden
     + '.nodata{display:none!important}'
     // Ablage: schwarzer Kopf wird um die Leiste höher, damit die Fensterknöpfe nichts verdecken
@@ -120,6 +132,25 @@
     }
     if (b.update) { try { showUpdate(b.update.state()); b.update.onState(showUpdate); } catch (e) {} }
     document.body.appendChild(tip);
+    // Hinweisfenster „Update verfügbar“ (einmal pro neuer Version). Geladen wird erst,
+    // wenn im Update-Fenster „Jetzt aktualisieren“ bestätigt wird.
+    function showNotice(v) {
+      if (!v || isAblage || document.getElementById('to-upd')) return;
+      var n = document.createElement('div'); n.id = 'to-upd'; n.setAttribute('role', 'alert');
+      n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.update + '</svg>'
+        + '<div class="t"><b>Update verfügbar</b><span></span></div>'
+        + '<button type="button" class="go">Ansehen</button><button type="button" class="x" aria-label="Später">Später</button>';
+      n.querySelector('span').textContent = 'Version ' + v + ' steht bereit.';
+      var close = function () { n.classList.remove('on'); setTimeout(function () { n.remove(); }, 300); };
+      n.querySelector('.go').addEventListener('click', function () { close(); if (b.ui) b.ui.action('update'); });
+      n.querySelector('.x').addEventListener('click', close);
+      document.body.appendChild(n);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { n.classList.add('on'); }); });
+      try { b.update.noticeSeen(v); } catch (e) {}
+    }
+    if (b.update && b.update.pendingNotice) {
+      try { showNotice(b.update.pendingNotice()); b.update.onNotice(showNotice); } catch (e) {}
+    }
     var upd = function () {
       var se = document.scrollingElement || document.documentElement;
       bar.classList.toggle('scrolled', !isAblage && se.scrollTop > 6);

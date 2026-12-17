@@ -12,7 +12,8 @@ module.exports = {
   // Schlüssel. Neues Notfall-Passwort: node scripts/notfall-schluessel.js
   recovery: { type: 'fixed', publicKey: 'i0e1HY0fSTFN9PJG+W4mbWdBfbFkpIx0pRDu/+HNjW0=' },
   // Programm-Updates: privater Release-Entwurf mit diesem Tag (wird bei jedem Bauen auf main befüllt)
-  updates: { channel: 'desktop-update' },
+  // checkMinutes: so oft sucht das offene Programm nach einer neuen Version (Hinweisfenster oben)
+  updates: { channel: 'desktop-update', checkMinutes: 30 },
   // Mindestlänge für Login-Passwörter
   minPasswordLength: 8,
 };

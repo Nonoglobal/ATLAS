@@ -42,6 +42,9 @@ if (isNotePage) {
     update: {
       state: () => ipcRenderer.sendSync('update:get'),
       onState: (cb) => { ipcRenderer.on('update:state', (_e, st) => cb({ available: !!(st && st.available), version: String((st && st.version) || '') })); },
+      pendingNotice: () => String(ipcRenderer.sendSync('update:notice-pending') || ''),
+      onNotice: (cb) => { ipcRenderer.on('update:notice', (_e, n) => cb(String((n && n.version) || ''))); },
+      noticeSeen: (v) => ipcRenderer.send('update:notice-seen', String(v || '')),
     },
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),
