@@ -103,5 +103,16 @@
       "Anduril-Druckstil spart Tinte: heller Kopf statt schwarzem Balken, das Logo wird jetzt sicher mitgedruckt.",
       "Karte, Adresssuche und Route brauchen Internet."
     ]
+  },
+  {
+    "nr": 11,
+    "datum": "2026-12-17",
+    "titel": "Der Beste: Disposition-Karte für ganz Europa",
+    "punkte": [
+      "Die Karte in der Disposition kennt jetzt ganz Europa, nicht nur Österreich.",
+      "Angezeigt werden nur die Länder, in denen eine Lieferadresse liegt. Sind alle Adressen in Österreich, siehst du nur Österreich. Steht z. B. eine Adresse in Zagreb in der Liste, kommt Kroatien dazu. Alle anderen Länder bleiben ausgeblendet.",
+      "Die Adresssuche findet jetzt auch Adressen in den Nachbarländern.",
+      "Das gilt auch für den Ausdruck."
+    ]
   }
 ]
