@@ -206,6 +206,30 @@ function startMock() {
   console.log('INFO    Disposition Kartenbilder geladen: ' + tiles.ok + ' von ' + tiles.all);
   check('Disposition: Karte zeigt nur Kärnten', /Karte: Kärnten ·/.test(await m.textContent('#dpRouteInfo')) && await m.evaluate(() => document.querySelectorAll('#dpMap .leaflet-dpMask-pane path').length === 2), await m.textContent('#dpRouteInfo'));
   check('Disposition: nur ein Google-Maps-Knopf', await m.evaluate(() => document.querySelectorAll('#dpGmaps a').length <= 1 && !/Teil/.test(document.getElementById('dpGmaps').textContent)), await m.textContent('#dpGmaps'));
+  // Routenart: mit / ohne Autobahn (je Liefertag gespeichert)
+  check('Disposition: Routenart wählbar (mit/ohne Autobahn)', await m.evaluate(() => document.querySelectorAll('#dpVia [data-dp-via]').length === 2));
+  await m.click('[data-dp-via="ohne"]');
+  await m.waitForFunction(() => window.transoilDispo.via() === 'ohne', null, { timeout: 5000 }).catch(() => {});
+  const viaSaved = await m.evaluate(() => ((JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}').dispo || {}).via || {})['2026-12-18']);
+  check('Disposition: ohne Autobahn gespeichert', viaSaved === 'ohne', String(viaSaved));
+  await m.waitForFunction(() => /Straßenroute/.test(document.getElementById('dpRouteInfo').textContent) && !/…/.test(document.getElementById('dpVia').textContent), null, { timeout: 30000 }).catch(() => {});
+  console.log('INFO    Disposition Routenarten: ' + (await m.textContent('#dpVia')).replace(/Autobahn/g, 'Autobahn ') + ' | ' + (await m.textContent('#dpRouteInfo')));
+  await m.click('[data-dp-via="mit"]');
+  await sleep(300);
+  // Ortsvorschläge im Lieferort-Feld
+  check('Ortsvorschläge am Lieferort-Feld', await m.evaluate(() => !!document.querySelector('#sPlace[data-ort] + .ort-list')));
+  await m.click('nav button[data-page="sale"]');
+  await m.fill('#sPlace', '');
+  await m.type('#sPlace', 'Arnoldst', { delay: 60 });
+  await m.waitForSelector('.ort-list:not([hidden]) li[data-i]', { timeout: 10000 }).catch(() => {});
+  console.log('INFO    Ortsvorschläge für „Arnoldst“: ' + JSON.stringify(await m.$$eval('.ort-list li', (l) => l.map((x) => x.innerText.replace(/\s*\n\s*/g, ' | ')))));
+  await m.fill('#sPlace', ''); await m.keyboard.press('Escape');
+  await m.type('#sPlace', 'Latschach', { delay: 60 });
+  await m.waitForSelector('.ort-list:not([hidden]) li[data-i]', { timeout: 10000 }).catch(() => {});
+  console.log('INFO    Ortsvorschläge für „Latschach“: ' + JSON.stringify(await m.$$eval('.ort-list li', (l) => l.map((x) => x.innerText.replace(/\s*\n\s*/g, ' | ')))));
+  await m.fill('#sPlace', ''); await m.keyboard.press('Escape');
+  await m.click('nav button[data-page="dispo"]');
+  await sleep(500);
   console.log('INFO    Disposition Route: ' + (await m.textContent('#dpRouteInfo')) + ' | ' + (await m.textContent('#dpCards')).replace(/\s+/g, ' '));
   if (process.env.E2E_SHOTS) {
     await sleep(2500);
