@@ -194,25 +194,46 @@
   function maskPane(m) { if (!m.getPane('dpMask')) { const pn = m.createPane('dpMask'); pn.style.zIndex = 350; pn.style.pointerEvents = 'none'; } }
 
   // ---------- Karte ----------
-  const icon = (text, cls) => L.divIcon({ className: 'dp-mk' + (cls ? ' ' + cls : ''), html: '<span>' + esc(text) + '</span>', iconSize: [30, 30], iconAnchor: [15, 15] });
   function drawRoute(group, p, res, opt) {
     group.clearLayers();
     if (res && route.key === p.key) {
       if (res.road) {
-        L.polyline(res.line, { color: '#000', weight: opt.print ? 7 : 8, opacity: .9, interactive: false }).addTo(group);
-        L.polyline(res.line, { color: '#F7F635', weight: opt.print ? 3.5 : 4, opacity: 1, interactive: false }).addTo(group);
+        L.polyline(res.line, { color: '#000', weight: opt.print ? 4 : 5, opacity: .85, interactive: false }).addTo(group);
+        L.polyline(res.line, { color: '#F7F635', weight: opt.print ? 2 : 2.5, opacity: 1, interactive: false }).addTo(group);
       } else {
-        L.polyline(res.line, { color: '#000', weight: 3, opacity: .8, dashArray: '6 7', interactive: false }).addTo(group);
+        L.polyline(res.line, { color: '#000', weight: 2, opacity: .8, dashArray: '6 7', interactive: false }).addTo(group);
       }
     }
     L.marker([LAGER.lat, LAGER.lon], { icon: L.divIcon({ className: 'dp-mk home', html: '<span>L</span>', iconSize: [34, 34], iconAnchor: [17, 17] }), keyboard: false, zIndexOffset: 1000 })
       .bindTooltip(LAGER.name + ' · Start und Ziel', { direction: 'top', offset: [0, -14] }).addTo(group);
+    drawStops(group, p, opt);
+  }
+  // Stationen, die auf der Karte übereinander lägen (gleiche oder sehr nahe Adresse),
+  // werden zu einem Punkt mit allen Nummern zusammengefasst („2 · 6“), damit keine verdeckt ist.
+  const NEAR_PX = 26;
+  function stopGroups(m, p) {
+    const z = m.getZoom(), out = [];
     p.stops.forEach((o, i) => {
       const g = geoOf(o); if (!g) return;
-      const m = L.marker([g.lat, g.lon], { icon: icon(String(i + 1), delivered(o) ? 'done' : ''), draggable: !opt.print, keyboard: false, zIndexOffset: 2000 - i })
-        .bindTooltip(esc((i + 1) + '. ' + o.ref) + (hasPlace(o) ? '<br>' + esc(o.place) : ''), { direction: 'top', offset: [0, -14] });
-      if (!opt.print) m.on('dragend', () => { const ll = m.getLatLng(); setGeo(o, ll.lat, ll.lng); });
-      m.addTo(group);
+      const px = m.project([g.lat, g.lon], z);
+      const hit = out.find((c) => c.px.distanceTo(px) < NEAR_PX);
+      if (hit) hit.items.push({ o, i, g }); else out.push({ px, items: [{ o, i, g }] });
+    });
+    return out;
+  }
+  function drawStops(group, p, opt) {
+    const m = opt.map; if (!m) return;
+    stopGroups(m, p).forEach((c) => {
+      const first = c.items[0], one = c.items.length === 1;
+      const label = c.items.map((x) => x.i + 1).join(' · ');
+      const w = one ? 30 : Math.max(30, 14 + label.length * 7.2);
+      const cls = c.items.every((x) => delivered(x.o)) ? 'done' : '';
+      const ic = L.divIcon({ className: 'dp-mk' + (one ? '' : ' multi') + (cls ? ' ' + cls : ''), html: '<span style="width:' + Math.round(w) + 'px">' + esc(label) + '</span>', iconSize: [Math.round(w), 30], iconAnchor: [Math.round(w / 2), 15] });
+      const tip = c.items.map((x) => esc((x.i + 1) + '. ' + x.o.ref) + (hasPlace(x.o) ? ' · ' + esc(x.o.place) : '')).join('<br>');
+      const mk = L.marker([first.g.lat, first.g.lon], { icon: ic, draggable: !opt.print && one, keyboard: false, zIndexOffset: 2000 - first.i })
+        .bindTooltip(tip, { direction: 'top', offset: [0, -14] });
+      if (!opt.print && one) mk.on('dragend', () => { const ll = mk.getLatLng(); setGeo(first.o, ll.lat, ll.lng); });
+      mk.addTo(group);
     });
   }
   function fit(map, p, pad) {
@@ -221,7 +242,7 @@
     map.fitBounds(L.latLngBounds(pts.map((x) => [x.lat, x.lon])), { padding: [pad, pad], maxZoom: 15 });
   }
 
-  let map = null, group = null, fitKey = '', placing = null;
+  let map = null, group = null, fitKey = '', placing = null, lastDraw = null;
   function ensureMap() {
     if (map) return map;
     map = L.map('dpMap', { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
@@ -231,6 +252,8 @@
     drawMask(L.layerGroup().addTo(map), { print: false });
     group = L.layerGroup().addTo(map);
     map.setView([LAGER.lat, LAGER.lon], 11);
+    // beim Zoomen neu zusammenfassen: nahe Stationen trennen sich beim Hineinzoomen
+    map.on('zoomend', () => { if (lastDraw) drawRoute(group, lastDraw.p, lastDraw.res, { print: false, map }); });
     map.on('click', (e) => {
       if (!placing) return;
       const o = data.orders.find((x) => x.id === placing);
@@ -324,9 +347,10 @@
 
     // Karte
     ensureMap();
-    drawRoute(group, p, res, { print: false });
     const fk = sel + '|' + p.key;
     if (fk !== fitKey) { fitKey = fk; fit(map, p, 40); }
+    lastDraw = { p, res };
+    drawRoute(group, p, res, { print: false, map });
     $('dpRouteInfo').textContent = 'Karte: Kärnten · ' + (!p.key ? 'Noch keine Stopps auf der Karte'
       : !res ? 'Route wird berechnet …'
       : res.road ? 'Straßenroute in der eingestellten Reihenfolge' : 'Route nicht erreichbar – Luftlinie (gestrichelt)');
@@ -338,17 +362,34 @@
     if (p.key && !res && !searching && routeBusy !== p.key) ensureRoute(p).then(schedule, schedule);
   }
 
-  function gmapsLinks(p) {
-    if (!p.key) return '';
-    const pts = p.pts.map((x) => x.lat.toFixed(6) + ',' + x.lon.toFixed(6));
+  // Ein Knopf für die ganze Tour. Google Maps nimmt pro Route höchstens 10 Punkte:
+  // passt die Tour mit Rückfahrt nicht hinein, entfällt zuerst die Rückfahrt zum Lager;
+  // ist sie dann noch zu lang, öffnet derselbe Klick die Fortsetzung in einem weiteren Fenster.
+  function gmapsUrls(p) {
+    if (!p.key) return [];
+    let pts = p.pts.map((x) => x.lat.toFixed(6) + ',' + x.lon.toFixed(6));
+    if (pts.length > GMAPS_MAX && pts.length - 1 <= GMAPS_MAX) pts = pts.slice(0, -1);
     const parts = [];
     for (let i = 0; i < pts.length - 1; i += GMAPS_MAX - 1) parts.push(pts.slice(i, i + GMAPS_MAX));
-    return parts.map((seg, i) => {
+    return parts.map((seg) => {
       const q = new URLSearchParams({ api: '1', origin: seg[0], destination: seg[seg.length - 1], travelmode: 'driving' });
       if (seg.length > 2) q.set('waypoints', seg.slice(1, -1).join('|'));
-      return '<a class="btn light" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?' + esc(q.toString()) + '">In Google Maps öffnen' + (parts.length > 1 ? ' (Teil ' + (i + 1) + '/' + parts.length + ')' : '') + '</a>';
-    }).join(' ');
+      return 'https://www.google.com/maps/dir/?' + q.toString();
+    });
   }
+  function gmapsLinks(p) {
+    const urls = gmapsUrls(p);
+    if (!urls.length) return '';
+    return '<a class="btn light" id="dpGmapsBtn" target="_blank" rel="noopener noreferrer" href="' + esc(urls[0]) + '">In Google Maps öffnen</a>' +
+      (urls.length > 1 ? '<span class="small dp-gnote">Google Maps erlaubt nur 10 Punkte – die Fahrt öffnet sich in ' + urls.length + ' Fenstern.</span>' : '');
+  }
+  $('dpGmaps').addEventListener('click', (e) => {
+    if (!e.target.closest('#dpGmapsBtn') || !sel) return;
+    const urls = gmapsUrls(plan(sel));
+    if (urls.length < 2) return; // ein Fenster: normaler Link
+    e.preventDefault();
+    urls.forEach((u) => window.open(u, '_blank', 'noopener'));
+  });
 
   // ---------- Bedienung ----------
   function move(id, delta) {
@@ -494,7 +535,7 @@
       drawMask(L.layerGroup().addTo(printMap), { print: true });
       const g = L.layerGroup().addTo(printMap);
       fit(printMap, p, 28);
-      drawRoute(g, p, res, { print: true });
+      drawRoute(g, p, res, { print: true, map: printMap });
       await loaded;
       await sleep(150);
       box.style.cssText = '';
