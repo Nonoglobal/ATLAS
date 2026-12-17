@@ -205,6 +205,7 @@ function startMock() {
   const tiles = await m.evaluate(() => ({ ok: document.querySelectorAll('#dpMap img.leaflet-tile-loaded').length, all: document.querySelectorAll('#dpMap img.leaflet-tile').length }));
   console.log('INFO    Disposition Kartenbilder geladen: ' + tiles.ok + ' von ' + tiles.all);
   check('Disposition: Karte zeigt nur Kärnten', /Karte: Kärnten ·/.test(await m.textContent('#dpRouteInfo')) && await m.evaluate(() => document.querySelectorAll('#dpMap .leaflet-dpMask-pane path').length === 2), await m.textContent('#dpRouteInfo'));
+  check('Disposition: nur ein Google-Maps-Knopf', await m.evaluate(() => document.querySelectorAll('#dpGmaps a').length <= 1 && !/Teil/.test(document.getElementById('dpGmaps').textContent)), await m.textContent('#dpGmaps'));
   console.log('INFO    Disposition Route: ' + (await m.textContent('#dpRouteInfo')) + ' | ' + (await m.textContent('#dpCards')).replace(/\s+/g, ' '));
   if (process.env.E2E_SHOTS) {
     await sleep(2500);

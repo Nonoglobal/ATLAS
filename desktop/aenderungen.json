@@ -107,10 +107,13 @@
   {
     "nr": 11,
     "datum": "2026-12-17",
-    "titel": "Der Beste: Disposition-Karte nur für Kärnten",
+    "titel": "Der Beste: Disposition-Karte nur für Kärnten, alle Stationen sichtbar",
     "punkte": [
       "Die Karte in der Disposition zeigt jetzt nur Kärnten, weil wir Heizöl nur in Kärnten ausliefern. Alles außerhalb ist hell abgedeckt, die Landesgrenze ist eingezeichnet.",
-      "Das gilt auch für den Ausdruck."
+      "Das gilt auch für den Ausdruck.",
+      "Alle Stationen sind auf der Karte zu sehen: Stationen an derselben oder fast derselben Adresse werden zu einem Punkt mit allen Nummern zusammengefasst (z. B. „2 · 6“).",
+      "Die Routenlinie ist dünner.",
+      "Nur noch ein Knopf „In Google Maps öffnen“. Hat die Tour mehr Punkte, als Google Maps erlaubt, öffnet derselbe Klick die Fortsetzung in einem zweiten Fenster."
     ]
   }
 ]
