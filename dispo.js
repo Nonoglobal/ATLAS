@@ -56,6 +56,7 @@
     const s = data.dispo;
     if (!s.seq || typeof s.seq !== 'object' || Array.isArray(s.seq)) s.seq = {};
     if (!s.geo || typeof s.geo !== 'object' || Array.isArray(s.geo)) s.geo = {};
+    if (!s.via || typeof s.via !== 'object' || Array.isArray(s.via)) s.via = {};
     return s;
   }
   function persist() { try { save(); } catch (e) { /* Speicherfehler zeigt die Seite selbst */ } }
@@ -82,6 +83,15 @@
     const s = store();
     s.seq[day] = ids;
     for (const d of Object.keys(s.seq)) if (!data.days.includes(d)) delete s.seq[d];
+    persist();
+  }
+  // Routenart je Liefertag: 'mit' Autobahn (Standard) oder 'ohne' Autobahn
+  const VIA = { mit: 'Mit Autobahn', ohne: 'Ohne Autobahn' };
+  const viaOf = (day) => (store().via[day] === 'ohne' ? 'ohne' : 'mit');
+  function setVia(day, v) {
+    const s = store();
+    if (v === 'ohne') s.via[day] = 'ohne'; else delete s.via[day];
+    for (const d of Object.keys(s.via)) if (!data.days.includes(d)) delete s.via[d];
     persist();
   }
 
@@ -145,13 +155,13 @@
   const routeCache = new Map();
   let route = { key: '', res: null }, routeBusy = '';
   const ptsKey = (pts) => pts.map((p) => p.lat.toFixed(5) + ',' + p.lon.toFixed(5)).join(';');
-  async function fetchRoute(pts) {
-    const key = ptsKey(pts);
+  async function fetchRoute(pts, via) {
+    const key = ptsKey(pts) + '|' + via;
     if (routeCache.has(key)) return routeCache.get(key);
     const coords = pts.map((p) => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
     for (const base of ROUTERS) {
       try {
-        const r = await fetchT(base + coords + '?overview=full&geometries=geojson&steps=false', 15000);
+        const r = await fetchT(base + coords + '?overview=full&geometries=geojson&steps=false' + (via === 'ohne' ? '&exclude=motorway' : ''), 15000);
         if (!r.ok) continue;
         const j = await r.json(), rt = j && j.code === 'Ok' && j.routes && j.routes[0];
         if (!rt || !rt.geometry || !Array.isArray(rt.legs) || rt.legs.length !== pts.length - 1) continue;
@@ -168,14 +178,15 @@
     const stops = ordered(day);
     const routed = stops.filter((o) => geoOf(o));
     const pts = routed.length ? [LAGER, ...routed.map((o) => geoOf(o)), LAGER] : [];
-    return { stops, routed, pts, key: pts.length ? ptsKey(pts) : '' };
+    const via = viaOf(day);
+    return { stops, routed, pts, via, key: pts.length ? ptsKey(pts) + '|' + via : '' };
   }
   async function ensureRoute(p) {
     if (!p.key) { route = { key: '', res: null }; return null; }
     if (route.key === p.key && route.res) return route.res;
     if (routeBusy === p.key) { while (routeBusy === p.key) await sleep(100); return route.key === p.key ? route.res : null; }
     routeBusy = p.key;
-    try { const res = await fetchRoute(p.pts); route = { key: p.key, res }; return res; } finally { routeBusy = ''; }
+    try { const res = await fetchRoute(p.pts, p.via); route = { key: p.key, res }; return res; } finally { routeBusy = ''; }
   }
   function legFor(p, res, o) {
     if (!res || route.key !== p.key) return null;
@@ -210,7 +221,7 @@
   }
   // Stationen, die auf der Karte übereinander lägen (gleiche oder sehr nahe Adresse),
   // werden zu einem Punkt mit allen Nummern zusammengefasst („2 · 6“), damit keine verdeckt ist.
-  const NEAR_PX = 26;
+  const NEAR_PX = 20;
   function stopGroups(m, p) {
     const z = m.getZoom(), out = [];
     p.stops.forEach((o, i) => {
@@ -285,7 +296,7 @@
   function geoLine(o) {
     const k = geoKey(o), g = geoOf(o);
     if (placing === o.id) return '<span class="dp-hint">Ort auf der Karte anklicken …</span>';
-    if (g) return '<span class="dp-ok">' + (g.manual ? 'Position von Hand gesetzt' : 'Gefunden: ' + esc(g.label || (g.lat.toFixed(5) + ', ' + g.lon.toFixed(5)))) + '</span>'
+    if (g) return '<span class="dp-ok">' + (g.manual ? 'Position von Hand gesetzt' : (g.picked ? 'Ausgewählt: ' : 'Gefunden: ') + esc(g.label || (g.lat.toFixed(5) + ', ' + g.lon.toFixed(5)))) + '</span>'
       + (hasPlace(o) && g.manual ? ' <button type="button" class="dp-link" data-dp-research="' + o.id + '">Adresse neu suchen</button>' : '');
     if (!hasPlace(o)) return '<span class="dp-warn">Kein Lieferort eingetragen – nicht in der Route.</span> <button type="button" class="dp-link" data-dp-set="' + o.id + '">Auf Karte setzen</button>';
     if (pending.has(k)) return '<span class="dp-hint">Adresse wird gesucht …</span>';
@@ -347,19 +358,37 @@
 
     // Karte
     ensureMap();
-    const fk = sel + '|' + p.key;
+    const fk = sel + '|' + p.key.replace(/\|(mit|ohne)$/, '');
     if (fk !== fitKey) { fitKey = fk; fit(map, p, 40); }
     lastDraw = { p, res };
     drawRoute(group, p, res, { print: false, map });
     $('dpRouteInfo').textContent = 'Karte: Kärnten · ' + (!p.key ? 'Noch keine Stopps auf der Karte'
       : !res ? 'Route wird berechnet …'
       : res.road ? 'Straßenroute in der eingestellten Reihenfolge' : 'Route nicht erreichbar – Luftlinie (gestrichelt)');
+    $('dpVia').innerHTML = viaButtons(p, res);
     $('dpGmaps').innerHTML = gmapsLinks(p);
     $('dpMsg').textContent = missing ? missing + (missing === 1 ? ' Bestellung hat' : ' Bestellungen haben') + ' noch keinen Kartenpunkt und ' + (missing === 1 ? 'ist' : 'sind') + ' nicht in der Route.' : '';
 
     // Route erst berechnen, wenn alle Adressen dieses Tages gesucht sind (spart Anfragen)
     const searching = p.stops.some((o) => pending.has(geoKey(o)));
     if (p.key && !res && !searching && routeBusy !== p.key) ensureRoute(p).then(schedule, schedule);
+    // die andere Routenart im Hintergrund mitrechnen, damit beide Knöpfe km und Fahrzeit zeigen
+    const other = p.via === 'mit' ? 'ohne' : 'mit', ok = ptsKey(p.pts) + '|' + other;
+    if (p.key && res && !routeCache.has(ok) && !otherBusy.has(ok) && !otherFailed.has(ok)) {
+      otherBusy.add(ok);
+      fetchRoute(p.pts, other).then((r) => { if (!r.road) otherFailed.add(ok); }, () => otherFailed.add(ok)).finally(() => { otherBusy.delete(ok); schedule(); });
+    }
+  }
+  const otherBusy = new Set(), otherFailed = new Set();
+  function viaButtons(p, res) {
+    const info = (v) => {
+      if (!p.key) return '';
+      const k = ptsKey(p.pts) + '|' + v, r = v === p.via ? res : routeCache.get(k);
+      if (!r) return v !== p.via && otherFailed.has(k) ? 'nicht erreichbar' : '…';
+      if (!r.road) return 'nicht erreichbar';
+      return km(r.d) + ' · ' + dur(r.t);
+    };
+    return Object.keys(VIA).map((v) => '<button type="button" class="dp-viab' + (v === p.via ? ' on' : '') + '" data-dp-via="' + v + '" aria-pressed="' + (v === p.via) + '"><b>' + VIA[v] + '</b><span>' + esc(info(v)) + '</span></button>').join('');
   }
 
   // Ein Knopf für die ganze Tour. Google Maps nimmt pro Route höchstens 10 Punkte:
@@ -398,6 +427,11 @@
     [ids[i], ids[j]] = [ids[j], ids[i]];
     setOrder(sel, ids); schedule();
   }
+  $('dpVia').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dp-via]'); if (!b || !sel) return;
+    if (viaOf(sel) === b.dataset.dpVia) return;
+    setVia(sel, b.dataset.dpVia); schedule();
+  });
   $('dpDay').addEventListener('change', (e) => { sel = e.target.value || null; setPlacing(null); schedule(); });
   $('dispo').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -499,7 +533,7 @@
       const headAn = '<div class="hd"><div class="hdt"><img src="bilder/logo-druck.png" alt="TRANSOIL"><span class="m">Disposition · Tourenplan für den Fahrer</span><span class="ar">↓</span></div>'
         + '<h1>Tourenplan <i>Heizöl</i></h1><div class="meta m">'
         + meta('Liefertag', esc(dayShort(sel)), 'y') + meta('Stopps', two(p.stops.length)) + meta('Gesamt', lit(total))
-        + meta('Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + meta('Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—') + '</div></div>';
+        + meta('Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + meta('Route', VIA[p.via]) + meta('Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—') + '</div></div>';
       const spec = (n, k, v, cls) => '<div' + (cls ? ' class="' + cls + '"' : '') + '><span class="dp-k">[' + n + '] ' + k + '</span><b>' + v + '</b></div>';
       const compact = p.stops.length > 8;
       const html = '<div class="dp-sheet' + (compact ? ' dp-compact' : '') + (anduril ? ' an' : '') + '">'
@@ -507,10 +541,10 @@
         + (logo ? '<img class="dp-logo" alt="" src="' + esc(logo.getAttribute('src')) + '">' : '') + '</div>'
         + '<div class="dp-specs">' + spec('01', 'Stopps', String(p.stops.length), 'y') + spec('02', 'Liter gesamt', lit(total))
         + spec('03', 'Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + spec('04', 'Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—')
-        + spec('05', 'Start / Ziel', LAGER.name) + '</div>')
+        + spec('05', 'Route', VIA[p.via]) + '</div>')
         + '<div class="dp-tw"><table><colgroup><col style="width:7%"><col style="width:24%"><col style="width:27%"><col style="width:11%"><col><col style="width:12%"></colgroup>'
         + '<thead><tr><th>Nr.</th><th>Kunde</th><th>Lieferort</th><th class="r">Liter</th><th>Notiz</th><th class="r">Anfahrt</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-        + '<div class="dp-mapwrap"><div class="dp-k dp-maplabel">[Route] Reihenfolge wie oben · Start und Ziel ' + LAGER.name + (missing ? ' · ' + missing + ' Stopp' + (missing === 1 ? '' : 's') + ' ohne Kartenpunkt' : '') + '</div><div id="dpPrintMap"></div></div>'
+        + '<div class="dp-mapwrap"><div class="dp-k dp-maplabel">[Route] Reihenfolge wie oben · ' + VIA[p.via] + ' · Start und Ziel ' + LAGER.name + (missing ? ' · ' + missing + ' Stopp' + (missing === 1 ? '' : 's') + ' ohne Kartenpunkt' : '') + '</div><div id="dpPrintMap"></div></div>'
         + '<div class="dp-foot' + (anduril ? ' m' : '') + '"><span>Stand ' + now.toLocaleDateString('de-AT') + ' ' + now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + '</span>'
         + '<span>' + (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte: basemap.at · Grenze: Statistik Austria · Adressen und Route: © OpenStreetMap-Mitwirkende</span></div></div>';
       const box = $('printDispo');
@@ -551,5 +585,5 @@
   $('dpPrint').addEventListener('click', printDispo);
 
   // für Tests
-  window.transoilDispo = { render, ordered: (d) => ordered(d || sel).map((o) => o.id), day: () => sel };
+  window.transoilDispo = { render, ordered: (d) => ordered(d || sel).map((o) => o.id), day: () => sel, via: () => viaOf(sel), placePicked: (k) => { failed.delete(k); schedule(); } };
 })();

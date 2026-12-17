@@ -115,5 +115,16 @@
       "Die Routenlinie ist dünner.",
       "Nur noch ein Knopf „In Google Maps öffnen“. Hat die Tour mehr Punkte, als Google Maps erlaubt, öffnet derselbe Klick die Fortsetzung in einem zweiten Fenster."
     ]
+  },
+  {
+    "nr": 12,
+    "datum": "2026-12-17",
+    "titel": "Ortsvorschläge und Route mit oder ohne Autobahn",
+    "punkte": [
+      "Beim Lieferort erscheinen beim Tippen Vorschläge aus Kärnten mit PLZ, Gemeinde und Bezirk (z. B. „arn“ → Arnoldstein, Bezirk Villach-Land). So wird der richtige Ort angeklickt und nicht ein gleichnamiger anderswo.",
+      "Der angeklickte Ort wird genau so in der Disposition verwendet.",
+      "In der Disposition gibt es zwei Routen zur Auswahl: mit Autobahn oder ohne Autobahn, jeweils mit Kilometern und Fahrzeit. Die Wahl wird je Liefertag gemerkt und steht auch im Ausdruck.",
+      "Stationen werden auf der Karte nur noch zusammengefasst, wenn sie sich fast ganz verdecken."
+    ]
   }
 ]
