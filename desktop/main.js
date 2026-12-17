@@ -31,6 +31,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
   '.json': 'application/json', '.mp4': 'video/mp4', '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
 };
 
 protocol.registerSchemesAsPrivileged([
@@ -409,7 +410,19 @@ function start() {
     });
   }
 
-  noteHandle('init', async () => ({ ok: true, user: { name: currentUser.name, fullName: currentUser.fullName }, days: ordersByDay() }));
+  // Druckstil (Standard oder Anduril) liegt im selben verschlüsselten Speicher wie die Seiten-Daten
+  const PRINT_STYLE_KEY = 'transoil-druckstil';
+  const printStyle = () => (data.getAll()[PRINT_STYLE_KEY] === 'anduril' ? 'anduril' : 'standard');
+
+  noteHandle('init', async () => ({ ok: true, user: { name: currentUser.name, fullName: currentUser.fullName }, days: ordersByDay(), druckstil: printStyle() }));
+
+  noteHandle('stil', async (e, v) => {
+    const val = v === 'anduril' ? 'anduril' : 'standard';
+    data.set(PRINT_STYLE_KEY, val);
+    // offene Seiten (z. B. Heizöl-Lager) sollen den neuen Wert sofort kennen
+    for (const w of contentWindows) if (!w.isDestroyed()) w.webContents.send('store:changed', PRINT_STYLE_KEY, val);
+    return { ok: true };
+  });
 
   noteHandle('print', (e) => new Promise((resolve) => {
     e.sender.print({ printBackground: true, pageSize: 'A4' }, (success, reason) => {

@@ -6,7 +6,7 @@ const path = require('path');
 const root = path.resolve(__dirname, '..', '..');
 const out = path.resolve(__dirname, '..', 'web');
 const SKIP = new Set(['desktop', 'node_modules', '.git', '.github']);
-const EXT = new Set(['.html', '.png', '.jpg', '.jpeg', '.svg', '.ico', '.webp', '.css', '.js']);
+const EXT = new Set(['.html', '.png', '.jpg', '.jpeg', '.svg', '.ico', '.webp', '.css', '.js', '.woff2', '.txt']);
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });

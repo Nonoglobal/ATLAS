@@ -15,6 +15,13 @@
     get length() { return Object.keys(data).length; }
   };
   try { Object.defineProperty(window, 'localStorage', { configurable: true, enumerable: true, get: function () { return store; } }); } catch (e) {}
+  // Vom Programm geänderte Werte (z. B. Druckstil aus dem Liefernotiz-Fenster) übernehmen
+  try {
+    if (b.storage.onChange) b.storage.onChange(function (k, v) {
+      data[k] = v;
+      if (k === 'transoil-druckstil') { var sel = document.getElementById('printStyle'); if (sel) sel.value = v; }
+    });
+  } catch (e) {}
   // Sicherheitshinweis auf dem Ladebildschirm: im Programm gilt "verschlüsselt auf diesem PC"
   document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.sec').forEach(function (e) {

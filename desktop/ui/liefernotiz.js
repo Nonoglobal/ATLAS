@@ -7,6 +7,8 @@
   const weekday = (v) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-AT', { weekday: 'long' }); };
   const msg = (t, err) => { $('msg').textContent = t || ''; $('msg').className = 'msg' + (err ? ' error' : ''); };
   let info = { user: {}, days: [] };
+  // Druckstil: Standard oder Anduril (gilt auch für den Vorbestellungs-Druck im Heizöl-Lager)
+  const stil = () => { const r = document.querySelector('input[name=stil]:checked'); return r && r.value === 'anduril' ? 'anduril' : 'standard'; };
 
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -14,6 +16,8 @@
     const day = info.days.find((d) => d.day === $('tag').value);
     const showDone = $('geliefert').checked;
     const orders = day ? day.orders.filter((o) => showDone || !o.delivered) : [];
+    const an = stil() === 'anduril';
+    $('page').classList.toggle('an', an);
     $('pPerson').textContent = info.user.fullName || '';
     $('pTag').textContent = day ? deDate(day.day) : '–';
     $('pAnzahl').textContent = day ? '· ' + weekday(day.day) + ' · ' + orders.length + (orders.length === 1 ? ' Bestellung' : ' Bestellungen') : '';
@@ -33,13 +37,17 @@
       if (o.note) who.append(el('div', 'onote', 'Notiz: ' + o.note));
       const pr = el('td', 'r', nf(2).format(o.price) + ' €');
       if (o.net != null) pr.append(el('div', 'sub', 'netto ' + nf(2).format(o.net) + ' €'));
-      tr.append(el('td', '', String(i + 1)), who, el('td', 'r', nf(0).format(o.qty) + ' l'), pr);
+      tr.append(el('td', '', an ? String(i + 1).padStart(2, '0') : String(i + 1)), who, el('td', 'r', nf(0).format(o.qty) + ' l'), pr);
       body.append(tr);
     });
-    $('pGesamt').textContent = nf(0).format(sum) + ' Liter';
+    $('pGesamt').textContent = an ? nf(0).format(sum) + ' l' : nf(0).format(sum) + ' Liter';
+    $('aTag').textContent = day ? weekday(day.day).slice(0, 2) + ' ' + deDate(day.day) : '–';
+    $('aAnzahl').textContent = String(orders.length).padStart(2, '0');
+    $('aGesamt').textContent = nf(0).format(sum) + ' l';
+    $('aPerson').textContent = info.user.fullName || '–';
     $('pNotiz').textContent = $('notiz').value;
     const now = new Date();
-    $('pFoot').textContent = 'TRANS-OIL · Liefernotiz – keine Rechnung · erstellt ' + now.toLocaleDateString('de-AT') + ' ' +
+    $('pFoot').textContent = (an ? 'Trans-Oil // Liefernotiz – keine Rechnung // erstellt ' : 'TRANS-OIL · Liefernotiz – keine Rechnung · erstellt ') + now.toLocaleDateString('de-AT') + ' ' +
       now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + (info.user.fullName ? ' von ' + info.user.fullName : '');
     fit();
     return { ok: !!day && orders.length > 0, day: day ? day.day : '' };
@@ -81,6 +89,10 @@
     const d = await api.init();
     if (!d || !d.ok) { msg((d && d.error) || 'Nicht angemeldet.', true); return; }
     info = d;
+    if (d.druckstil === 'anduril') document.querySelector('input[name=stil][value=anduril]').checked = true;
+    document.querySelectorAll('input[name=stil]').forEach((r) => r.addEventListener('change', () => {
+      if (api.setStil) api.setStil(stil()).catch(() => {});
+    }));
     const sel = $('tag');
     if (!info.days.length) {
       sel.append(new Option('Keine Vorbestellungen vorhanden', ''));
@@ -101,6 +113,11 @@
     $('print').addEventListener('click', () => output('print'));
     $('pdf').addEventListener('click', () => output('pdf'));
     update();
+    // Erst wenn die Schriften geladen sind, stimmt das Einpassen auf eine A4-Seite
+    if (document.fonts) {
+      ['500 10px "TO Grotesk"', '600 10px "TO Grotesk"', '500 10px "TO Mono"'].forEach((x) => { try { document.fonts.load(x); } catch (e) { /* egal */ } });
+      document.fonts.ready.then(update);
+    }
   }
   init();
 })();
