@@ -67,6 +67,8 @@ function start() {
   let updater = null;     // sucht neue Programmversionen
   let updateInfo = null;  // gefundene neuere Version oder null
   let updateTimer = null;
+  let noticeFor = null;     // Version, für die das Hinweisfenster fällig ist
+  let noticeSeen = null;    // Version, deren Hinweis schon gezeigt wurde
   let installing = false;
   let mainWin = null;
   let ablageWin = null;
@@ -228,13 +230,19 @@ function start() {
     const r = await updater.check();
     updateInfo = r.latest;
     broadcastUpdate();
+    if (updateInfo && updateInfo.version !== noticeFor) {
+      // Neue Version: einmal das kleine Hinweisfenster oben zeigen (geladen wird erst nach Bestätigung)
+      noticeFor = updateInfo.version;
+      for (const w of contentWindows) if (!w.isDestroyed()) w.webContents.send('update:notice', { version: noticeFor });
+    }
     return r;
   }
 
   function scheduleUpdateChecks() {
     if (updateTimer) return;
     setTimeout(() => { checkUpdates().catch(() => {}); }, 8000);
-    updateTimer = setInterval(() => { if (ready()) checkUpdates().catch(() => {}); }, 4 * 60 * 60 * 1000);
+    const every = Math.max(1, Number(config.updates.checkMinutes) || 30) * 60 * 1000;
+    updateTimer = setInterval(() => { if (ready() && !installing) checkUpdates().catch(() => {}); }, every);
   }
 
   function runInstaller(file, version) {
@@ -580,6 +588,11 @@ function start() {
     e.returnValue = ok;
   });
   ipcMain.on('update:get', (e) => { e.returnValue = fromContent(e) && ready() ? updateState() : { available: false }; });
+  // Hinweisfenster „Update verfügbar“: pro neuer Version nur einmal
+  ipcMain.on('update:notice-pending', (e) => {
+    e.returnValue = fromContent(e) && ready() && !installing && updateInfo && noticeFor === updateInfo.version && noticeSeen !== noticeFor ? noticeFor : '';
+  });
+  ipcMain.on('update:notice-seen', (e, v) => { if (fromContent(e)) noticeSeen = String(v || ''); });
   ipcMain.on('user:get', (e) => { e.returnValue = fromContent(e) && ready() ? { name: currentUser.name, fullName: currentUser.fullName } : null; });
 
   // ---------- Anmeldung ----------

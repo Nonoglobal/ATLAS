@@ -1,0 +1,497 @@
+// Heizöl-Lager › Disposition
+// Liefertag wählen, Reihenfolge der Bestellungen festlegen (ziehen oder ▲ ▼), Fahrtroute des LKW
+// auf der Karte (Start und Ziel: Lager Velden) und A4-Druck (oben die Liste, unten die Route).
+//
+// Nutzt die Daten der Lager-Seite (data, save aus heizoel-lager.html). Gespeichert wird nur
+// data.dispo: die Reihenfolge je Liefertag und die gefundenen Kartenpunkte der Lieferorte.
+// Buchungen, Vorbestellungen und Preise werden nicht verändert.
+//
+// Internet wird gebraucht für: Kartenbilder (basemap.at), Adresssuche (OpenStreetMap Nominatim,
+// ersatzweise Photon) und Straßenroute (OSRM). Gesendet wird nur der Lieferort bzw. Koordinaten,
+// nie Kundennamen oder Preise.
+(function () {
+  'use strict';
+  if (!document.getElementById('dispo') || typeof L === 'undefined') return;
+
+  // ---------- Einstellungen ----------
+  const LAGER = { lat: 46.60496, lon: 13.99645, name: 'Lager Velden' };
+  const TILES = 'https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/{z}/{y}/{x}.png';
+  const TILES_PRINT = 'https://mapsneu.wien.gv.at/basemap/bmapgrau/normal/google3857/{z}/{y}/{x}.png';
+  const ATTR = 'Karte: <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a> · Adressen und Route: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
+  const ROUTERS = ['https://router.project-osrm.org/route/v1/driving/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
+  const NOMINATIM = 'https://nominatim.openstreetmap.org/search?';
+  const PHOTON = 'https://photon.komoot.io/api/?';
+  const GMAPS_MAX = 10; // Google Maps nimmt höchstens 10 Punkte pro Link (Start + 8 Zwischenstopps + Ziel)
+
+  // ---------- Hilfen ----------
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = (v, d = 0) => new Intl.NumberFormat('de-AT', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+  const lit = (v) => nf(v) + ' l';
+  const km = (m) => nf(m / 1000, m < 10000 ? 1 : 0) + ' km';
+  const dur = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min'; };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+  const pdate = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd); };
+  const dayLong = (d) => pdate(d).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const dayShort = (d) => pdate(d).toLocaleDateString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const delivered = (o) => { try { return typeof actualFor === 'function' && !!actualFor(o); } catch (e) { return false; } };
+  function fetchT(url, ms, opts) {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+    return fetch(url, { ...(opts || {}), signal: c.signal, credentials: 'omit', cache: 'no-store' }).finally(() => clearTimeout(t));
+  }
+  function hav(a, b) {
+    const R = 6371000, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+
+  // ---------- Gespeicherte Disposition ----------
+  function store() {
+    if (!data.dispo || typeof data.dispo !== 'object' || Array.isArray(data.dispo)) data.dispo = {};
+    const s = data.dispo;
+    if (!s.seq || typeof s.seq !== 'object' || Array.isArray(s.seq)) s.seq = {};
+    if (!s.geo || typeof s.geo !== 'object' || Array.isArray(s.geo)) s.geo = {};
+    return s;
+  }
+  function persist() { try { save(); } catch (e) { /* Speicherfehler zeigt die Seite selbst */ } }
+  const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const hasPlace = (o) => typeof o.place === 'string' && o.place.trim() !== '';
+  const geoKey = (o) => (hasPlace(o) ? 'p:' + norm(o.place) : 'o:' + o.id);
+  function geoOf(o) {
+    const g = store().geo[geoKey(o)];
+    return g && isNum(g.lat) && isNum(g.lon) && Math.abs(g.lat) <= 90 && Math.abs(g.lon) <= 180 ? g : null;
+  }
+
+  function daysWithOrders() {
+    return [...new Set(data.orders.map((o) => o.day))].filter((d) => data.days.includes(d)).sort();
+  }
+  function ordered(day) {
+    const os = data.orders.filter((o) => o.day === day);
+    const seq = Array.isArray(store().seq[day]) ? store().seq[day] : [];
+    const out = [], seen = new Set();
+    for (const id of seq) { const o = os.find((x) => x.id === id); if (o && !seen.has(o.id)) { out.push(o); seen.add(o.id); } }
+    for (const o of os.slice().sort((a, b) => a.id - b.id)) if (!seen.has(o.id)) out.push(o);
+    return out;
+  }
+  function setOrder(day, ids) {
+    const s = store();
+    s.seq[day] = ids;
+    for (const d of Object.keys(s.seq)) if (!data.days.includes(d)) delete s.seq[d];
+    persist();
+  }
+
+  // ---------- Adresssuche (gemerkt, damit jede Adresse nur einmal gesucht wird) ----------
+  const pending = new Set(), failed = new Map(), queue = [];
+  let busy = false, lastNom = 0;
+  function requestGeo(o) {
+    if (!hasPlace(o)) return;
+    const k = geoKey(o);
+    if (geoOf(o) || pending.has(k) || failed.has(k)) return;
+    pending.add(k); queue.push({ k, q: o.place.trim() }); pump();
+  }
+  async function pump() {
+    if (busy) return; busy = true;
+    while (queue.length) {
+      const { k, q } = queue.shift();
+      let res = null, err = false;
+      try { res = await geocode(q); } catch (e) { err = true; }
+      pending.delete(k);
+      if (res) { store().geo[k] = res; persist(); } else failed.set(k, err ? 'net' : 'miss');
+      schedule();
+    }
+    busy = false;
+  }
+  async function geocode(q) {
+    let netErr = false;
+    const wait = lastNom + 1100 - Date.now(); if (wait > 0) await sleep(wait); // höchstens 1 Anfrage pro Sekunde
+    lastNom = Date.now();
+    try {
+      const r = await fetchT(NOMINATIM + new URLSearchParams({ q, format: 'jsonv2', limit: '1', countrycodes: 'at', 'accept-language': 'de', viewbox: '12.60,47.20,15.10,46.30' }), 10000, { referrerPolicy: 'strict-origin-when-cross-origin' });
+      if (r.ok) {
+        const j = await r.json(), h = Array.isArray(j) && j[0];
+        if (h && isNum(+h.lat) && isNum(+h.lon)) return { lat: +h.lat, lon: +h.lon, label: String(h.display_name || '').slice(0, 200) };
+      } else netErr = true;
+    } catch (e) { netErr = true; }
+    try {
+      const r = await fetchT(PHOTON + new URLSearchParams({ q, limit: '1', lang: 'de', lat: '46.62', lon: '14.00' }), 10000);
+      if (!r.ok) throw new Error('Photon ' + r.status);
+      const j = await r.json(), f = j && Array.isArray(j.features) && j.features[0];
+      if (f && f.geometry && Array.isArray(f.geometry.coordinates) && String((f.properties || {}).countrycode || '').toUpperCase() === 'AT') {
+        const [lon, lat] = f.geometry.coordinates.map(Number), p = f.properties || {};
+        if (isNum(lat) && isNum(lon)) {
+          const street = [p.street || p.name, p.housenumber].filter(Boolean).join(' ');
+          return { lat, lon, label: [street, [p.postcode, p.city || p.town || p.village].filter(Boolean).join(' ')].filter(Boolean).join(', ').slice(0, 200) };
+        }
+      }
+      return null;
+    } catch (e) { if (netErr) throw e; return null; }
+  }
+  function setGeo(o, lat, lon) {
+    const k = geoKey(o);
+    store().geo[k] = { lat: +lat.toFixed(6), lon: +lon.toFixed(6), label: 'Von Hand gesetzt', manual: true };
+    failed.delete(k); persist(); schedule();
+  }
+  function researchGeo(o) {
+    const k = geoKey(o);
+    delete store().geo[k]; failed.delete(k); persist(); requestGeo(o); schedule();
+  }
+
+  // ---------- Straßenroute ----------
+  const routeCache = new Map();
+  let route = { key: '', res: null }, routeBusy = '';
+  const ptsKey = (pts) => pts.map((p) => p.lat.toFixed(5) + ',' + p.lon.toFixed(5)).join(';');
+  async function fetchRoute(pts) {
+    const key = ptsKey(pts);
+    if (routeCache.has(key)) return routeCache.get(key);
+    const coords = pts.map((p) => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
+    for (const base of ROUTERS) {
+      try {
+        const r = await fetchT(base + coords + '?overview=full&geometries=geojson&steps=false', 15000);
+        if (!r.ok) continue;
+        const j = await r.json(), rt = j && j.code === 'Ok' && j.routes && j.routes[0];
+        if (!rt || !rt.geometry || !Array.isArray(rt.legs) || rt.legs.length !== pts.length - 1) continue;
+        const res = { road: true, line: rt.geometry.coordinates.map((c) => [c[1], c[0]]), legs: rt.legs.map((l) => ({ d: l.distance, t: l.duration })), d: rt.distance, t: rt.duration };
+        routeCache.set(key, res);
+        return res;
+      } catch (e) { /* nächsten Routendienst versuchen */ }
+    }
+    // Ohne Internet / Dienst nicht erreichbar: Luftlinie
+    const legs = []; for (let i = 1; i < pts.length; i++) legs.push({ d: hav(pts[i - 1], pts[i]), t: null });
+    return { road: false, line: pts.map((p) => [p.lat, p.lon]), legs, d: legs.reduce((a, l) => a + l.d, 0), t: null };
+  }
+  function plan(day) {
+    const stops = ordered(day);
+    const routed = stops.filter((o) => geoOf(o));
+    const pts = routed.length ? [LAGER, ...routed.map((o) => geoOf(o)), LAGER] : [];
+    return { stops, routed, pts, key: pts.length ? ptsKey(pts) : '' };
+  }
+  async function ensureRoute(p) {
+    if (!p.key) { route = { key: '', res: null }; return null; }
+    if (route.key === p.key && route.res) return route.res;
+    if (routeBusy === p.key) { while (routeBusy === p.key) await sleep(100); return route.key === p.key ? route.res : null; }
+    routeBusy = p.key;
+    try { const res = await fetchRoute(p.pts); route = { key: p.key, res }; return res; } finally { routeBusy = ''; }
+  }
+  function legFor(p, res, o) {
+    if (!res || route.key !== p.key) return null;
+    const j = p.routed.indexOf(o);
+    return j >= 0 ? res.legs[j] : null;
+  }
+
+  // ---------- Karte ----------
+  const icon = (text, cls) => L.divIcon({ className: 'dp-mk' + (cls ? ' ' + cls : ''), html: '<span>' + esc(text) + '</span>', iconSize: [30, 30], iconAnchor: [15, 15] });
+  function drawRoute(group, p, res, opt) {
+    group.clearLayers();
+    if (res && route.key === p.key) {
+      if (res.road) {
+        L.polyline(res.line, { color: '#000', weight: opt.print ? 7 : 8, opacity: .9, interactive: false }).addTo(group);
+        L.polyline(res.line, { color: '#F7F635', weight: opt.print ? 3.5 : 4, opacity: 1, interactive: false }).addTo(group);
+      } else {
+        L.polyline(res.line, { color: '#000', weight: 3, opacity: .8, dashArray: '6 7', interactive: false }).addTo(group);
+      }
+    }
+    L.marker([LAGER.lat, LAGER.lon], { icon: L.divIcon({ className: 'dp-mk home', html: '<span>L</span>', iconSize: [34, 34], iconAnchor: [17, 17] }), keyboard: false, zIndexOffset: 1000 })
+      .bindTooltip(LAGER.name + ' · Start und Ziel', { direction: 'top', offset: [0, -14] }).addTo(group);
+    p.stops.forEach((o, i) => {
+      const g = geoOf(o); if (!g) return;
+      const m = L.marker([g.lat, g.lon], { icon: icon(String(i + 1), delivered(o) ? 'done' : ''), draggable: !opt.print, keyboard: false, zIndexOffset: 2000 - i })
+        .bindTooltip(esc((i + 1) + '. ' + o.ref) + (hasPlace(o) ? '<br>' + esc(o.place) : ''), { direction: 'top', offset: [0, -14] });
+      if (!opt.print) m.on('dragend', () => { const ll = m.getLatLng(); setGeo(o, ll.lat, ll.lng); });
+      m.addTo(group);
+    });
+  }
+  function fit(map, p, pad) {
+    const pts = p.pts.length ? p.pts : [LAGER];
+    if (pts.length < 2) { map.setView([LAGER.lat, LAGER.lon], 12); return; }
+    map.fitBounds(L.latLngBounds(pts.map((x) => [x.lat, x.lon])), { padding: [pad, pad], maxZoom: 15 });
+  }
+
+  let map = null, group = null, fitKey = '', placing = null;
+  function ensureMap() {
+    if (map) return map;
+    map = L.map('dpMap', { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
+    map.attributionControl.setPrefix(false);
+    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR, crossOrigin: false }).addTo(map);
+    group = L.layerGroup().addTo(map);
+    map.setView([LAGER.lat, LAGER.lon], 11);
+    map.on('click', (e) => {
+      if (!placing) return;
+      const o = data.orders.find((x) => x.id === placing);
+      setPlacing(null);
+      if (o) setGeo(o, e.latlng.lat, e.latlng.lng);
+    });
+    return map;
+  }
+  function setPlacing(id) {
+    placing = id;
+    $('dpMap').classList.toggle('placing', !!id);
+    const o = id && data.orders.find((x) => x.id === id);
+    $('dpPlaceHint').hidden = !o;
+    if (o) $('dpPlaceHint').innerHTML = 'Klicke auf der Karte auf den Lieferort von <b>' + esc(o.ref) + '</b>. <button type="button" class="btn light mini" data-dp-cancel>Abbrechen</button>';
+  }
+
+  // ---------- Anzeige ----------
+  let sel = null, queued = false;
+  const active = () => $('dispo').classList.contains('active');
+  function schedule() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; render(); }); }
+
+  function pickDay(days) {
+    if (sel && days.includes(sel)) return sel;
+    const t = todayIso();
+    const open = days.filter((d) => d >= t && data.orders.some((o) => o.day === d && !delivered(o)));
+    return open[0] || days.filter((d) => d >= t)[0] || days[days.length - 1] || null;
+  }
+
+  function geoLine(o) {
+    const k = geoKey(o), g = geoOf(o);
+    if (placing === o.id) return '<span class="dp-hint">Ort auf der Karte anklicken …</span>';
+    if (g) return '<span class="dp-ok">' + (g.manual ? 'Position von Hand gesetzt' : 'Gefunden: ' + esc(g.label || (g.lat.toFixed(5) + ', ' + g.lon.toFixed(5)))) + '</span>'
+      + (hasPlace(o) && g.manual ? ' <button type="button" class="dp-link" data-dp-research="' + o.id + '">Adresse neu suchen</button>' : '');
+    if (!hasPlace(o)) return '<span class="dp-warn">Kein Lieferort eingetragen – nicht in der Route.</span> <button type="button" class="dp-link" data-dp-set="' + o.id + '">Auf Karte setzen</button>';
+    if (pending.has(k)) return '<span class="dp-hint">Adresse wird gesucht …</span>';
+    if (failed.get(k) === 'net') return '<span class="dp-warn">Adresssuche nicht erreichbar (Internet?) – nicht in der Route.</span> <button type="button" class="dp-link" data-dp-research="' + o.id + '">Nochmal suchen</button> <button type="button" class="dp-link" data-dp-set="' + o.id + '">Auf Karte setzen</button>';
+    if (failed.get(k) === 'miss') return '<span class="dp-warn">Adresse nicht gefunden – nicht in der Route.</span> <button type="button" class="dp-link" data-dp-set="' + o.id + '">Auf Karte setzen</button>';
+    return '<span class="dp-hint">Adresse wird gesucht …</span>';
+  }
+
+  function render() {
+    if (!active()) return;
+    const days = daysWithOrders();
+    sel = pickDay(days);
+    const selEl = $('dpDay');
+    const opts = days.map((d) => {
+      const os = data.orders.filter((o) => o.day === d);
+      return '<option value="' + d + '">' + esc(dayShort(d)) + ' · ' + os.length + (os.length === 1 ? ' Bestellung' : ' Bestellungen') + ' · ' + lit(os.reduce((a, o) => a + o.qty, 0)) + '</option>';
+    }).join('');
+    if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts || '<option value="">Keine Liefertage mit Bestellungen</option>'; selEl.dataset.opts = opts; }
+    selEl.value = sel || '';
+    selEl.disabled = !days.length;
+    $('dpEmpty').hidden = !!days.length;
+    $('dpBody').hidden = !days.length;
+    $('dpPrint').disabled = !sel;
+    if (!sel) { $('dpCards').innerHTML = ''; $('dpList').innerHTML = ''; return; }
+
+    const p = plan(sel);
+    p.stops.forEach(requestGeo);
+    const res = route.key === p.key ? route.res : null;
+    const total = p.stops.reduce((a, o) => a + o.qty, 0);
+    const missing = p.stops.length - p.routed.length;
+
+    // Kennzahlen
+    const card = (label, value, small, hi) => '<div class="card' + (hi ? ' highlight' : '') + '"><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="small">' + small + '</div></div>';
+    $('dpCards').innerHTML = card('Stopps', String(p.stops.length), missing ? missing + ' ohne Kartenpunkt' : 'alle auf der Karte', false)
+      + card('Liter gesamt', lit(total), 'aus dem Lager', true)
+      + card('Strecke', res ? km(res.d) : (p.key ? '…' : '—'), res ? (res.road ? 'Lager → alle Stopps → Lager' : 'Luftlinie, Route nicht erreichbar') : 'Lager → alle Stopps → Lager', false)
+      + card('Fahrzeit', res && res.t != null ? 'ca. ' + dur(res.t) : '—', 'reine Fahrzeit, ohne Abladen', false);
+
+    // Liste
+    const leg = (l) => (l ? km(l.d) + (l.t != null ? ' · ' + dur(l.t) : '') : '');
+    const back = res && route.key === p.key ? res.legs[res.legs.length - 1] : null;
+    let html = '<li class="dp-stop dp-fixed"><span></span><span class="dp-pin dp-home">L</span><div class="dp-main"><b>' + LAGER.name + '</b><div class="small">Abfahrt · Start der Tour</div></div></li>';
+    p.stops.forEach((o, i) => {
+      const done = delivered(o);
+      html += '<li class="dp-stop' + (done ? ' dp-done' : '') + '" draggable="true" data-id="' + o.id + '">'
+        + '<span class="dp-grip" title="Ziehen zum Verschieben" aria-hidden="true">⋮⋮</span>'
+        + '<span class="dp-pin">' + (i + 1) + '</span>'
+        + '<div class="dp-main"><div class="dp-name"><b>' + esc(o.ref) + '</b>' + (o.custNo ? ' <span class="small">Kd.-Nr. ' + esc(o.custNo) + '</span>' : '') + (done ? ' <span class="tag sale">Ausgeliefert</span>' : '') + '</div>'
+        + '<div class="dp-place">' + (hasPlace(o) ? esc(o.place) : '<span class="small">kein Lieferort</span>') + '</div>'
+        + (o.note ? '<div class="dp-note">' + esc(o.note) + '</div>' : '')
+        + '<div class="dp-geo small">' + geoLine(o) + '</div></div>'
+        + '<div class="dp-leg" title="Anfahrt vom vorherigen Stopp">' + esc(leg(legFor(p, res, o))) + '</div>'
+        + '<div class="dp-qty">' + lit(o.qty) + '</div>'
+        + '<div class="dp-tools"><button type="button" class="btn light mini" data-dp-up="' + o.id + '" aria-label="Nach oben"' + (i === 0 ? ' disabled' : '') + '>▲</button>'
+        + '<button type="button" class="btn light mini" data-dp-down="' + o.id + '" aria-label="Nach unten"' + (i === p.stops.length - 1 ? ' disabled' : '') + '>▼</button></div></li>';
+    });
+    html += '<li class="dp-stop dp-fixed"><span></span><span class="dp-pin dp-home">L</span><div class="dp-main"><b>' + LAGER.name + '</b><div class="small">Rückkehr · Ende der Tour</div></div><div class="dp-leg">' + esc(leg(back)) + '</div></li>';
+    $('dpList').innerHTML = html;
+
+    // Karte
+    ensureMap();
+    drawRoute(group, p, res, { print: false });
+    const fk = sel + '|' + p.key;
+    if (fk !== fitKey) { fitKey = fk; fit(map, p, 40); }
+    $('dpRouteInfo').textContent = !p.key ? 'Noch keine Stopps auf der Karte'
+      : !res ? 'Route wird berechnet …'
+      : res.road ? 'Straßenroute in der eingestellten Reihenfolge' : 'Route nicht erreichbar – Luftlinie (gestrichelt)';
+    $('dpGmaps').innerHTML = gmapsLinks(p);
+    $('dpMsg').textContent = missing ? missing + (missing === 1 ? ' Bestellung hat' : ' Bestellungen haben') + ' noch keinen Kartenpunkt und ' + (missing === 1 ? 'ist' : 'sind') + ' nicht in der Route.' : '';
+
+    // Route erst berechnen, wenn alle Adressen dieses Tages gesucht sind (spart Anfragen)
+    const searching = p.stops.some((o) => pending.has(geoKey(o)));
+    if (p.key && !res && !searching && routeBusy !== p.key) ensureRoute(p).then(schedule, schedule);
+  }
+
+  function gmapsLinks(p) {
+    if (!p.key) return '';
+    const pts = p.pts.map((x) => x.lat.toFixed(6) + ',' + x.lon.toFixed(6));
+    const parts = [];
+    for (let i = 0; i < pts.length - 1; i += GMAPS_MAX - 1) parts.push(pts.slice(i, i + GMAPS_MAX));
+    return parts.map((seg, i) => {
+      const q = new URLSearchParams({ api: '1', origin: seg[0], destination: seg[seg.length - 1], travelmode: 'driving' });
+      if (seg.length > 2) q.set('waypoints', seg.slice(1, -1).join('|'));
+      return '<a class="btn light" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?' + esc(q.toString()) + '">In Google Maps öffnen' + (parts.length > 1 ? ' (Teil ' + (i + 1) + '/' + parts.length + ')' : '') + '</a>';
+    }).join(' ');
+  }
+
+  // ---------- Bedienung ----------
+  function move(id, delta) {
+    const ids = ordered(sel).map((o) => o.id), i = ids.indexOf(id), j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setOrder(sel, ids); schedule();
+  }
+  $('dpDay').addEventListener('change', (e) => { sel = e.target.value || null; setPlacing(null); schedule(); });
+  $('dispo').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const ds = b.dataset, find = (v) => data.orders.find((o) => o.id === Number(v));
+    if (ds.dpUp) move(Number(ds.dpUp), -1);
+    else if (ds.dpDown) move(Number(ds.dpDown), 1);
+    else if (ds.dpSet) { setPlacing(Number(ds.dpSet)); schedule(); $('dpMap').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    else if (ds.dpResearch) { const o = find(ds.dpResearch); if (o) researchGeo(o); }
+    else if (ds.dpCancel !== undefined) { setPlacing(null); schedule(); }
+  });
+  // Ziehen und Ablegen
+  let dragId = null;
+  const list = $('dpList');
+  list.addEventListener('dragstart', (e) => {
+    const li = e.target.closest && e.target.closest('li[data-id]'); if (!li) return;
+    dragId = Number(li.dataset.id); li.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', String(dragId)); } catch (err) {}
+  });
+  list.addEventListener('dragover', (e) => {
+    if (dragId === null) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const li = e.target.closest('li[data-id]');
+    list.querySelectorAll('.over-top,.over-bottom').forEach((x) => x.classList.remove('over-top', 'over-bottom'));
+    if (!li || Number(li.dataset.id) === dragId) return;
+    const r = li.getBoundingClientRect();
+    li.classList.add(e.clientY < r.top + r.height / 2 ? 'over-top' : 'over-bottom');
+  });
+  list.addEventListener('drop', (e) => {
+    if (dragId === null) return;
+    e.preventDefault();
+    const li = e.target.closest('li[data-id]');
+    const ids = ordered(sel).map((o) => o.id).filter((id) => id !== dragId);
+    if (li && Number(li.dataset.id) !== dragId) {
+      const r = li.getBoundingClientRect(), at = ids.indexOf(Number(li.dataset.id));
+      ids.splice(e.clientY < r.top + r.height / 2 ? at : at + 1, 0, dragId);
+    } else if (li) return;
+    else ids.splice(e.clientY < list.getBoundingClientRect().top + 60 ? 0 : ids.length, 0, dragId);
+    setOrder(sel, ids); schedule();
+  });
+  list.addEventListener('dragend', () => { dragId = null; list.querySelectorAll('.dragging,.over-top,.over-bottom').forEach((x) => x.classList.remove('dragging', 'over-top', 'over-bottom')); });
+
+  function onShow() {
+    syncStyle();
+    requestAnimationFrame(() => {
+      render();
+      if (map) { map.invalidateSize(); setTimeout(() => map && map.invalidateSize(), 900); }
+    });
+  }
+  document.querySelectorAll('nav button[data-page="dispo"],[data-goto="dispo"]').forEach((b) => b.addEventListener('click', onShow));
+  if (active()) onShow();
+
+  // ---------- Druckstil (gleiche Wahl wie bei Vorbestellungen und Liefernotiz) ----------
+  const STYLE_KEY = 'transoil-druckstil';
+  function druckstil() { try { return localStorage.getItem(STYLE_KEY) === 'anduril' ? 'anduril' : 'standard'; } catch (e) { return 'standard'; } }
+  function syncStyle() { const el = $('dpPrintStyle'); if (el) el.value = druckstil(); }
+  if ($('dpPrintStyle')) {
+    syncStyle();
+    $('dpPrintStyle').addEventListener('change', (e) => {
+      try { localStorage.setItem(STYLE_KEY, e.target.value === 'anduril' ? 'anduril' : 'standard'); } catch (err) {}
+      const other = $('printStyle'); if (other) other.value = druckstil();
+      try { if (typeof warmPrintFonts === 'function') warmPrintFonts(); } catch (err) {}
+    });
+  }
+
+  // ---------- Druck (A4: oben die Reihenfolge, unten die Route) ----------
+  let printMap = null;
+  function cleanupPrint() {
+    document.body.classList.remove('dp-printing');
+    if (printMap) { try { printMap.remove(); } catch (e) {} printMap = null; }
+    const box = $('printDispo'); box.innerHTML = ''; box.style.cssText = '';
+  }
+  window.addEventListener('afterprint', () => { if (document.body.classList.contains('dp-printing')) setTimeout(cleanupPrint, 0); });
+
+  async function printDispo() {
+    if (!sel) return;
+    cleanupPrint();
+    const btn = $('dpPrint'); btn.disabled = true; const label = btn.textContent; btn.textContent = 'Druck wird vorbereitet …';
+    try {
+      const p = plan(sel);
+      const res = p.key ? await ensureRoute(p) : null;
+      const now = new Date(), total = p.stops.reduce((a, o) => a + o.qty, 0);
+      const logo = document.querySelector('.brand-logo');
+      const leg = (l) => (l ? km(l.d) + (l.t != null ? '<span>' + dur(l.t) + '</span>' : '') : '—');
+      const back = res ? res.legs[res.legs.length - 1] : null;
+      const missing = p.stops.length - p.routed.length;
+      let rows = '<tr class="dp-lager"><td><i class="dp-sq">L</i></td><td colspan="3"><b>' + LAGER.name + '</b> · Abfahrt</td><td></td><td class="r">—</td></tr>';
+      p.stops.forEach((o, i) => {
+        const g = geoOf(o);
+        rows += '<tr><td><i>' + (i + 1) + '</i></td><td><b>' + esc(o.ref) + '</b>' + (o.custNo ? '<div class="dp-sub">Kd.-Nr. ' + esc(o.custNo) + '</div>' : '') + '</td>'
+          + '<td>' + (hasPlace(o) ? esc(o.place) : '—') + (g ? '' : '<div class="dp-sub dp-miss">nicht in der Karte</div>') + '</td>'
+          + '<td class="r q">' + lit(o.qty) + '</td><td class="dp-notecell">' + esc(o.note || '') + '</td><td class="r dp-legcell">' + (g ? leg(legFor(p, res, o)) : '—') + '</td></tr>';
+      });
+      rows += '<tr class="dp-lager"><td><i class="dp-sq">L</i></td><td colspan="3"><b>' + LAGER.name + '</b> · Rückkehr</td><td></td><td class="r dp-legcell">' + (back ? leg(back) : '—') + '</td></tr>';
+      const anduril = druckstil() === 'anduril';
+      if (anduril && document.fonts) { try { await Promise.race([Promise.all(['500 10px "TO Grotesk"', '600 10px "TO Grotesk"', '500 10px "TO Mono"'].map((f) => document.fonts.load(f))), sleep(2500)]); } catch (e) {} }
+      const two = (n) => String(n).padStart(2, '0');
+      const meta = (k, v, cls) => '<div><i>' + k + '</i><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>';
+      const headAn = '<div class="hd"><div class="hdt"><img src="bilder/logo-druck.png" alt="TRANSOIL"><span class="m">Disposition · Tourenplan für den Fahrer</span><span class="ar">↓</span></div>'
+        + '<h1>Tourenplan <i>Heizöl</i></h1><div class="meta m">'
+        + meta('Liefertag', esc(dayShort(sel)), 'y') + meta('Stopps', two(p.stops.length)) + meta('Gesamt', lit(total))
+        + meta('Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + meta('Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—') + '</div></div>';
+      const spec = (n, k, v, cls) => '<div' + (cls ? ' class="' + cls + '"' : '') + '><span class="dp-k">[' + n + '] ' + k + '</span><b>' + v + '</b></div>';
+      const compact = p.stops.length > 8;
+      const html = '<div class="dp-sheet' + (compact ? ' dp-compact' : '') + (anduril ? ' an' : '') + '">'
+        + (anduril ? headAn : '<div class="dp-head"><div><div class="dp-k">Trans-Oil · Heizöl · Disposition</div><div class="dp-title">Tourenplan</div><div class="dp-date">' + esc(dayLong(sel)) + '</div></div>'
+        + (logo ? '<img class="dp-logo" alt="" src="' + esc(logo.getAttribute('src')) + '">' : '') + '</div>'
+        + '<div class="dp-specs">' + spec('01', 'Stopps', String(p.stops.length), 'y') + spec('02', 'Liter gesamt', lit(total))
+        + spec('03', 'Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + spec('04', 'Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—')
+        + spec('05', 'Start / Ziel', LAGER.name) + '</div>')
+        + '<div class="dp-tw"><table><colgroup><col style="width:7%"><col style="width:24%"><col style="width:27%"><col style="width:11%"><col><col style="width:12%"></colgroup>'
+        + '<thead><tr><th>Nr.</th><th>Kunde</th><th>Lieferort</th><th class="r">Liter</th><th>Notiz</th><th class="r">Anfahrt</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        + '<div class="dp-mapwrap"><div class="dp-k dp-maplabel">[Route] Reihenfolge wie oben · Start und Ziel ' + LAGER.name + (missing ? ' · ' + missing + ' Stopp' + (missing === 1 ? '' : 's') + ' ohne Kartenpunkt' : '') + '</div><div id="dpPrintMap"></div></div>'
+        + '<div class="dp-foot' + (anduril ? ' m' : '') + '"><span>Stand ' + now.toLocaleDateString('de-AT') + ' ' + now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + '</span>'
+        + '<span>' + (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte: basemap.at · Adressen und Route: © OpenStreetMap-Mitwirkende</span></div></div>';
+      const box = $('printDispo');
+      box.innerHTML = html;
+      box.style.cssText = 'display:block;position:absolute;left:-10000px;top:0';
+      // Liste bei vielen Stopps verkleinern, damit die Karte hoch genug bleibt (ca. 95 mm, bei vielen Stopps 75 mm)
+      const mm = 96 / 25.4, sheet = box.firstChild, tw = sheet.querySelector('.dp-tw'), mapEl = $('dpPrintMap');
+      const minMap = (compact ? 75 : 95) * mm;
+      let z = 1;
+      for (let i = 0; i < 5; i++) {
+        tw.style.zoom = z < 1 ? String(z) : '';
+        const h = mapEl.getBoundingClientRect().height;
+        if (h >= minMap - 1) break;
+        const th = tw.getBoundingClientRect().height;
+        z = Math.max(0.5, z * (th - (minMap - h)) / th);
+      }
+      printMap = L.map(mapEl, { trackResize: false, zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0.25, fadeAnimation: false, zoomAnimation: false, markerZoomAnimation: false, inertia: false });
+      const tl = L.tileLayer(TILES_PRINT, { maxZoom: 19 });
+      const loaded = new Promise((r) => { tl.once('load', r); setTimeout(r, 9000); });
+      tl.addTo(printMap);
+      const g = L.layerGroup().addTo(printMap);
+      fit(printMap, p, 28);
+      drawRoute(g, p, res, { print: true });
+      await loaded;
+      await sleep(150);
+      box.style.cssText = '';
+      document.body.classList.add('dp-printing');
+      window.print();
+    } catch (err) {
+      cleanupPrint();
+      $('dpMsg').textContent = 'Drucken hat nicht geklappt: ' + (err && err.message ? err.message : err);
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  }
+  $('dpPrint').addEventListener('click', printDispo);
+
+  // für Tests
+  window.transoilDispo = { render, ordered: (d) => ordered(d || sel).map((o) => o.id), day: () => sel };
+})();

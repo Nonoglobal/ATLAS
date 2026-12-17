@@ -14,6 +14,7 @@ const APP = path.join(__dirname, '..');
 const TOKEN = 'testtoken';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
+if (process.env.E2E_SHOTS) fs.mkdirSync(process.env.E2E_SHOTS, { recursive: true });
 function check(name, ok, info) {
   console.log((ok ? 'OK    ' : 'FEHLER') + '  ' + name + (info !== undefined ? '  (' + info + ')' : ''));
   if (!ok) failures++;
@@ -185,7 +186,48 @@ function startMock() {
   }
   await n.close();
 
+  // 4b. Disposition: Reihenfolge, Karte und Druck
+  await m.click('nav button[data-page="dispo"]');
+  await m.waitForFunction(() => document.querySelectorAll('#dpList li[data-id]').length > 0, null, { timeout: 10000 }).catch(() => {});
+  await m.selectOption('#dpDay', '2026-12-18');
+  await sleep(500);
+  const dpIds = await m.$$eval('#dpList li[data-id]', (l) => l.map((x) => Number(x.dataset.id)));
+  check('Disposition: 3 Bestellungen am 18.12.', dpIds.join(',') === '1,2,3', dpIds.join(','));
+  await m.click('[data-dp-down="1"]');
+  // die Liste wird im nächsten Bild neu gezeichnet
+  await m.waitForFunction(() => [...document.querySelectorAll('#dpList li[data-id]')].map((x) => x.dataset.id).join(',') === '2,1,3', null, { timeout: 5000 }).catch(() => {});
+  const dpAfter = await m.$$eval('#dpList li[data-id]', (l) => l.map((x) => Number(x.dataset.id)));
+  const dpSaved = await m.evaluate(() => ((JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}').dispo || {}).seq || {})['2026-12-18']);
+  check('Disposition: Reihenfolge verschieben und speichern', dpAfter.join(',') === '2,1,3' && (dpSaved || []).join(',') === '2,1,3', dpAfter.join(',') + ' / ' + JSON.stringify(dpSaved));
+  check('Disposition: Karte da', await m.evaluate(() => !!document.querySelector('#dpMap.leaflet-container')));
+  // Internet (Kartenbilder, Adresssuche, Route) nur zur Info, nicht als Fehler
+  await m.waitForFunction(() => /Straßenroute/.test(document.getElementById('dpRouteInfo').textContent), null, { timeout: 30000 }).catch(() => {});
+  console.log('INFO    Disposition Route: ' + (await m.textContent('#dpRouteInfo')) + ' | ' + (await m.textContent('#dpCards')).replace(/\s+/g, ' '));
+  if (process.env.E2E_SHOTS) {
+    await sleep(2500);
+    await m.screenshot({ path: path.join(process.env.E2E_SHOTS, 'disposition.png'), fullPage: true });
+    for (const st of ['standard', 'anduril']) {
+      await m.selectOption('#dpPrintStyle', st);
+      await m.evaluate(() => { window.__dpPrinted = false; window.print = () => { window.__dpPrinted = true; }; });
+      await m.click('#dpPrint');
+      await m.waitForFunction(() => window.__dpPrinted, null, { timeout: 30000 }).catch(() => {});
+      const pdf = await app.evaluate(async ({ BrowserWindow }) => {
+        const w = BrowserWindow.getAllWindows().find((x) => /heizoel-lager/.test(x.webContents.getURL()));
+        return (await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })).toString('base64');
+      });
+      fs.writeFileSync(path.join(process.env.E2E_SHOTS, 'disposition-' + st + '.pdf'), Buffer.from(pdf, 'base64'));
+      await m.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    }
+    await m.selectOption('#dpPrintStyle', 'standard');
+  }
+
   // 5. Update-Knopf
+  await m.waitForSelector('#to-upd.on', { timeout: 25000 })
+    .then(() => check('Hinweisfenster „Update verfügbar“ oben', true), () => check('Hinweisfenster „Update verfügbar“ oben', false));
+  check('Hinweisfenster nennt Version 9.9.9', ((await m.textContent('#to-upd').catch(() => '')) || '').includes('9.9.9'));
+  await m.click('#to-upd button.x').catch(() => {});
+  await m.goto('app://transoil/heizoel-lager.html'); await sleep(2000);
+  check('Hinweisfenster kommt nach „Später“ nicht nochmal', !(await m.$('#to-upd')));
   await m.waitForFunction(() => { const b = document.querySelector('#to-tools button.update'); return b && b.classList.contains('has'); }, null, { timeout: 20000 })
     .then(() => check('Update-Symbol zeigt neue Version an', true), () => check('Update-Symbol zeigt neue Version an', false));
   await m.click('#to-tools button.update');
