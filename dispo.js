@@ -6,7 +6,7 @@
 // data.dispo: die Reihenfolge je Liefertag und die gefundenen Kartenpunkte der Lieferorte.
 // Buchungen, Vorbestellungen und Preise werden nicht verändert.
 //
-// Internet wird gebraucht für: Kartenbilder (OpenStreetMap), Adresssuche (OpenStreetMap Nominatim,
+// Internet wird gebraucht für: Kartenbilder (basemap.at), Adresssuche (OpenStreetMap Nominatim,
 // ersatzweise Photon) und Straßenroute (OSRM). Gesendet wird nur der Lieferort bzw. Koordinaten,
 // nie Kundennamen oder Preise.
 (function () {
@@ -15,13 +15,12 @@
 
   // ---------- Einstellungen ----------
   const LAGER = { lat: 46.60496, lon: 13.99645, name: 'Lager Velden' };
-  // Europakarte; angezeigt werden nur die Länder, in denen das Lager oder ein Lieferort liegt
-  // (Grenzen: vendor/europa-grenzen.js). Der Rest wird hell abgedeckt.
-  const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  const ATTR = 'Karte, Adressen und Route: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
+  // Karte zeigt nur Kärnten (Heizöl wird nur in Kärnten ausgeliefert), der Rest wird hell abgedeckt.
+  // Landesgrenze: vendor/kaernten-grenze.js
+  const TILES = 'https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/{z}/{y}/{x}.png';
+  const TILES_PRINT = 'https://mapsneu.wien.gv.at/basemap/bmapgrau/normal/google3857/{z}/{y}/{x}.png';
+  const ATTR = 'Karte: <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a> · Grenze: Statistik Austria · Adressen und Route: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
   const MASK = '#e9e9e5';
-  // Ländercodes für die Adresssuche (Europa)
-  const EU_CODES = 'at,de,ch,li,it,si,hr,hu,sk,cz,pl,ba,rs,me,al,mk,xk,ro,bg,gr,fr,be,nl,lu,dk,es,pt,gb,ie,no,se,fi,ee,lv,lt,by,ua,md,mc,sm,va,ad,mt,cy,is';
   const ROUTERS = ['https://router.project-osrm.org/route/v1/driving/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
   const NOMINATIM = 'https://nominatim.openstreetmap.org/search?';
   const PHOTON = 'https://photon.komoot.io/api/?';
@@ -112,7 +111,7 @@
     const wait = lastNom + 1100 - Date.now(); if (wait > 0) await sleep(wait); // höchstens 1 Anfrage pro Sekunde
     lastNom = Date.now();
     try {
-      const r = await fetchT(NOMINATIM + new URLSearchParams({ q, format: 'jsonv2', limit: '1', countrycodes: EU_CODES, 'accept-language': 'de', viewbox: '12.60,47.20,15.10,46.30' }), 10000, { referrerPolicy: 'strict-origin-when-cross-origin' });
+      const r = await fetchT(NOMINATIM + new URLSearchParams({ q, format: 'jsonv2', limit: '1', countrycodes: 'at', 'accept-language': 'de', viewbox: '12.60,47.20,15.10,46.30' }), 10000, { referrerPolicy: 'strict-origin-when-cross-origin' });
       if (r.ok) {
         const j = await r.json(), h = Array.isArray(j) && j[0];
         if (h && isNum(+h.lat) && isNum(+h.lon)) return { lat: +h.lat, lon: +h.lon, label: String(h.display_name || '').slice(0, 200) };
@@ -122,7 +121,7 @@
       const r = await fetchT(PHOTON + new URLSearchParams({ q, limit: '1', lang: 'de', lat: '46.62', lon: '14.00' }), 10000);
       if (!r.ok) throw new Error('Photon ' + r.status);
       const j = await r.json(), f = j && Array.isArray(j.features) && j.features[0];
-      if (f && f.geometry && Array.isArray(f.geometry.coordinates) && EU_CODES.split(',').includes(String((f.properties || {}).countrycode || '').toLowerCase())) {
+      if (f && f.geometry && Array.isArray(f.geometry.coordinates) && String((f.properties || {}).countrycode || '').toUpperCase() === 'AT') {
         const [lon, lat] = f.geometry.coordinates.map(Number), p = f.properties || {};
         if (isNum(lat) && isNum(lon)) {
           const street = [p.street || p.name, p.housenumber].filter(Boolean).join(' ');
@@ -184,50 +183,13 @@
     return j >= 0 ? res.legs[j] : null;
   }
 
-  // ---------- Länder (nur diese werden auf der Karte gezeigt) ----------
-  const LAENDER = (Array.isArray(window.TRANSOIL_LAENDER) ? window.TRANSOIL_LAENDER : []).map((c) => ({
-    name: c.name, rings: c.rings,
-    boxes: c.rings.map((r) => { let a = 90, b = -90, x = 180, y = -180; for (const [la, lo] of r) { if (la < a) a = la; if (la > b) b = la; if (lo < x) x = lo; if (lo > y) y = lo; } return [a, b, x, y]; }),
-  }));
-  function inRing(r, la, lo) {
-    let inside = false;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-      const [ai, oi] = r[i], [aj, oj] = r[j];
-      if ((ai > la) !== (aj > la) && lo < ((oj - oi) * (la - ai)) / (aj - ai) + oi) inside = !inside;
-    }
-    return inside;
-  }
-  const countryCache = new Map();
-  function countryOf(p) {
-    const k = p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
-    if (countryCache.has(k)) return countryCache.get(k);
-    let hit = null, best = Infinity;
-    for (const c of LAENDER) {
-      c.rings.forEach((r, i) => { const b = c.boxes[i]; if (!hit && p.lat >= b[0] && p.lat <= b[1] && p.lon >= b[2] && p.lon <= b[3] && inRing(r, p.lat, p.lon)) hit = c; });
-      if (hit) break;
-    }
-    if (!hit) {
-      // knapp außerhalb (Küste, vereinfachte Grenze): nächstes Land innerhalb von ca. 5 km
-      for (const c of LAENDER) for (const r of c.rings) for (let i = 0; i < r.length; i += 2) {
-        const d = Math.abs(r[i][0] - p.lat) + Math.abs(r[i][1] - p.lon) * Math.cos(p.lat * Math.PI / 180);
-        if (d < best) { best = d; if (d < 0.045) hit = c; }
-      }
-    }
-    countryCache.set(k, hit);
-    return hit;
-  }
-  function visibleCountries(p) {
-    const set = new Set(), home = countryOf(LAGER);
-    if (home) set.add(home);
-    p.stops.forEach((o) => { const g = geoOf(o); const c = g && countryOf(g); if (c) set.add(c); });
-    return [...set];
-  }
-  function drawMask(target, list, opt) {
-    if (!LAENDER.length || !list.length) return;
+  // ---------- Kärnten (nur dieses Gebiet wird auf der Karte gezeigt) ----------
+  const KAERNTEN = Array.isArray(window.TRANSOIL_KAERNTEN) ? window.TRANSOIL_KAERNTEN : [];
+  function drawMask(target, opt) {
+    if (!KAERNTEN.length) return;
     const world = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
-    const holes = []; list.forEach((c) => c.rings.forEach((r) => holes.push(r)));
-    L.polygon([world, ...holes], { pane: 'dpMask', stroke: false, fillColor: MASK, fillOpacity: 1, interactive: false, smoothFactor: 0.5 }).addTo(target);
-    L.polygon(holes, { pane: 'dpMask', color: '#000', weight: opt.print ? 1 : 1.4, opacity: .55, fill: false, interactive: false, smoothFactor: 0.5 }).addTo(target);
+    L.polygon([world, ...KAERNTEN], { pane: 'dpMask', stroke: false, fillColor: MASK, fillOpacity: 1, interactive: false, smoothFactor: 0.5 }).addTo(target);
+    L.polygon(KAERNTEN, { pane: 'dpMask', color: '#000', weight: opt.print ? 1 : 1.4, opacity: .55, fill: false, interactive: false, smoothFactor: 0.5 }).addTo(target);
   }
   function maskPane(m) { if (!m.getPane('dpMask')) { const pn = m.createPane('dpMask'); pn.style.zIndex = 350; pn.style.pointerEvents = 'none'; } }
 
@@ -255,18 +217,18 @@
   }
   function fit(map, p, pad) {
     const pts = p.pts.length ? p.pts : [LAGER];
-    if (pts.length < 2) { map.setView([LAGER.lat, LAGER.lon], 9); return; }
+    if (pts.length < 2) { if (KAERNTEN.length) map.fitBounds(L.latLngBounds(KAERNTEN.flat()), { padding: [pad, pad] }); else map.setView([LAGER.lat, LAGER.lon], 9); return; }
     map.fitBounds(L.latLngBounds(pts.map((x) => [x.lat, x.lon])), { padding: [pad, pad], maxZoom: 15 });
   }
 
-  let map = null, group = null, maskGroup = null, maskKey = '', fitKey = '', placing = null;
+  let map = null, group = null, fitKey = '', placing = null;
   function ensureMap() {
     if (map) return map;
     map = L.map('dpMap', { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
     map.attributionControl.setPrefix(false);
-    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(map);
+    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(map);
     maskPane(map);
-    maskGroup = L.layerGroup().addTo(map);
+    drawMask(L.layerGroup().addTo(map), { print: false });
     group = L.layerGroup().addTo(map);
     map.setView([LAGER.lat, LAGER.lon], 11);
     map.on('click', (e) => {
@@ -362,13 +324,10 @@
 
     // Karte
     ensureMap();
-    const vis = visibleCountries(p);
-    const mk = vis.map((c) => c.name).join('|');
-    if (mk !== maskKey) { maskKey = mk; maskGroup.clearLayers(); drawMask(maskGroup, vis, { print: false }); }
     drawRoute(group, p, res, { print: false });
     const fk = sel + '|' + p.key;
     if (fk !== fitKey) { fitKey = fk; fit(map, p, 40); }
-    $('dpRouteInfo').textContent = (vis.length ? 'Karte: ' + vis.map((c) => c.name).join(', ') + ' · ' : '') + (!p.key ? 'Noch keine Stopps auf der Karte'
+    $('dpRouteInfo').textContent = 'Karte: Kärnten · ' + (!p.key ? 'Noch keine Stopps auf der Karte'
       : !res ? 'Route wird berechnet …'
       : res.road ? 'Straßenroute in der eingestellten Reihenfolge' : 'Route nicht erreichbar – Luftlinie (gestrichelt)');
     $('dpGmaps').innerHTML = gmapsLinks(p);
@@ -512,7 +471,7 @@
         + '<thead><tr><th>Nr.</th><th>Kunde</th><th>Lieferort</th><th class="r">Liter</th><th>Notiz</th><th class="r">Anfahrt</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         + '<div class="dp-mapwrap"><div class="dp-k dp-maplabel">[Route] Reihenfolge wie oben · Start und Ziel ' + LAGER.name + (missing ? ' · ' + missing + ' Stopp' + (missing === 1 ? '' : 's') + ' ohne Kartenpunkt' : '') + '</div><div id="dpPrintMap"></div></div>'
         + '<div class="dp-foot' + (anduril ? ' m' : '') + '"><span>Stand ' + now.toLocaleDateString('de-AT') + ' ' + now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + '</span>'
-        + '<span>' + (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte, Adressen und Route: © OpenStreetMap-Mitwirkende</span></div></div>';
+        + '<span>' + (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte: basemap.at · Grenze: Statistik Austria · Adressen und Route: © OpenStreetMap-Mitwirkende</span></div></div>';
       const box = $('printDispo');
       box.innerHTML = html;
       box.style.cssText = 'display:block;position:absolute;left:-10000px;top:0';
@@ -528,11 +487,11 @@
         z = Math.max(0.5, z * (th - (minMap - h)) / th);
       }
       printMap = L.map(mapEl, { trackResize: false, zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0.25, fadeAnimation: false, zoomAnimation: false, markerZoomAnimation: false, inertia: false });
-      const tl = L.tileLayer(TILES, { maxZoom: 19, className: 'dp-grey', referrerPolicy: 'strict-origin-when-cross-origin' });
+      const tl = L.tileLayer(TILES_PRINT, { maxZoom: 19 });
       const loaded = new Promise((r) => { tl.once('load', r); setTimeout(r, 9000); });
       tl.addTo(printMap);
       maskPane(printMap);
-      drawMask(L.layerGroup().addTo(printMap), visibleCountries(p), { print: true });
+      drawMask(L.layerGroup().addTo(printMap), { print: true });
       const g = L.layerGroup().addTo(printMap);
       fit(printMap, p, 28);
       drawRoute(g, p, res, { print: true });

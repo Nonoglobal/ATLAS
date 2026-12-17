@@ -107,11 +107,9 @@
   {
     "nr": 11,
     "datum": "2026-12-17",
-    "titel": "Der Beste: Disposition-Karte für ganz Europa",
+    "titel": "Der Beste: Disposition-Karte nur für Kärnten",
     "punkte": [
-      "Die Karte in der Disposition kennt jetzt ganz Europa, nicht nur Österreich.",
-      "Angezeigt werden nur die Länder, in denen eine Lieferadresse liegt. Sind alle Adressen in Österreich, siehst du nur Österreich. Steht z. B. eine Adresse in Zagreb in der Liste, kommt Kroatien dazu. Alle anderen Länder bleiben ausgeblendet.",
-      "Die Adresssuche findet jetzt auch Adressen in den Nachbarländern.",
+      "Die Karte in der Disposition zeigt jetzt nur Kärnten, weil wir Heizöl nur in Kärnten ausliefern. Alles außerhalb ist hell abgedeckt, die Landesgrenze ist eingezeichnet.",
       "Das gilt auch für den Ausdruck."
     ]
   }
