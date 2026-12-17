@@ -25,6 +25,8 @@
     if (String(p.countrycode || '').toUpperCase() !== 'AT') return null;
     if (!STATES.includes(norm(p.state))) return null;
     if (SKIP_TYPES.includes(p.type)) return null;
+    // Haltestellen und Bahnhöfe sind keine Lieferorte
+    if (['public_transport', 'railway'].includes(p.osm_key) || (p.osm_key === 'highway' && ['bus_stop', 'platform'].includes(p.osm_value))) return null;
     const street = p.street && p.housenumber ? p.street + ' ' + p.housenumber : '';
     const main = street || (p.housenumber && p.name ? p.name + ' ' + p.housenumber : p.name) || '';
     if (!main) return null;

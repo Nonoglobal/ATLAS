@@ -126,5 +126,14 @@
       "In der Disposition gibt es zwei Routen zur Auswahl: mit Autobahn oder ohne Autobahn, jeweils mit Kilometern und Fahrzeit. Die Wahl wird je Liefertag gemerkt und steht auch im Ausdruck.",
       "Stationen werden auf der Karte nur noch zusammengefasst, wenn sie sich fast ganz verdecken."
     ]
+  },
+  {
+    "nr": 13,
+    "datum": "2026-12-17",
+    "titel": "Route ohne Autobahn repariert",
+    "punkte": [
+      "Die Route „Ohne Autobahn“ wird jetzt über einen anderen Routendienst berechnet und funktioniert.",
+      "Bei den Ortsvorschlägen erscheinen keine Haltestellen und Bahnhöfe mehr."
+    ]
   }
 ]
