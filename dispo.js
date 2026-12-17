@@ -15,9 +15,12 @@
 
   // ---------- Einstellungen ----------
   const LAGER = { lat: 46.60496, lon: 13.99645, name: 'Lager Velden' };
+  // Karte zeigt nur Kärnten (Heizöl wird nur in Kärnten ausgeliefert), der Rest wird hell abgedeckt.
+  // Landesgrenze: vendor/kaernten-grenze.js
   const TILES = 'https://mapsneu.wien.gv.at/basemap/geolandbasemap/normal/google3857/{z}/{y}/{x}.png';
   const TILES_PRINT = 'https://mapsneu.wien.gv.at/basemap/bmapgrau/normal/google3857/{z}/{y}/{x}.png';
-  const ATTR = 'Karte: <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a> · Adressen und Route: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
+  const ATTR = 'Karte: <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a> · Grenze: Statistik Austria · Adressen und Route: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
+  const MASK = '#e9e9e5';
   const ROUTERS = ['https://router.project-osrm.org/route/v1/driving/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
   const NOMINATIM = 'https://nominatim.openstreetmap.org/search?';
   const PHOTON = 'https://photon.komoot.io/api/?';
@@ -180,6 +183,16 @@
     return j >= 0 ? res.legs[j] : null;
   }
 
+  // ---------- Kärnten (nur dieses Gebiet wird auf der Karte gezeigt) ----------
+  const KAERNTEN = Array.isArray(window.TRANSOIL_KAERNTEN) ? window.TRANSOIL_KAERNTEN : [];
+  function drawMask(target, opt) {
+    if (!KAERNTEN.length) return;
+    const world = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+    L.polygon([world, ...KAERNTEN], { pane: 'dpMask', stroke: false, fillColor: MASK, fillOpacity: 1, interactive: false, smoothFactor: 0.5 }).addTo(target);
+    L.polygon(KAERNTEN, { pane: 'dpMask', color: '#000', weight: opt.print ? 1 : 1.4, opacity: .55, fill: false, interactive: false, smoothFactor: 0.5 }).addTo(target);
+  }
+  function maskPane(m) { if (!m.getPane('dpMask')) { const pn = m.createPane('dpMask'); pn.style.zIndex = 350; pn.style.pointerEvents = 'none'; } }
+
   // ---------- Karte ----------
   const icon = (text, cls) => L.divIcon({ className: 'dp-mk' + (cls ? ' ' + cls : ''), html: '<span>' + esc(text) + '</span>', iconSize: [30, 30], iconAnchor: [15, 15] });
   function drawRoute(group, p, res, opt) {
@@ -204,7 +217,7 @@
   }
   function fit(map, p, pad) {
     const pts = p.pts.length ? p.pts : [LAGER];
-    if (pts.length < 2) { map.setView([LAGER.lat, LAGER.lon], 12); return; }
+    if (pts.length < 2) { if (KAERNTEN.length) map.fitBounds(L.latLngBounds(KAERNTEN.flat()), { padding: [pad, pad] }); else map.setView([LAGER.lat, LAGER.lon], 9); return; }
     map.fitBounds(L.latLngBounds(pts.map((x) => [x.lat, x.lon])), { padding: [pad, pad], maxZoom: 15 });
   }
 
@@ -213,7 +226,9 @@
     if (map) return map;
     map = L.map('dpMap', { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
     map.attributionControl.setPrefix(false);
-    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR, crossOrigin: false }).addTo(map);
+    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(map);
+    maskPane(map);
+    drawMask(L.layerGroup().addTo(map), { print: false });
     group = L.layerGroup().addTo(map);
     map.setView([LAGER.lat, LAGER.lon], 11);
     map.on('click', (e) => {
@@ -312,9 +327,9 @@
     drawRoute(group, p, res, { print: false });
     const fk = sel + '|' + p.key;
     if (fk !== fitKey) { fitKey = fk; fit(map, p, 40); }
-    $('dpRouteInfo').textContent = !p.key ? 'Noch keine Stopps auf der Karte'
+    $('dpRouteInfo').textContent = 'Karte: Kärnten · ' + (!p.key ? 'Noch keine Stopps auf der Karte'
       : !res ? 'Route wird berechnet …'
-      : res.road ? 'Straßenroute in der eingestellten Reihenfolge' : 'Route nicht erreichbar – Luftlinie (gestrichelt)';
+      : res.road ? 'Straßenroute in der eingestellten Reihenfolge' : 'Route nicht erreichbar – Luftlinie (gestrichelt)');
     $('dpGmaps').innerHTML = gmapsLinks(p);
     $('dpMsg').textContent = missing ? missing + (missing === 1 ? ' Bestellung hat' : ' Bestellungen haben') + ' noch keinen Kartenpunkt und ' + (missing === 1 ? 'ist' : 'sind') + ' nicht in der Route.' : '';
 
@@ -456,7 +471,7 @@
         + '<thead><tr><th>Nr.</th><th>Kunde</th><th>Lieferort</th><th class="r">Liter</th><th>Notiz</th><th class="r">Anfahrt</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         + '<div class="dp-mapwrap"><div class="dp-k dp-maplabel">[Route] Reihenfolge wie oben · Start und Ziel ' + LAGER.name + (missing ? ' · ' + missing + ' Stopp' + (missing === 1 ? '' : 's') + ' ohne Kartenpunkt' : '') + '</div><div id="dpPrintMap"></div></div>'
         + '<div class="dp-foot' + (anduril ? ' m' : '') + '"><span>Stand ' + now.toLocaleDateString('de-AT') + ' ' + now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + '</span>'
-        + '<span>' + (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte: basemap.at · Adressen und Route: © OpenStreetMap-Mitwirkende</span></div></div>';
+        + '<span>' + (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte: basemap.at · Grenze: Statistik Austria · Adressen und Route: © OpenStreetMap-Mitwirkende</span></div></div>';
       const box = $('printDispo');
       box.innerHTML = html;
       box.style.cssText = 'display:block;position:absolute;left:-10000px;top:0';
@@ -475,6 +490,8 @@
       const tl = L.tileLayer(TILES_PRINT, { maxZoom: 19 });
       const loaded = new Promise((r) => { tl.once('load', r); setTimeout(r, 9000); });
       tl.addTo(printMap);
+      maskPane(printMap);
+      drawMask(L.layerGroup().addTo(printMap), { print: true });
       const g = L.layerGroup().addTo(printMap);
       fit(printMap, p, 28);
       drawRoute(g, p, res, { print: true });

@@ -202,6 +202,9 @@ function startMock() {
   check('Disposition: Karte da', await m.evaluate(() => !!document.querySelector('#dpMap.leaflet-container')));
   // Internet (Kartenbilder, Adresssuche, Route) nur zur Info, nicht als Fehler
   await m.waitForFunction(() => /Straßenroute/.test(document.getElementById('dpRouteInfo').textContent), null, { timeout: 30000 }).catch(() => {});
+  const tiles = await m.evaluate(() => ({ ok: document.querySelectorAll('#dpMap img.leaflet-tile-loaded').length, all: document.querySelectorAll('#dpMap img.leaflet-tile').length }));
+  console.log('INFO    Disposition Kartenbilder geladen: ' + tiles.ok + ' von ' + tiles.all);
+  check('Disposition: Karte zeigt nur Kärnten', /Karte: Kärnten ·/.test(await m.textContent('#dpRouteInfo')) && await m.evaluate(() => document.querySelectorAll('#dpMap .leaflet-dpMask-pane path').length === 2), await m.textContent('#dpRouteInfo'));
   console.log('INFO    Disposition Route: ' + (await m.textContent('#dpRouteInfo')) + ' | ' + (await m.textContent('#dpCards')).replace(/\s+/g, ' '));
   if (process.env.E2E_SHOTS) {
     await sleep(2500);

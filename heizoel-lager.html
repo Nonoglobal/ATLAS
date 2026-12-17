@@ -532,4 +532,4 @@ document.addEventListener('pointerdown',e=>{const el=e.target.closest(TAP);if(!e
   s.className='rip';s.style.width=s.style.height=d+'px';s.style.left=(e.clientX-r.left-d/2)+'px';s.style.top=(e.clientY-r.top-d/2)+'px';el.appendChild(s);setTimeout(()=>s.remove(),600);});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>document.querySelectorAll('.pressed').forEach(x=>x.classList.remove('pressed')),true));
 })();
-</script><script src="vendor/leaflet/leaflet.js"></script><script src="dispo.js"></script></body></html>
+</script><script src="vendor/leaflet/leaflet.js"></script><script src="vendor/kaernten-grenze.js"></script><script src="dispo.js"></script></body></html>
