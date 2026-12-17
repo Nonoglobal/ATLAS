@@ -22,6 +22,8 @@
   const ATTR = 'Karte: <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a> · Grenze: Statistik Austria · Adressen und Route: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende';
   const MASK = '#e9e9e5';
   const ROUTERS = ['https://router.project-osrm.org/route/v1/driving/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
+  // Route ohne Autobahn: die OSRM-Server können Autobahnen nicht ausschließen, dafür Valhalla (FOSSGIS)
+  const VALHALLA = 'https://valhalla1.openstreetmap.de/route?json=';
   const NOMINATIM = 'https://nominatim.openstreetmap.org/search?';
   const PHOTON = 'https://photon.komoot.io/api/?';
   const GMAPS_MAX = 10; // Google Maps nimmt höchstens 10 Punkte pro Link (Start + 8 Zwischenstopps + Ziel)
@@ -158,10 +160,15 @@
   async function fetchRoute(pts, via) {
     const key = ptsKey(pts) + '|' + via;
     if (routeCache.has(key)) return routeCache.get(key);
+    if (via === 'ohne') {
+      const res = await fetchValhalla(pts);
+      if (res) { routeCache.set(key, res); return res; }
+      return straight(pts);
+    }
     const coords = pts.map((p) => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
     for (const base of ROUTERS) {
       try {
-        const r = await fetchT(base + coords + '?overview=full&geometries=geojson&steps=false' + (via === 'ohne' ? '&exclude=motorway' : ''), 15000);
+        const r = await fetchT(base + coords + '?overview=full&geometries=geojson&steps=false', 15000);
         if (!r.ok) continue;
         const j = await r.json(), rt = j && j.code === 'Ok' && j.routes && j.routes[0];
         if (!rt || !rt.geometry || !Array.isArray(rt.legs) || rt.legs.length !== pts.length - 1) continue;
@@ -170,9 +177,44 @@
         return res;
       } catch (e) { /* nächsten Routendienst versuchen */ }
     }
-    // Ohne Internet / Dienst nicht erreichbar: Luftlinie
+    return straight(pts);
+  }
+  // Ohne Internet / Dienst nicht erreichbar: Luftlinie
+  function straight(pts) {
     const legs = []; for (let i = 1; i < pts.length; i++) legs.push({ d: hav(pts[i - 1], pts[i]), t: null });
     return { road: false, line: pts.map((p) => [p.lat, p.lon]), legs, d: legs.reduce((a, l) => a + l.d, 0), t: null };
+  }
+  // Valhalla-Linie (Polyline, 6 Nachkommastellen) in [lat, lon]-Punkte umwandeln
+  function decode6(str) {
+    const out = []; let i = 0, lat = 0, lon = 0;
+    while (i < str.length) {
+      for (const k of [0, 1]) {
+        let b, sh = 0, v = 0;
+        do { b = str.charCodeAt(i++) - 63; v |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20 && i < str.length);
+        const d = v & 1 ? ~(v >> 1) : v >> 1;
+        if (k === 0) lat += d; else lon += d;
+      }
+      out.push([lat / 1e6, lon / 1e6]);
+    }
+    return out;
+  }
+  async function fetchValhalla(pts) {
+    const body = { locations: pts.map((p) => ({ lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), type: 'break' })), costing: 'auto', costing_options: { auto: { use_highways: 0 } }, units: 'kilometers', directions_type: 'none' };
+    for (let a = 0; a < 2; a++) {
+      try {
+        const r = await fetchT(VALHALLA + encodeURIComponent(JSON.stringify(body)), 20000);
+        if (r.status === 429) { await sleep(1500); continue; }
+        if (!r.ok) return null;
+        const j = await r.json(), tr = j && j.trip;
+        if (!tr || !Array.isArray(tr.legs) || tr.legs.length !== pts.length - 1) return null;
+        const line = [];
+        tr.legs.forEach((l) => { const seg = decode6(String(l.shape || '')); line.push(...(line.length ? seg.slice(1) : seg)); });
+        const legs = tr.legs.map((l) => ({ d: (+l.summary.length || 0) * 1000, t: +l.summary.time || 0 }));
+        if (line.length < 2) return null;
+        return { road: true, line, legs, d: legs.reduce((x, l) => x + l.d, 0), t: legs.reduce((x, l) => x + l.t, 0) };
+      } catch (e) { return null; }
+    }
+    return null;
   }
   function plan(day) {
     const stops = ordered(day);
