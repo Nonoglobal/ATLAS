@@ -79,5 +79,15 @@
       "Beim Drucken der Vorbestellungen und der Liefernotiz sind die Zeilen jetzt größer und füllen die A4-Seite. Bei bis zu 15 Bestellungen bleibt alles gut lesbar.",
       "Die Kästchen rechts sind weg."
     ]
+  },
+  {
+    "nr": 9,
+    "datum": "2026-12-17",
+    "titel": "Neuer Druckstil „Anduril“",
+    "punkte": [
+      "Für die Ausdrucke gibt es jetzt einen zweiten Stil: dunkler Kopfblock mit großer Schrift, kleine Beschriftungen in Schreibmaschinenschrift und gelbe Akzente.",
+      "Umschalten im Liefernotiz-Fenster unter „Druckstil“ oder im Heizöl-Lager unter Vorbestellungen neben „Vorbestellungen drucken“. Die Wahl gilt für alle Ausdrucke und bleibt gespeichert.",
+      "Die Bildschirmansichten bleiben unverändert."
+    ]
   }
 ]
