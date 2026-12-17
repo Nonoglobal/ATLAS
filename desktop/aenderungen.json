@@ -93,13 +93,14 @@
   {
     "nr": 10,
     "datum": "2026-12-17",
-    "titel": "Disposition und Update-Hinweis",
+    "titel": "Unreal: Disposition, Update-Hinweis und tintensparender Druck",
     "punkte": [
       "Heizöl-Lager: neuer Reiter „Disposition“. Liefertag wählen, dann die Bestellungen per Ziehen oder mit ▲ ▼ in die richtige Reihenfolge bringen. Die Reihenfolge bleibt gespeichert.",
       "Darunter zeigt eine Karte die Fahrtroute des LKW in dieser Reihenfolge, Start und Ziel ist das Lager in Velden. Mit Kilometern und geschätzter Fahrzeit pro Stopp.",
       "Lieferorte werden automatisch auf der Karte gesucht. Stimmt ein Punkt nicht, kannst du ihn auf der Karte verschieben oder von Hand setzen.",
       "„Disposition drucken“ druckt eine A4-Seite für den Fahrer: oben die Bestellungen in Reihenfolge, unten die Karte mit der Route. Der Druckstil (Standard oder Anduril) gilt auch hier.",
       "Das offene Programm sucht jetzt alle 30 Minuten nach einer neuen Version. Gibt es eine, erscheint oben ein kleines Fenster „Update verfügbar“. Installiert wird erst, wenn du es im Update-Fenster bestätigst.",
+      "Anduril-Druckstil spart Tinte: heller Kopf statt schwarzem Balken, das Logo wird jetzt sicher mitgedruckt.",
       "Karte, Adresssuche und Route brauchen Internet."
     ]
   }
