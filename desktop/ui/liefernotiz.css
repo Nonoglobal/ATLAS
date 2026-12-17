@@ -65,3 +65,46 @@ select{cursor:pointer}
 .pos td .sub{font-weight:400;font-size:8.5pt;color:#555;margin-top:1px}
 .pos td .onote{font-weight:500;font-size:9pt;margin-top:3px;padding:2px 6px;background:#fbfbc4;border-radius:4px;white-space:pre-wrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{.page{zoom:var(--fit,1)}}
+
+/* Auswahl Druckstil */
+.seg{display:flex;gap:6px;margin-top:4px}
+.seg label{flex:1;margin:0;color:#fff}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;padding:8px 10px;border-radius:7px;border:1px solid #2e3036;background:#151619;font-weight:600;cursor:pointer}
+.seg input:checked+span{background:var(--y);border-color:var(--y);color:#000}
+.seg input:focus-visible+span{outline:2px solid var(--y);outline-offset:2px}
+
+/* Druckstil „Anduril“: dunkler Kopfblock, große Grotesk-Schrift, kleine Mono-Beschriftungen, gelbe Akzente */
+@font-face{font-family:"TO Grotesk";src:url(/schrift/InterTight-500.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"TO Grotesk";src:url(/schrift/InterTight-600.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"TO Grotesk";src:url(/schrift/InterTight-700.woff2) format("woff2");font-weight:700}
+@font-face{font-family:"TO Mono";src:url(/schrift/JetBrainsMono-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"TO Mono";src:url(/schrift/JetBrainsMono-500.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"TO Mono";src:url(/schrift/JetBrainsMono-700.woff2) format("woff2");font-weight:700}
+.page.an{--ak:#F7F635;--ch:#1b1c1a;--mu:#8d9088;font-family:"TO Grotesk","Segoe UI",Arial,sans-serif;font-weight:500;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page.an .m{font-family:"TO Mono",Consolas,monospace;font-weight:500;letter-spacing:.02em;text-transform:uppercase}
+.page.an .logo,.page.an .head,.page.an .title{display:none}
+.page.an .an-hd{display:block;background:var(--ch);color:#fff;border-radius:2.5mm;padding:6mm 7mm 5mm;margin-bottom:6mm}
+.an-top{display:flex;justify-content:space-between;align-items:center;font-size:6.5pt;color:var(--mu)}
+.an-top img{height:5mm;display:block}
+.an-ar{color:var(--ak);font-size:12pt;line-height:1}
+.an-hd h1{font:600 34pt/1 "TO Grotesk","Segoe UI",Arial,sans-serif;letter-spacing:-.035em;margin:11mm 0 6mm}
+.an-hd h1 i{font-style:normal;color:var(--ak)}
+.an-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4mm;border-top:.3mm solid #3b3d39;padding-top:3mm}
+.an-meta i{display:block;font-style:normal;font-size:6pt;color:var(--mu);margin-bottom:1mm}
+.an-meta b{display:block;font-weight:500;font-size:9.5pt;color:#fff;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-meta b.y{color:var(--ak)}
+.page.an .pos th{font:500 6.5pt/1.2 "TO Mono",Consolas,monospace;letter-spacing:.04em;color:#6b6e66;border-bottom:.5mm solid #111;padding:1.5mm 2mm}
+.page.an .pos td{border-bottom:.2mm solid #d9dad4}
+.page.an .pos td:first-child{font:500 8.5pt "TO Mono",Consolas,monospace;color:#55584f}
+.page.an .pos td.ref{font-weight:600;font-size:11pt;letter-spacing:-.01em}
+.page.an .pos td.r{font:500 10pt "TO Mono",Consolas,monospace}
+.page.an .pos td .sub{font:400 7.5pt "TO Mono",Consolas,monospace;color:#80837b;letter-spacing:.01em}
+.page.an .pos td .onote{font-family:"TO Grotesk","Segoe UI",Arial,sans-serif;font-weight:500;background:none;border-left:.8mm solid var(--ak);border-radius:0;padding:.5mm 0 .5mm 2mm;margin-top:1.5mm}
+.page.an .box{border:.35mm solid #111;border-radius:0}
+.page.an .total{border-top:0;justify-content:space-between;align-items:flex-end;margin-top:6mm;padding:0}
+.page.an .total span{font:500 7pt "TO Mono",Consolas,monospace;letter-spacing:.04em;color:#55584f;border-left:2mm solid var(--ak);padding:1mm 0 1mm 2.5mm}
+.page.an .total b{font:600 26pt/1 "TO Grotesk","Segoe UI",Arial,sans-serif;letter-spacing:-.03em}
+.page.an .note{border-top:.2mm solid #d9dad4;padding-top:3mm;color:#111}
+.page.an .note:empty{display:none}
+.page.an .foot{font:500 6.5pt "TO Mono",Consolas,monospace;letter-spacing:.03em;text-transform:uppercase;color:#80837b;border-top:.25mm solid #b9bbb3;text-align:left}

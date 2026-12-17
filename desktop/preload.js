@@ -13,6 +13,7 @@ if (isNotePage) {
     init: () => call('init'),
     print: () => call('print'),
     pdf: (day) => call('pdf', String(day || '')),
+    setStil: (v) => call('stil', v === 'anduril' ? 'anduril' : 'standard'),
   });
 } else if (isAuthPage) {
   const call = (name, ...args) => ipcRenderer.invoke('auth:' + name, ...args);
@@ -51,6 +52,7 @@ if (isNotePage) {
       set: (k, v) => ipcRenderer.send('store:set', String(k), String(v)),
       remove: (k) => ipcRenderer.send('store:remove', String(k)),
       clear: () => ipcRenderer.send('store:clear'),
+      onChange: (cb) => { ipcRenderer.on('store:changed', (_e, k, v) => cb(String(k), String(v))); },
     },
   });
 }

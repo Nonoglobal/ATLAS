@@ -385,6 +385,7 @@
   list.addEventListener('dragend', () => { dragId = null; list.querySelectorAll('.dragging,.over-top,.over-bottom').forEach((x) => x.classList.remove('dragging', 'over-top', 'over-bottom')); });
 
   function onShow() {
+    syncStyle();
     requestAnimationFrame(() => {
       render();
       if (map) { map.invalidateSize(); setTimeout(() => map && map.invalidateSize(), 900); }
@@ -392,6 +393,19 @@
   }
   document.querySelectorAll('nav button[data-page="dispo"],[data-goto="dispo"]').forEach((b) => b.addEventListener('click', onShow));
   if (active()) onShow();
+
+  // ---------- Druckstil (gleiche Wahl wie bei Vorbestellungen und Liefernotiz) ----------
+  const STYLE_KEY = 'transoil-druckstil';
+  function druckstil() { try { return localStorage.getItem(STYLE_KEY) === 'anduril' ? 'anduril' : 'standard'; } catch (e) { return 'standard'; } }
+  function syncStyle() { const el = $('dpPrintStyle'); if (el) el.value = druckstil(); }
+  if ($('dpPrintStyle')) {
+    syncStyle();
+    $('dpPrintStyle').addEventListener('change', (e) => {
+      try { localStorage.setItem(STYLE_KEY, e.target.value === 'anduril' ? 'anduril' : 'standard'); } catch (err) {}
+      const other = $('printStyle'); if (other) other.value = druckstil();
+      try { if (typeof warmPrintFonts === 'function') warmPrintFonts(); } catch (err) {}
+    });
+  }
 
   // ---------- Druck (A4: oben die Reihenfolge, unten die Route) ----------
   let printMap = null;
@@ -422,18 +436,26 @@
           + '<td class="r q">' + lit(o.qty) + '</td><td class="dp-notecell">' + esc(o.note || '') + '</td><td class="r dp-legcell">' + (g ? leg(legFor(p, res, o)) : '—') + '</td></tr>';
       });
       rows += '<tr class="dp-lager"><td><i class="dp-sq">L</i></td><td colspan="3"><b>' + LAGER.name + '</b> · Rückkehr</td><td></td><td class="r dp-legcell">' + (back ? leg(back) : '—') + '</td></tr>';
+      const anduril = druckstil() === 'anduril';
+      if (anduril && document.fonts) { try { await Promise.race([Promise.all(['500 10px "TO Grotesk"', '600 10px "TO Grotesk"', '500 10px "TO Mono"'].map((f) => document.fonts.load(f))), sleep(2500)]); } catch (e) {} }
+      const two = (n) => String(n).padStart(2, '0');
+      const meta = (k, v, cls) => '<div><i>' + k + '</i><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>';
+      const headAn = '<div class="hd"><div class="hdt"><img src="Asset%202@1x.png" alt="TRANSOIL"><span class="m">Disposition · Tourenplan für den Fahrer</span><span class="ar">↓</span></div>'
+        + '<h1>Tourenplan <i>Heizöl</i></h1><div class="meta m">'
+        + meta('Liefertag', esc(dayShort(sel)), 'y') + meta('Stopps', two(p.stops.length)) + meta('Gesamt', lit(total))
+        + meta('Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + meta('Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—') + '</div></div>';
       const spec = (n, k, v, cls) => '<div' + (cls ? ' class="' + cls + '"' : '') + '><span class="dp-k">[' + n + '] ' + k + '</span><b>' + v + '</b></div>';
       const compact = p.stops.length > 8;
-      const html = '<div class="dp-sheet' + (compact ? ' dp-compact' : '') + '">'
-        + '<div class="dp-head"><div><div class="dp-k">Trans-Oil · Heizöl · Disposition</div><div class="dp-title">Tourenplan</div><div class="dp-date">' + esc(dayLong(sel)) + '</div></div>'
+      const html = '<div class="dp-sheet' + (compact ? ' dp-compact' : '') + (anduril ? ' an' : '') + '">'
+        + (anduril ? headAn : '<div class="dp-head"><div><div class="dp-k">Trans-Oil · Heizöl · Disposition</div><div class="dp-title">Tourenplan</div><div class="dp-date">' + esc(dayLong(sel)) + '</div></div>'
         + (logo ? '<img class="dp-logo" alt="" src="' + esc(logo.getAttribute('src')) + '">' : '') + '</div>'
         + '<div class="dp-specs">' + spec('01', 'Stopps', String(p.stops.length), 'y') + spec('02', 'Liter gesamt', lit(total))
         + spec('03', 'Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + spec('04', 'Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—')
-        + spec('05', 'Start / Ziel', LAGER.name) + '</div>'
+        + spec('05', 'Start / Ziel', LAGER.name) + '</div>')
         + '<div class="dp-tw"><table><colgroup><col style="width:7%"><col style="width:24%"><col style="width:27%"><col style="width:11%"><col><col style="width:12%"></colgroup>'
         + '<thead><tr><th>Nr.</th><th>Kunde</th><th>Lieferort</th><th class="r">Liter</th><th>Notiz</th><th class="r">Anfahrt</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         + '<div class="dp-mapwrap"><div class="dp-k dp-maplabel">[Route] Reihenfolge wie oben · Start und Ziel ' + LAGER.name + (missing ? ' · ' + missing + ' Stopp' + (missing === 1 ? '' : 's') + ' ohne Kartenpunkt' : '') + '</div><div id="dpPrintMap"></div></div>'
-        + '<div class="dp-foot"><span>Stand ' + now.toLocaleDateString('de-AT') + ' ' + now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + '</span>'
+        + '<div class="dp-foot' + (anduril ? ' m' : '') + '"><span>Stand ' + now.toLocaleDateString('de-AT') + ' ' + now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + '</span>'
         + '<span>' + (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte: basemap.at · Adressen und Route: © OpenStreetMap-Mitwirkende</span></div></div>';
       const box = $('printDispo');
       box.innerHTML = html;

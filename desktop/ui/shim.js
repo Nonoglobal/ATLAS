@@ -15,6 +15,13 @@
     get length() { return Object.keys(data).length; }
   };
   try { Object.defineProperty(window, 'localStorage', { configurable: true, enumerable: true, get: function () { return store; } }); } catch (e) {}
+  // Vom Programm geänderte Werte (z. B. Druckstil aus dem Liefernotiz-Fenster) übernehmen
+  try {
+    if (b.storage.onChange) b.storage.onChange(function (k, v) {
+      data[k] = v;
+      if (k === 'transoil-druckstil') { var sel = document.getElementById('printStyle'); if (sel) sel.value = v; }
+    });
+  } catch (e) {}
   // Sicherheitshinweis auf dem Ladebildschirm: im Programm gilt "verschlüsselt auf diesem PC"
   document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.sec').forEach(function (e) {
@@ -132,7 +139,7 @@
     }
     if (b.update) { try { showUpdate(b.update.state()); b.update.onState(showUpdate); } catch (e) {} }
     document.body.appendChild(tip);
-    // Hinweisfenster „Update verfügbar“ (einmal pro neuer Version). Geladen wird erst,
+    // Hinweisfenster „Update verfügbar“ (pro neuer Version, bis es weggeklickt wird). Geladen wird erst,
     // wenn im Update-Fenster „Jetzt aktualisieren“ bestätigt wird.
     function showNotice(v) {
       if (!v || isAblage || document.getElementById('to-upd')) return;
@@ -141,12 +148,12 @@
         + '<div class="t"><b>Update verfügbar</b><span></span></div>'
         + '<button type="button" class="go">Ansehen</button><button type="button" class="x" aria-label="Später">Später</button>';
       n.querySelector('span').textContent = 'Version ' + v + ' steht bereit.';
-      var close = function () { n.classList.remove('on'); setTimeout(function () { n.remove(); }, 300); };
+      // bleibt auf jeder Seite stehen, bis „Ansehen“ oder „Später“ gedrückt wird
+      var close = function () { try { b.update.noticeSeen(v); } catch (e) {} n.classList.remove('on'); setTimeout(function () { n.remove(); }, 300); };
       n.querySelector('.go').addEventListener('click', function () { close(); if (b.ui) b.ui.action('update'); });
       n.querySelector('.x').addEventListener('click', close);
       document.body.appendChild(n);
       requestAnimationFrame(function () { requestAnimationFrame(function () { n.classList.add('on'); }); });
-      try { b.update.noticeSeen(v); } catch (e) {}
     }
     if (b.update && b.update.pendingNotice) {
       try { showNotice(b.update.pendingNotice()); b.update.onNotice(showNotice); } catch (e) {}
