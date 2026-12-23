@@ -135,5 +135,16 @@
       "Die Route „Ohne Autobahn“ wird jetzt über einen anderen Routendienst berechnet und funktioniert.",
       "Bei den Ortsvorschlägen erscheinen keine Haltestellen und Bahnhöfe mehr."
     ]
+  },
+  {
+    "nr": 14,
+    "datum": "2026-12-23",
+    "titel": "DEV-Bereich für die Kalkulationen",
+    "punkte": [
+      "Neuer DEV-Knopf auf der Startseite. Hinein kommt nur Gustl mit dem eigenen TransOil-Passwort.",
+      "Fixwerte und Formeln von Diesel, Heizöl, Heizöl-Lager und THG-Prämie stehen dort in Tabellen wie in Excel, mit Formelzeile, Rückgängig, Kopieren und Einfügen.",
+      "Nach „Speichern und übernehmen“ rechnen alle PCs mit den neuen Werten.",
+      "Jede Rechnung lässt sich einzeln auf die Anfangswerte zurücksetzen."
+    ]
   }
 ]
