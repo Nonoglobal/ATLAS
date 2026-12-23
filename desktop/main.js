@@ -590,7 +590,7 @@ function start() {
 
   // Kein Windows-Menü mehr: die Funktionen liegen als Symbole oben rechts in der Seite (ui/shim.js),
   // dazu Tastenkürzel.
-  const PAGES = { 1: 'dieselkalkulation.html', 2: 'heizoel.html', 3: 'heizoel-lager.html', 4: 'thg.html', 5: 'benzin.html' };
+  const PAGES = { 1: 'dieselkalkulation.html', 2: 'heizoel.html', 3: 'heizoel-lager.html', 4: 'thg.html' };
   function go(page) {
     if (mainWin) { mainWin.loadURL(ORIGIN + '/' + page); mainWin.show(); mainWin.focus(); }
   }

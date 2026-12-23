@@ -179,7 +179,7 @@
   // art: ein = Testwert (kommt in der Seite vom Nutzer), fix = Fixwert, calc = Rechnung, zus = eigene Zeile
   const SHEETS = [];
   function sheet(def) {
-    const s = { id: def.id, name: def.name, page: def.page, info: def.info, cols: def.cols, rows: [], cells: {}, out: def.out, main: def.main };
+    const s = { id: def.id, name: def.name, page: def.page, info: def.info, cols: def.cols, rows: [], cells: {}, out: def.out, main: def.main, pause: !!def.pause };
     for (const r of def.rows) {
       const row = { id: r.id, label: r.label, unit: r.unit || '', art: r.art, note: r.note || '', dec: r.dec === undefined ? 4 : r.dec, titles: r.titles || null, lock: !!r.lock, pick: r.pick || null };
       if (r.art !== 'kopf') {
@@ -301,6 +301,7 @@
   const E10E5 = (a, b) => [a, b, a, b, a, b, a, b];
   sheet({
     id: 'benzin', name: 'Benzin', page: 'benzin.html',
+    pause: true, // vorerst ausgeblendet, siehe desktop/README.md
     info: 'Jede Spalte ist ein Angebot (Lieferant und Sorte). Allgemeine Fixwerte stehen weiter unten. Marge, Ethanol-Anteil und Bio-Emissionen sind vorläufig.',
     cols: [['gunvor', 'Gunvor'], ['petrol', 'Petrol'], ['sanmarco', 'San Marco'], ['ludoil', 'Ludoil']]
       .flatMap(([id, lief]) => ['E10', 'E5'].map((prod) => ({ id: id + '_' + prod.toLowerCase(), name: lief + ' ' + prod, lief, prod }))),

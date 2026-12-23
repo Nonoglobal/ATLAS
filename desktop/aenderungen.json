@@ -193,5 +193,13 @@
       "Beim Speichern laufen die geänderten Werte sichtbar durch die Leitung zu den PCs.",
       "Beim Schließen geht der DEV-Bereich durch den Schredder."
     ]
+  },
+  {
+    "nr": 20,
+    "datum": "2026-12-23",
+    "titel": "Benzin Kalkulation vorerst ausgeblendet",
+    "punkte": [
+      "Die Benzin Kalkulation ist vorübergehend nicht verfügbar. Kachel, Strg+5 und die Tabelle im DEV-Bereich sind ausgeblendet."
+    ]
   }
 ]
