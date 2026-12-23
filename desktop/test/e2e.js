@@ -9,6 +9,11 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { fakeGitHub } = require('./fake-github');
+const { privateKeyFrom, publicKeyOf, sign } = require('../lib/signing');
+const { fallbackPublicKey, seal } = require('../lib/vault');
+
+const REC = 'E2E-Notfall-Passwort';
+const PW = 'E2E-Passwort-123';
 
 const APP = path.join(__dirname, '..');
 const TOKEN = 'testtoken';
@@ -22,7 +27,9 @@ function check(name, ok, info) {
 
 // GitHub-Ersatz: Contents-API (Logins) + Releases (Updates) + Download mit Weiterleitung
 const SETUP = Buffer.concat([Buffer.from('MZ-TransOil-Test-Setup-'), crypto.randomBytes(300000)]);
-function startMock() {
+async function startMock() {
+  const signKey = await privateKeyFrom('e2e-unterschrift-geheimnis-0123456789');
+  const SIG = Buffer.from(JSON.stringify(sign(signKey, { version: '9.9.9', size: SETUP.length, sha256: crypto.createHash('sha256').update(SETUP).digest('hex') })));
   const gh = fakeGitHub(TOKEN);
   const seen = { download: null };
   const srv = http.createServer((req, res) => {
@@ -35,13 +42,15 @@ function startMock() {
         if (req.headers.authorization !== 'Bearer ' + TOKEN) return json(401, {});
         return json(200, [
           { tag_name: 'desktop-update', draft: true, assets: [
-            { id: 11, name: 'TransOil-Setup-9.9.9.exe', size: SETUP.length, state: 'uploaded', updated_at: '2026-12-15T10:00:00Z',
-              digest: 'sha256:' + crypto.createHash('sha256').update(SETUP).digest('hex') },
+            { id: 11, name: 'TransOil-Setup-9.9.9.exe', size: SETUP.length, state: 'uploaded', updated_at: '2026-12-15T10:00:00Z' },
+            { id: 13, name: 'TransOil-Setup-9.9.9.exe.sig', size: SIG.length, state: 'uploaded' },
+            { id: 14, name: 'TransOil-Setup-10.0.0.exe', size: 5, state: 'uploaded' }, // ohne Unterschrift: darf nie erscheinen
             { id: 10, name: 'TransOil-Setup-1.0.0.exe', size: 5, state: 'uploaded' },
           ] },
           { tag_name: 'etwas-anderes', assets: [{ id: 12, name: 'TransOil-Setup-99.0.0.exe', size: 5 }] },
         ]);
       }
+      if (/\/releases\/assets\/13$/.test(u.pathname)) { res.writeHead(200, { 'content-type': 'application/octet-stream' }); return res.end(SIG); }
       if (/\/releases\/assets\/11$/.test(u.pathname)) {
         if (req.headers.authorization !== 'Bearer ' + TOKEN) return json(401, {});
         res.writeHead(302, { location: 'http://127.0.0.1:' + srv.address().port + '/download/setup?sig=abc' });
@@ -57,20 +66,21 @@ function startMock() {
       json(r.status, await r.json());
     });
   });
-  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ srv, gh, seen, url: 'http://127.0.0.1:' + srv.address().port })));
+  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ srv, gh, seen, pub: publicKeyOf(signKey), url: 'http://127.0.0.1:' + srv.address().port })));
 }
 
 (async () => {
   const mock = await startMock();
   const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-e2e-'));
   const dry = path.join(ud, 'installer.json');
+  const sich = path.join(ud, 'usb-stick'); fs.mkdirSync(sich);
   const env = {
-    ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: 'test-datei-schluessel-123',
+    ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_RECOVERY_PUB: await fallbackPublicKey(REC), TRANSOIL_UPDATE_PUB: mock.pub, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: 'test-datei-schluessel-123',
     TRANSOIL_LOGIN_API: mock.url, TRANSOIL_UPDATE_CHANNEL: 'desktop-test', TRANSOIL_UPDATE_DRYRUN: dry,
   };
   delete env.ELECTRON_RUN_AS_NODE;
-  const launch = async () => {
-    const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env });
+  const launch = async (dir = ud) => {
+    const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env: { ...env, TRANSOIL_USER_DATA: dir } });
     const w = await app.firstWindow();
     await w.waitForLoadState('domcontentloaded');
     return { app, w };
@@ -85,7 +95,7 @@ function startMock() {
   };
   const login = async (w) => {
     await w.waitForSelector('#pw');
-    await w.fill('#user', 'luka'); await w.fill('#pw', 'Passwort123');
+    await w.fill('#user', 'luka'); await w.fill('#pw', PW);
     await w.click('button[type=submit]');
   };
 
@@ -94,11 +104,19 @@ function startMock() {
   await w.waitForSelector('#user');
   await w.click('text=Login anlegen'); await w.waitForSelector('#full');
   await w.fill('#full', 'Test Person'); await w.fill('#user', 'luka');
-  await w.fill('#pw1', 'Passwort123'); await w.fill('#pw2', 'Passwort123'); await w.fill('#appr', 'RAT');
-  await w.click('button[type=submit]'); await sleep(2500);
+  await w.fill('#pw1', PW); await w.fill('#pw2', PW); await w.fill('#appr', REC);
+  await w.click('button[type=submit]');
+  await w.waitForSelector('.msg.success', { timeout: 20000 });
   check('Login im (Ersatz-)Repo angelegt', mock.gh.files.has('logins/logins.enc'));
+  // Bestand aus Version 2.1 (Schlüssel nur mit Windows-Konto geschützt): muss übernommen werden
+  const alt = crypto.randomBytes(32);
+  const altKey = await app.evaluate(({ safeStorage }, k) => safeStorage.encryptString(k).toString('base64'), alt.toString('base64'));
+  fs.mkdirSync(path.join(ud, 'daten'), { recursive: true });
+  fs.writeFileSync(path.join(ud, 'daten', 'schluessel.dpapi'), Buffer.from(altKey, 'base64'));
+  fs.writeFileSync(path.join(ud, 'daten', 'daten.enc'), JSON.stringify({ v: 1, box: seal(alt, Buffer.from(JSON.stringify({ 'e2e-alt': 'AUS-2.1' })), 'transoil:daten') }));
   await login(w);
   let m = await waitWin(app, /index\.html/);
+  check('Daten aus Version 2.1 übernommen', (await m.evaluate(() => localStorage.getItem('e2e-alt'))) === 'AUS-2.1');
   // „Was ist neu“ erscheint beim ersten Start dieser Version
   const nw = await waitWin(app, /login\.html#neu/);
   await nw.waitForSelector('.news');
@@ -109,6 +127,40 @@ function startMock() {
   await nw.click('text=Alles klar', { noWaitAfter: true }).catch((e) => { if (!/closed/i.test(e.message)) throw e; });
   await sleep(600);
   check('„Was ist neu“ schließt mit „Alles klar“', !app.windows().some((x) => /#neu/.test(x.url())));
+
+  // Sicherung einrichten: das Fenster kommt von selbst, solange keine eingerichtet ist
+  const shot = async (win, name) => { if (process.env.E2E_SHOTS) await win.screenshot({ path: path.join(process.env.E2E_SHOTS, name), fullPage: true }); };
+  const pickPath = (a, p) => a.evaluate(({ dialog }, x) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [x] }); dialog.showMessageBox = async () => ({ response: 0 }); }, p);
+  const s = await waitWin(app, /login\.html#sicherheit/);
+  await s.waitForSelector('#b1');
+  await shot(s, 'sicherheit.png');
+  await pickPath(app, sich);
+  await s.click('text=Ordner wählen');
+  await s.fill('#b1', 'E2E-Sicherung-123'); await s.fill('#b2', 'E2E-Sicherung-123');
+  await s.click('text=Sicherung einschalten');
+  await s.waitForSelector('.msg.success', { timeout: 20000 });
+  check('Sicherung eingerichtet und geschrieben', fs.readdirSync(sich).some((f) => f.endsWith('.transoil')));
+  await s.fill('#a0', REC); await s.fill('#a1', 'E2E-Genehmigung'); await s.fill('#a2', 'E2E-Genehmigung');
+  await s.click('text=Genehmigungspasswort festlegen');
+  await s.waitForSelector('text=Genehmigungspasswort gespeichert.', { timeout: 20000 }).then(() => check('Genehmigungspasswort festgelegt', true), () => check('Genehmigungspasswort festgelegt', false));
+  await s.click('text=Schließen', { noWaitAfter: true }).catch((e) => { if (!/closed/i.test(e.message)) throw e; });
+  await sleep(400);
+
+  // Pause: Fenster versteckt, Anmeldung davor, danach alles wieder da
+  const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((x) => x.isVisible()).map((x) => x.webContents.getURL()));
+  await m.evaluate(() => { window.e2eOffen = 'noch da'; });
+  await app.evaluate(({ powerMonitor }) => { powerMonitor.emit('lock-screen'); });
+  const lw = await waitWin(app, /login\.html$/);
+  await lw.waitForSelector('#pw'); await sleep(500);
+  const vis = await visible();
+  check('Sperre in der Pause versteckt das Programm', vis.length === 1 && /login\.html$/.test(vis[0]), vis.join(' '));
+  await shot(lw, 'gesperrt.png');
+  await lw.fill('#pw', 'falsch'); await lw.click('button[type=submit]');
+  await lw.waitForSelector('.msg.error', { timeout: 20000 });
+  check('Falsches Passwort entsperrt nicht', (await visible()).length === 1);
+  await lw.fill('#pw', PW); await lw.click('button[type=submit]', { noWaitAfter: true });
+  for (let i = 0; i < 60 && !(await visible()).some((x) => /index\.html/.test(x)); i++) await sleep(200);
+  check('Nach dem Entsperren ist alles Offene noch da', (await visible()).some((x) => /index\.html/.test(x)) && (await m.evaluate(() => window.e2eOffen)) === 'noch da');
 
   // Aufbau-Animation: Startseite -> Diesel-Kalkulation (einmal pro Programmstart)
   await m.goto('app://transoil/dieselkalkulation.html');
@@ -136,13 +188,14 @@ function startMock() {
   const closed = app.waitForEvent('close');
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((x) => x.close()));
   await closed;
-  check('Datendatei auf der Platte', fs.existsSync(path.join(ud, 'daten', 'daten.enc')));
+  check('Datendatei auf der Platte', fs.existsSync(path.join(ud, 'daten', 'daten2.enc')));
 
   // 3. Neustart -> Buchung noch da
   ({ app, w } = await launch());
   await login(w);
   m = await waitWin(app, /index\.html/);
   await sleep(2000);
+  check('Alte Dateien aus Version 2.1 sind nach der zweiten Anmeldung weg', !fs.existsSync(path.join(ud, 'daten', 'schluessel.dpapi')) && !fs.existsSync(path.join(ud, 'daten', 'daten.enc')));
   check('„Was ist neu“ kommt nach dem Neustart nicht nochmal', !app.windows().some((x) => /#neu/.test(x.url())));
   await m.goto('app://transoil/heizoel-lager.html'); await sleep(3000);
   const marker = await m.evaluate(() => (JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}')).e2eMarker);
@@ -271,6 +324,40 @@ function startMock() {
   check('Installer still (--updated /S), danach Neustart von TransOil', !!inst && inst.args.join(' ') === '--updated /S' && !!inst.app);
   check('Download ohne Zugang an den Download-Server', !!mock.seen.download && mock.seen.download.auth === null);
   check('Heruntergeladene Datei vollständig', !!inst && fs.existsSync(inst.file) && fs.readFileSync(inst.file).equals(SETUP));
+
+  // 6. Neuer PC: Sicherung einspielen. Danach ein zweiter Login, der an diesem PC erst freigeschaltet werden muss.
+  {
+    const ud2 = path.join(ud, 'neuer-pc'); fs.mkdirSync(ud2);
+    let { app: a2, w: w2 } = await launch(ud2);
+    await login(w2);
+    let m2 = await waitWin(a2, /index\.html/);
+    const n2 = await waitWin(a2, /#neu/);
+    await n2.click('text=Alles klar', { noWaitAfter: true }).catch(() => {});
+    const s2 = await waitWin(a2, /#sicherheit/);
+    await s2.waitForSelector('#w0');
+    await pickPath(a2, path.join(sich, fs.readdirSync(sich).find((f) => f.endsWith('.transoil'))));
+    await s2.fill('#w0', 'E2E-Sicherung-123'); await s2.click('text=Sicherung einspielen');
+    await s2.waitForSelector('text=Sicherung eingespielt.', { timeout: 20000 }).catch(() => {});
+    m2 = await waitWin(a2, /index\.html/);
+    check('Sicherung auf einem anderen PC eingespielt', (await m2.evaluate(() => localStorage.getItem('e2e-alt'))) === 'AUS-2.1');
+    const end = async (x) => { const c = x.waitForEvent('close'); await x.evaluate(({ app: q }) => q.exit(0)).catch(() => {}); await c; };
+    await sleep(500); await end(a2);
+
+    ({ app: a2, w: w2 } = await launch(ud2));
+    await w2.waitForSelector('#user');
+    await w2.click('text=Login anlegen'); await w2.waitForSelector('#full');
+    await w2.fill('#full', 'Zweite Person'); await w2.fill('#user', 'zwei');
+    await w2.fill('#pw1', PW); await w2.fill('#pw2', PW); await w2.fill('#appr', 'E2E-Genehmigung');
+    await w2.click('button[type=submit]'); await w2.waitForSelector('.msg.success', { timeout: 20000 });
+    await w2.fill('#pw', PW); await w2.click('button[type=submit]');
+    await w2.waitForSelector('#gp', { timeout: 20000 });
+    check('Neuer Login kommt ohne Freischaltung nicht an die Daten', !a2.windows().some((x) => /index\.html/.test(x.url())));
+    await shot(w2, 'freischalten.png');
+    await w2.fill('#gp', REC); await w2.click('button[type=submit]', { noWaitAfter: true });
+    m2 = await waitWin(a2, /index\.html/);
+    check('Mit Notfall-Passwort freigeschaltet', (await m2.evaluate(() => localStorage.getItem('e2e-alt'))) === 'AUS-2.1');
+    await end(a2);
+  }
 
   // Windows: Ladefenster + Installer + Neustart wirklich ausführen (mit Platzhaltern statt Setup/TransOil)
   if (process.platform === 'win32') {

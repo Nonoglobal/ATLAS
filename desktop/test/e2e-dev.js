@@ -35,7 +35,7 @@ function check(name, ok, info) {
   });
   await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
   const api = 'http://127.0.0.1:' + srv.address().port;
-  const store = new LoginStore({ ...config.logins, token: TOKEN, fileKey: fileKeyFrom(KEY), fetch: gh.fetch, apiBase: api });
+  const store = new LoginStore({ ...config.logins, recoveryPub: config.recovery.publicKey, token: TOKEN, fileKey: fileKeyFrom(KEY), fetch: gh.fetch, apiBase: api });
   await store.addUser('Gustl', 'Test Gustl', PW);
   await store.addUser('anna', 'Anna Test', PW);
 

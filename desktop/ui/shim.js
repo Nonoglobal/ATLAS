@@ -104,7 +104,7 @@
       ['home', 'Startseite  (Strg+Umschalt+H)'],
       ['ablage', 'Ablage öffnen  (Strg+Umschalt+A)'],
       ['konto', 'Konto: Passwort und Windows Hello'],
-      ['backup', 'Verschlüsselte Sicherung speichern'],
+      ['backup', 'Sicherheit: Sicherung und Passwörter'],
       ['update', 'Nach Updates suchen'],
       ['sep'],
       ['lock', 'Sperren  (Strg+L)']
