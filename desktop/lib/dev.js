@@ -146,10 +146,10 @@ function setupDev(o) {
   handle('load', async () => {
     const { doc } = await kalk().load();
     if (doc) apply(doc);
-    // Aufschläge und USt stehen im Lager in den Einstellungen: diese Werte sind dort der Anfangswert
+    // Verkaufspreise und USt stehen im Lager in den Einstellungen: diese Werte sind dort der Anfangswert
     let lager = null;
     try { lager = JSON.parse(o.getData().getAll()[LAGER_KEY] || 'null').settings; } catch (e) { /* noch keine Lagerdaten */ }
-    return { ok: true, doc: doc || { v: 1, sheets: {}, rev: 0, at: '', by: '' }, lager: lager ? { margins: lager.margins, basis: lager.basis, vat: lager.vat } : null, draft };
+    return { ok: true, doc: doc || { v: 1, sheets: {}, rev: 0, at: '', by: '' }, lager: lager ? { vk: lager.vk, vat: lager.vat } : null, draft };
   });
 
   handle('draft', async (json) => { draft = typeof json === 'string' && json.length <= MAX_JSON ? json : ''; return { ok: true }; });

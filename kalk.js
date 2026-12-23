@@ -416,14 +416,13 @@
   const FEST = 'Fest: gespeicherte Buchungen werden damit geprüft.';
   sheet({
     id: 'lager', name: 'Heizöl-Lager', page: 'heizoel-lager.html',
-    info: 'Vorgaben für Einkauf und Verkaufspreise im Lager. Bereits gespeicherte Buchungen ändern sich nicht.',
+    info: 'Vorgaben für den Einkauf und die Mengenstaffeln im Lager. Die Verkaufspreise brutto trägt man im Lager unter „Einstellungen & Daten“ ein.',
     cols: [{ id: 's0', name: 'Staffel 1' }, { id: 's1', name: 'Staffel 2' }, { id: 's2', name: 'Staffel 3' }, { id: 's3', name: 'Staffel 4' }],
-    main: ['ep', 'brutto'],
-    out: ['brutto'],
+    main: ['ep', 'netto'],
+    out: ['netto'],
     rows: [
       kopf('k_test', 'Testwerte', ['Wert']),
       { id: 'ek', label: 'EK (Einkaufspreis)', unit: '€/l', art: 'ein', one: 1, v: 0.8367, note: 'Kommt beim Einkauf vom Nutzer. Hier nur zum Ausprobieren.' },
-      { id: 'misch', label: 'Mischpreis netto', unit: '€/l', art: 'ein', one: 1, v: 1.2141, note: 'Kommt aus dem Lagerbestand. Hier nur zum Ausprobieren.' },
       kopf('k_ek', 'Einkauf: Vorgaben in den Feldern', ['Wert']),
       { id: 'freight1', label: 'Fracht (1)', unit: '€/l', art: 'fix', one: 1, v: 0.0349 },
       { id: 'pnr', label: 'PNR', unit: '€/l', art: 'fix', one: 1, v: 0.01 },
@@ -433,12 +432,10 @@
       { id: 'co2', label: 'CO2', unit: '€/l', art: 'fix', one: 1, v: 0.1452 },
       { id: 'ep', label: 'Einstandspreis netto', unit: '€/l', art: 'calc', one: 1, lock: 1, v: '={ek.s0}+SUMME({freight1.s0}:{co2.s0})', note: FEST },
       kopf('k_vk', 'Verkauf: Preisstaffeln', ['Staffel 1', 'Staffel 2', 'Staffel 3', 'Staffel 4']),
-      { id: 'ab', label: 'ab Menge', unit: 'l', art: 'fix', v: [500, 1000, 1500, 3000], dec: 0, note: 'Von links nach rechts aufsteigend. Unter der ersten Menge gibt es keinen Vorschlag.' },
-      { id: 'auf', label: 'Aufschlag', unit: '€/l', art: 'fix', v: [0.26, 0.15, 0.12, 0.10], note: 'Ein Wert hier gilt vor den Einstellungen im Lager' },
-      { id: 'brutto', label: 'Verkaufspreis brutto', unit: '€/l', art: 'calc', v: '=WENN({$basis.$s0}="brutto";RUNDEN(AUFRUNDEN({$misch.$s0}*(1+{$ust.$s0}/100);2)+{auf.@};2);AUFRUNDEN(AUFRUNDEN({$misch.$s0}+{auf.@};2)*(1+{$ust.$s0}/100);2))', dec: 2, note: 'Preisvorschlag im Lager' },
-      { id: 'netto', label: 'Verkaufspreis netto', unit: '€/l', art: 'calc', lock: 1, v: '={brutto.@}/(1+{$ust.$s0}/100)', note: FEST },
+      { id: 'ab', label: 'ab Menge', unit: 'l', art: 'fix', v: [500, 1000, 1500, 3000], dec: 0, note: 'Von links nach rechts aufsteigend. Unter der ersten Menge gibt es keinen Staffelpreis.' },
+      { id: 'vk', label: 'Verkaufspreis brutto', unit: '€/l', art: 'ein', v: [1.78, 1.65, 1.61, 1.59], dec: 2, note: 'Kommt aus „Einstellungen & Daten“ im Lager. Hier nur zum Ausprobieren.' },
+      { id: 'netto', label: 'Verkaufspreis netto', unit: '€/l', art: 'calc', lock: 1, v: '={vk.@}/(1+{$ust.$s0}/100)', note: FEST },
       kopf('k_allg', 'Allgemeine Fixwerte', ['Wert']),
-      { id: 'basis', label: 'Aufschlag rechnen auf', unit: 'Text', art: 'fix', one: 1, v: 'netto', pick: ['netto', 'brutto'], note: 'Ein Wert hier gilt vor den Einstellungen im Lager' },
       { id: 'ust', label: 'USt', unit: '%', art: 'fix', one: 1, v: 20, dec: 2, note: 'Ein Wert hier gilt vor den Einstellungen im Lager' },
       { id: 'kap', label: 'Tankkapazität', unit: 'l', art: 'fix', one: 1, v: 105000, dec: 0 },
     ],
@@ -666,8 +663,6 @@
       for (const k of ['freight1', 'pnr', 'moest', 'storage', 'freight2', 'co2']) rule(k + '.s0', n(k + '.s0') >= 0, 'Darf nicht unter 0 sein');
       for (let i = 0; i < 4; i++) {
         rule('ab.s' + i, Number.isInteger(n('ab.s' + i)) && n('ab.s' + i) >= 1 && (!i || n('ab.s' + i) > n('ab.s' + (i - 1))), 'Die Mengen müssen ganze Zahlen sein und von links nach rechts steigen');
-        rule('auf.s' + i, n('auf.s' + i) >= 0, 'Darf nicht unter 0 sein');
-        rule('brutto.s' + i, n('brutto.s' + i) >= 0, 'Der Preis darf nicht unter 0 sein');
       }
     }
     if (sheetId === 'thg') { rule('pausch.w', n('pausch.w') > 0, 'Muss über 0 sein'); rule('ziel.w', n('ziel.w') > 0, 'Muss über 0 sein'); }

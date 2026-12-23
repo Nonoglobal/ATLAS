@@ -201,6 +201,36 @@ async function startMock() {
   const marker = await m.evaluate(() => (JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}')).e2eMarker);
   check('Buchung nach Neustart noch da', marker === 'BUCHUNG-123', marker);
 
+  // 3b. Daten aus der Zeit mit Aufschlägen und Direktlieferungen: Bestand und Lagerwert bleiben, nichts geht verloren
+  await m.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1'));
+    delete d.settings.vk;
+    Object.assign(d.settings, { margins: [0.26, 0.15, 0.12, 0.1], basis: 'net' });
+    const cust = { ref: 'Kunde X', qty: 29000, netQuote: 1.3 };
+    d.tours = [{ id: 1, day: '2026-12-15', ref: 'Zug A', qty: 33000, ep: 1.2, vat: 20, customers: [cust], done: { day: '2026-12-15', qty: 33000, rest: 4000, actual: [29000] } }];
+    d.transactions = [
+      { id: 1, tourId: 1, type: 'sale', source: 'direct', date: '2026-12-15', ref: 'Kunde X', qty: 29000, ep: 1.2, unit: 1.3, vat: 20, grossUnit: 1.56, netQuote: 1.3 },
+      { id: 2, tourId: 1, type: 'buy', date: '2026-12-15', ref: 'Rest Direktlieferung Zug A', qty: 4000, unit: 1.2, costs: { ek: 1.2, freight1: 0, pnr: 0, moest: 0, storage: 0, freight2: 0, co2: 0 } }];
+    localStorage.setItem('transoil-heizoel-v1', JSON.stringify(d));
+  });
+  await m.goto('app://transoil/heizoel-lager.html'); await sleep(2500);
+  const bombe = await m.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1'));
+    const wert = 24976 * 1.2441 + 32719 * 1.2409 + 33120 * 1.1694 + 4000 * 1.2;
+    return { qty: state.qty, wert: Math.abs(state.value - wert) < 1e-6, archiv: d.archivDirekt.tours.length + d.archivDirekt.transactions.length, vor: !!localStorage.getItem('transoil-heizoel-v1-vor-bombe'), vk: d.settings.vk.join(' '),
+      weg: !/direktlieferungen|rohertrag/i.test(document.querySelector('main').innerText) };
+  });
+  check('Umstieg: Bestand und Lagerwert bleiben gleich', bombe.qty === 94815 && bombe.wert, JSON.stringify(bombe));
+  check('Umstieg: alte Direktlieferungen aufgehoben, Kopie der alten Daten da', bombe.archiv === 2 && bombe.vor);
+  check('Umstieg: bisherige Preise als Startwerte, Direktlieferungen und Rohertrag weg', /^1\.\d+ 1\.\d+ 1\.\d+ 1\.\d+$/.test(bombe.vk) && bombe.weg, bombe.vk);
+  await m.click('nav button[data-page=settings]');
+  for (const [i, p] of ['1.80', '1.70', '1.60', '1.55'].entries()) await m.fill('#vk' + i, p);
+  await m.click('#settingsForm button[type=submit]');
+  await m.click('nav button[data-page=dashboard]');
+  const karten = (await m.$$eval('#priceCards b', (b) => b.map((x) => x.textContent.replace(/\s/g, '')))).join(' ');
+  check('Eingetragene Bruttopreise stehen auf der Übersicht', karten === '1,80€ 1,70€ 1,60€ 1,55€', karten);
+  if (process.env.E2E_SHOTS) await m.screenshot({ path: path.join(process.env.E2E_SHOTS, 'lager-bombe.png') });
+
   // 4. Liefernotiz: Vorbestellungen eines Liefertags
   await m.evaluate(() => {
     const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}');

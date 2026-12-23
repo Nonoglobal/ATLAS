@@ -33,11 +33,11 @@
   const cellId = (r, c) => { const row = sh.rows[r], col = sh.cols[c]; const id = row && col ? row.id + '.' + col.id : null; return id && sh.cells[id] ? id : null; };
   const defOf = (s, id) => (s.id === 'lager' && id in base ? base[id] : s.cells[id].def);
   const isMod = (s, id) => Object.prototype.hasOwnProperty.call(part(s).cells, id);
-  const rawOf = (s, id) => (s.cells[id].row.art === 'ein' ? (id in (tests[s.id] || {}) ? tests[s.id][id] : s.cells[id].def) : isMod(s, id) ? part(s).cells[id] : defOf(s, id));
+  const rawOf = (s, id) => (s.cells[id].row.art === 'ein' ? (id in (tests[s.id] || {}) ? tests[s.id][id] : defOf(s, id)) : isMod(s, id) ? part(s).cells[id] : defOf(s, id));
   const editable = (r, c) => { const row = sh.rows[r]; if (!row || row.lock) return false; if (c === -2) return row.art === 'zus'; return !!cellId(r, c); };
   function run(s, o) { // o: Änderungen, mit denen gerechnet wird
     const inputs = { ...(tests[s.id] || {}) }, mine = (o.sheets[s.id] || { cells: {} }).cells;
-    if (s.id === 'lager') for (const k of Object.keys(base)) if (!(k in mine)) inputs[k] = base[k];
+    if (s.id === 'lager') for (const k of Object.keys(base)) if (!(k in mine) && !(k in inputs)) inputs[k] = base[k];
     return K.calc(s.id, inputs, o);
   }
 
@@ -58,9 +58,8 @@
     if (!r.ok) return r;
     take(r.doc);
     base = {};
-    if (r.lager && Array.isArray(r.lager.margins)) {
-      r.lager.margins.slice(0, 4).forEach((v, i) => { if (Number.isFinite(v)) base['auf.s' + i] = v; });
-      base['basis.s0'] = r.lager.basis === 'gross' ? 'brutto' : 'netto';
+    if (r.lager) {
+      if (Array.isArray(r.lager.vk)) r.lager.vk.slice(0, 4).forEach((v, i) => { if (Number.isFinite(v)) base['vk.s' + i] = v; });
       if (Number.isFinite(r.lager.vat)) base['ust.s0'] = r.lager.vat;
     }
     let note = '';
