@@ -192,7 +192,8 @@
     return K.mapRefs(raw.slice(1), (ar, r, ac, c) => {
       const row = s.rows[s.rowIx[r]]; if (!row) return '?';
       const titled = s.cols.length > 1 && c !== col && s.cells[r + '.' + s.cols[1].id];
-      return '[' + nameOf(s, r) + (titled ? ' ' + s.cols[s.colIx[c]].name : '') + ']';
+      const twice = s.rows.some((x) => x !== row && x.art !== 'kopf' && nameOf(s, x.id) === nameOf(s, r)); // gleicher Name zweimal: Zeile dazu
+      return '[' + nameOf(s, r) + (twice ? ' Zeile ' + (s.rowIx[r] + 1) : '') + (titled ? ' ' + s.cols[s.colIx[c]].name : '') + ']';
     }).replace(/([-+*/^&=<>]+)/g, ' $1 ').replace(/;/g, '; ').replace(/\*/g, '×').replace(/\//g, '÷').replace(/ +/g, ' ').trim();
   }
   function usedBy(id) {

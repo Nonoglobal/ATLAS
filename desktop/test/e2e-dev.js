@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { fakeGitHub } = require('./fake-github');
 const { LoginStore } = require('../lib/logins');
+const { KalkStore } = require('../lib/dev');
 const { fileKeyFrom } = require('../lib/secrets');
 const config = require('../config');
 
@@ -124,6 +125,17 @@ function check(name, ok, info) {
   const p2 = await val(preis, 1), z = (t) => Number(t.replace(/\./g, '').replace(',', '.'));
   check('Formel mit angeklickter Zelle', Math.abs(z(p2) - z(p1) - 0.05) < 0.0002, p1 + ' -> ' + p2);
 
+  // Einfügen aus Excel und auf alle Spalten übertragen, danach wieder rückgängig
+  const paste = (t) => d.evaluate((x) => { const c = new DataTransfer(); c.setData('text/plain', x); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: c, bubbles: true, cancelable: true })); }, t);
+  await cell('fame', 0).click(); await paste('0,01\t0,02\r\n0,03\t0,04\r\n');
+  check('Werte aus Excel einfügen', [await val('fame', 0), await val('fame', 1), await val('hvo', 0), await val('hvo', 1)].join(' ') === '0,0100 0,0200 0,0300 0,0400');
+  await d.keyboard.press('Control+z');
+  await cell('z1', 1).click(); await d.keyboard.type('=D5*2'); await d.keyboard.press('Enter'); await cell('z1', 1).click(); await d.click('#fill');
+  await cell('z1', 3).click();
+  check('Auf alle Spalten übertragen, Bezüge wandern mit', await d.inputValue('#fin') === '=F5*2', await d.inputValue('#fin'));
+  await d.keyboard.press('Control+z'); await d.keyboard.press('Control+z');
+  check('Alles wieder wie davor', await val(preis, 1) === p2 && /^2 Änderungen/.test(await d.textContent('#state')), await d.textContent('#state'));
+
   // Übernehmen
   await cell(preis, 1).click();
   await shot(d, 'dev-geaendert.png');
@@ -137,7 +149,17 @@ function check(name, ok, info) {
   check('Diesel-Kalkulation rechnet mit den neuen Werten', typeof nachher === 'number' && nachher > vorher + 0.3, vorher + ' -> ' + nachher);
   await m.goto('app://transoil/index.html');
 
-  // Entwurf bleibt beim Schließen nicht heimlich liegen: Fenster ohne Änderung schließt sofort
+  // Ein anderer PC hat inzwischen gespeichert: nicht überschreiben, neuen Stand anbieten
+  const K = require('../../kalk.js');
+  const other = new KalkStore(store, config.dev.path, K), stand = await other.load();
+  await other.save({ ...stand.doc, sheets: { ...stand.doc.sheets, thg: { cells: { 'satz.w': 0.07 }, labels: {} } } }, stand.doc.rev, 'Gustl');
+  await set('p_pnr', 0, '0,02'); await d.keyboard.press('Control+s'); await d.click('#da .main');
+  await d.waitForFunction(() => document.getElementById('dt').textContent === 'Nicht gespeichert', null, { timeout: 15000 });
+  check('Änderung von einem anderen PC wird nicht überschrieben', /anderen PC/.test(await d.textContent('#db')));
+  await d.click('#da .main'); await d.waitForFunction(() => document.getElementById('dlg').hidden, null, { timeout: 15000 });
+  check('Neuer Stand geladen', await val('p_pnr', 0) === '0,0100' && await d.locator('#tabs button.mod').count() === 2);
+
+  // Ohne offene Änderungen schließt das Fenster sofort
   const zu = d.waitForEvent('close'); await d.evaluate(() => { transoilDev.close(); }).catch((e) => { if (!/closed/i.test(e.message)) throw e; }); await zu; // Fenster kann vor der Antwort weg sein
 
   // Neustart: Werte sind noch da, auch ohne DEV-Anmeldung

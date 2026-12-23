@@ -67,7 +67,7 @@ td.a{background:#fff;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 td.b{width:82px;min-width:82px;color:var(--dg);font-size:12.5px}
 td.c{width:126px;min-width:126px;text-align:right}
 .solo td.c{width:190px;min-width:190px}
-tr.kopf td{background:#000;color:#fff;font-weight:700}
+tr.kopf td{background:#000;color:#fff;font-weight:700;border-color:#000}
 tr.kopf td.a{color:var(--y);overflow:visible}
 tr.kopf td.c{text-align:right;font-size:13px}
 td.none{background:#fafbfc}
@@ -118,11 +118,12 @@ footer{display:flex;align-items:stretch;height:38px;border-top:1px solid var(--l
 
 /* Fenster */
 #dlg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);display:flex}
-.box{margin:auto;background:#fff;border-radius:16px;width:560px;max-width:92vw;max-height:80vh;display:flex;flex-direction:column;padding:20px 22px}
+.box{margin:auto;background:#fff;border-radius:16px;width:700px;max-width:92vw;max-height:80vh;display:flex;flex-direction:column;padding:20px 22px}
 .box h2{margin:0 0 10px;font-size:19px}
 #db{overflow:auto;user-select:text}
 #db table{width:100%}
 #db td{height:auto;padding:6px 8px;border-right:0;white-space:normal;overflow-wrap:anywhere}
+#db td:nth-child(2){overflow-wrap:normal}#db td:first-child{white-space:nowrap;color:var(--dg)}#db p{margin:0 0 12px}
 #db td.v{text-align:right;color:var(--dg)}#db td.n{text-align:right;font-weight:800}
 .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
 ::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-thumb{background:#c3c7d1;border-radius:8px;border:3px solid var(--soft)}::-webkit-scrollbar-track{background:var(--soft)}
