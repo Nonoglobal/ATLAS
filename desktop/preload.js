@@ -5,7 +5,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const isApp = location.protocol === 'app:' && location.host === 'transoil';
 const isNotePage = isApp && location.pathname === '/__app/liefernotiz.html';
-const isAuthPage = isApp && location.pathname.startsWith('/__app/') && !isNotePage;
+const isDevPage = isApp && location.pathname === '/__app/dev.html';
+const isAuthPage = isApp && location.pathname.startsWith('/__app/') && !isNotePage && !isDevPage;
 
 if (isNotePage) {
   const call = (name, ...args) => ipcRenderer.invoke('note:' + name, ...args);
@@ -14,6 +15,15 @@ if (isNotePage) {
     print: () => call('print'),
     pdf: (day) => call('pdf', String(day || '')),
     setStil: (v) => call('stil', v === 'anduril' ? 'anduril' : 'standard'),
+  });
+} else if (isDevPage) {
+  const call = (name, ...args) => ipcRenderer.invoke('dev:' + name, ...args);
+  contextBridge.exposeInMainWorld('transoilDev', {
+    login: (name, password) => call('login', String(name || ''), String(password || '')),
+    load: () => call('load'),
+    save: (json, rev) => call('save', String(json), Number(rev) || 0),
+    draft: (json) => call('draft', json ? String(json) : ''),
+    close: () => call('close'),
   });
 } else if (isAuthPage) {
   const call = (name, ...args) => ipcRenderer.invoke('auth:' + name, ...args);

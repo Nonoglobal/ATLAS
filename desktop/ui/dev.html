@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>DEV – TransOil</title>
+<link rel="stylesheet" href="dev.css">
+</head>
+<body>
+<main id="login">
+  <form id="lf" autocomplete="off">
+    <span class="devtag">DEV</span>
+    <h1>Kalkulationen bearbeiten</h1>
+    <p>Melde dich mit deinem TransOil-Zugang an.</p>
+    <label for="u">Nutzername</label><input id="u" type="text" spellcheck="false" required>
+    <label for="p">Passwort</label><input id="p" type="password" required>
+    <button class="btn main" id="lb" type="submit">Öffnen</button>
+    <div id="lm" role="alert"></div>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header>
+    <span class="devtag">DEV</span>
+    <div class="tools" role="toolbar" aria-label="Werkzeuge">
+      <button id="undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg viewBox="0 0 20 20"><path d="M7 4 3 8l4 4M3 8h9a5 5 0 0 1 0 10H8"/></svg></button>
+      <button id="redo" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"><svg viewBox="0 0 20 20"><path d="m13 4 4 4-4 4M17 8H8a5 5 0 0 0 0 10h4"/></svg></button>
+      <i class="sep"></i>
+      <button id="fill" title="Übernimmt die Zelle in alle Spalten rechts und links davon. Bezüge wandern mit, $ bleibt fest.">Auf alle Spalten übertragen</button>
+      <button id="cellreset" title="Setzt nur die markierten Zellen zurück (Entf)">Zelle: Anfangswert</button>
+      <button id="sheetreset" title="Setzt die ganze Rechnung zurück">Rechnung: Anfangswerte</button>
+    </div>
+    <span id="state" role="status"></span>
+    <button class="btn main" id="save" title="Strg+S">Speichern und übernehmen</button>
+  </header>
+  <div class="fbar">
+    <span id="addr" aria-label="Zelle">C2</span>
+    <button id="fno" title="Abbrechen (Esc)" aria-label="Abbrechen">✕</button>
+    <button id="fok" title="Übernehmen (Enter)" aria-label="Übernehmen">✓</button>
+    <span class="fx" aria-hidden="true">fx</span>
+    <input id="fin" type="text" spellcheck="false" autocomplete="off" aria-label="Formelzeile">
+    <div id="help" hidden></div>
+  </div>
+  <div class="mid">
+    <div id="grid" tabindex="0" role="grid" aria-label="Tabelle"></div>
+    <aside>
+      <section id="insp"></section>
+      <section id="effect"></section>
+      <section class="legend">
+        <h2>Farben</h2>
+        <p><i class="l-ein"></i>Testwert, nur zum Ausprobieren</p>
+        <p><i class="l-fix"></i>Fixwert, änderbar</p>
+        <p><i class="l-calc"></i>Formel, änderbar</p>
+        <p><i class="l-lock"></i>Fest, nicht änderbar</p>
+        <p><i class="l-mod"></i>Von dir geändert</p>
+      </section>
+    </aside>
+  </div>
+  <footer><div id="tabs" role="tablist"></div><span id="info"></span></footer>
+</div>
+
+<div id="dlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt"></h2><div id="db"></div><div class="acts" id="da"></div></div></div>
+<script src="/kalk.js"></script>
+<script src="dev.js"></script>
+</body>
+</html>

@@ -12,6 +12,7 @@ const backups = require('./lib/backup');
 const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
+const { setupDev } = require('./lib/dev');
 const { startUpdateRestart, waitForFile, giveUp } = require('./lib/restart');
 
 const ORIGIN = 'app://transoil';
@@ -469,6 +470,13 @@ function start() {
     return { ok: true };
   });
 
+  // ---------- DEV-Bereich: Kalkulationen ändern (lib/dev.js) ----------
+  const dev = setupDev({
+    config, ipcMain, BrowserWindow, dialog, ready, origin: ORIGIN, kalkFile: path.join(WEB_DIR, 'kalk.js'),
+    getStore: () => store, getData: () => data, contentWindows: () => contentWindows,
+    windowOptions: () => ({ icon: ICON, ...FRAME, webPreferences: webPrefs() }), guard: guardNavigation, shortcuts,
+  });
+
   // ---------- Sperren ----------
   /** Pause: Fenster nur verstecken und nach Passwort oder Windows Hello fragen. Offene Arbeit bleibt erhalten. */
   function softLock() {
@@ -522,6 +530,7 @@ function start() {
     if (updateWin && !updateWin.isDestroyed() && !installing) updateWin.destroy();
     if (newsWin && !newsWin.isDestroyed()) newsWin.destroy();
     if (noteWin && !noteWin.isDestroyed()) noteWin.destroy();
+    dev.destroy();
     const others = [...contentWindows].filter((w) => w !== mainWin);
     if (others.length) others.forEach((w) => w.close()); else continueLock();
   }
@@ -592,6 +601,7 @@ function start() {
       case 'konto': return openKonto();
       case 'update': return openUpdate();
       case 'liefernotiz': return openNote();
+      case 'dev': return dev.open();
       case 'backup': return openKonto('sicherheit');
       case 'lock': return lock();
       case 'about': return about();
@@ -635,10 +645,10 @@ function start() {
 
   ipcMain.on('store:load', (e) => { e.returnValue = fromContent(e) && ready() ? data.getAll() : {}; });
   ipcMain.on('store:set', (e, k, v) => {
-    if (fromContent(e) && ready() && typeof k === 'string' && typeof v === 'string' && v.length <= MAX_VALUE) data.set(k, v);
+    if (fromContent(e) && ready() && typeof k === 'string' && typeof v === 'string' && v.length <= MAX_VALUE && !dev.isProtected(k)) data.set(k, v);
   });
-  ipcMain.on('store:remove', (e, k) => { if (fromContent(e) && ready() && typeof k === 'string') data.remove(k); });
-  ipcMain.on('store:clear', (e) => { if (fromContent(e) && ready()) data.clear(); });
+  ipcMain.on('store:remove', (e, k) => { if (fromContent(e) && ready() && typeof k === 'string' && !dev.isProtected(k)) data.remove(k); });
+  ipcMain.on('store:clear', (e) => { if (fromContent(e) && ready()) dev.keep(() => data.clear()); });
   // Angemeldeter Nutzer (für den Namen auf Rechnungen)
   // Aufbau-Animation: nur beim Wechsel von der Startseite in einen Bereich, je Bereich einmal pro Programmstart
   const ANIM_PAGES = /^\/(dieselkalkulation|heizoel|heizoel-lager|thg)\.html$/;
@@ -673,7 +683,7 @@ function start() {
   function handle(name, fn) {
     ipcMain.handle('auth:' + name, async (e, ...args) => {
       const u = e.senderFrame && e.senderFrame.url;
-      if (!isAuthUrl(u) || isNoteUrl(u)) return { ok: false, error: 'Nicht erlaubt.' };
+      if (!isAuthUrl(u) || isNoteUrl(u) || dev.isUrl(u)) return { ok: false, error: 'Nicht erlaubt.' };
       try { return await fn(e, ...args); } catch (err) { return { ok: false, error: (err && err.message) || String(err) }; }
     });
   }
@@ -690,6 +700,7 @@ function start() {
   function enterApp(e) {
     openMain();
     scheduleUpdateChecks();
+    dev.start();
     maybeShowNews();
     if (!backupTimer) backupTimer = setInterval(dailyBackup, 60 * 60 * 1000);
     setTimeout(dailyBackup, 20000);

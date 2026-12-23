@@ -55,6 +55,10 @@ Programme keine Updates mehr an.
   Kunden gesagt, Häkchen-Kästchen), unten die Gesamtliter. Keine Rechnung, nur eine Notiz. Drucken oder als PDF.
 - **Windows Hello** (Fingerabdruck, Gesicht, Windows-PIN): wird angeboten, wenn der PC das unterstützt.
   Einschalten/Ausschalten über das Konto-Symbol oben rechts.
+- **DEV-Bereich**: Knopf „DEV“ auf der Startseite. Nur der Nutzer aus `config.js` (`dev.user`) kommt mit seinem
+  TransOil-Passwort hinein. Dort stehen alle Fixwerte und Formeln der Kalkulationen in Tabellen wie in Excel.
+  Gespeicherte Änderungen gelten auf allen PCs, jede Rechnung lässt sich auf die Anfangswerte zurücksetzen.
+  Auf der Webseite gibt es den DEV-Bereich nicht, dort gelten immer die Anfangswerte.
 
 ## Schutz der Daten
 
@@ -89,6 +93,13 @@ Kundennamen) an die Kartendienste.
 - Windows Hello über `passport-desktop` (Schlüssel im TPM), pro PC für einen Nutzer. Die Unterschrift von Windows Hello
   packt den privaten Nutzer-Schlüssel aus.
 - Die EXE ist mit Electron-Fuses gehärtet (nicht als Node startbar, lädt nur das geprüfte `app.asar`).
+- Kalkulationen: Alle Anfangswerte und Formeln stehen in `kalk.js` im Hauptordner (eine Tabelle je Rechnung), die Seiten
+  rechnen nur noch damit. Formeln zerlegt und rechnet `kalk.js` selbst, es wird kein `eval` benutzt.
+- DEV-Bereich: `lib/dev.js` (Zugang, Ablage) und `ui/dev.*` (Tabelle). Gespeichert werden nur die Abweichungen von den
+  Anfangswerten, in `logins/kalkulation.enc`: `{"v":1,"box":…}`, `box` aus `seal()` in `lib/vault.js` mit dem Schlüssel der
+  Login-Datei und dem Zusatz `transoil:kalkulation`. Jeder PC holt sich den Stand beim Anmelden und alle 5 Minuten.
+- Neue Rechnung aufnehmen: in `kalk.js` eine weitere `sheet({…})` in `SHEETS` eintragen und in der Seite mit
+  `TransoilKalk.calc(…)` rechnen. Die Tabelle im DEV-Bereich entsteht daraus von selbst.
 
 ## Entwickeln
 
@@ -96,7 +107,8 @@ Kundennamen) an die Kartendienste.
 cd desktop
 npm install
 npm start          # Programm starten
-npm test           # Tests der Verschlüsselung
+npm test           # Tests der Verschlüsselung, Logins, Updates und Rechnungen
+npm run e2e        # das echte Programm durchklicken
 npm run dist:win   # Installer bauen (unter Windows)
 ```
 
