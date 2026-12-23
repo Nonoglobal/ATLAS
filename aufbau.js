@@ -13,7 +13,7 @@
     (document.head || document.documentElement).appendChild(sb);
   } catch (e) {}
 
-  var AREAS = /\/(dieselkalkulation|heizoel|heizoel-lager|thg)\.html$/;
+  var AREAS = /\/(dieselkalkulation|benzin|heizoel|heizoel-lager|thg)\.html$/;
   var FROM = 'transoil-aufbau-von';
   var DONE = 'transoil-aufbau-fertig:';
   var ss = null;

@@ -138,7 +138,7 @@ function check(name, ok, info) {
   await m.goto('app://transoil/index.html');
 
   // Entwurf bleibt beim Schließen nicht heimlich liegen: Fenster ohne Änderung schließt sofort
-  const zu = d.waitForEvent('close'); await d.evaluate(() => { transoilDev.close(); }); await zu;
+  const zu = d.waitForEvent('close'); await d.evaluate(() => { transoilDev.close(); }).catch((e) => { if (!/closed/i.test(e.message)) throw e; }); await zu; // Fenster kann vor der Antwort weg sein
 
   // Neustart: Werte sind noch da, auch ohne DEV-Anmeldung
   const closed = app.waitForEvent('close');
