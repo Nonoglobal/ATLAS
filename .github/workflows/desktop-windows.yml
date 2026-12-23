@@ -107,6 +107,22 @@ jobs:
           grep -q "OnlyLoadAppFromAsar is Enabled" fuses.txt
           grep -q "EnableEmbeddedAsarIntegrityValidation is Enabled" fuses.txt
 
+      # Erst ausliefern, wenn das fertige, gehärtete Programm wirklich startet und die Anmeldung zeigt
+      - name: Fertiges Programm starten
+        if: env.EIGEN == 'true'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/win-unpacked/TransOil.exe -PassThru
+          $titel = ''
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            $titel = (Get-Process TransOil -ErrorAction SilentlyContinue | ForEach-Object MainWindowTitle | Where-Object { $_ }) -join ' | '
+            if ($titel -like '*Anmeldung*') { break }
+          }
+          Write-Host "Fenster: $titel, beendet: $($p.HasExited)"
+          Get-Process TransOil -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($titel -notlike '*Anmeldung*') { throw 'Das fertige Programm zeigt keine Anmeldung.' }
+
       # In der EXE steckt der Zugang zum Speicher-Repo: sie kommt nur dorthin (privat), nie in ein öffentliches Release
       - name: Setup mit Unterschrift in den privaten Speicher legen
         if: env.EIGEN == 'true'
