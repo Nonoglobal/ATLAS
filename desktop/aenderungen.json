@@ -217,9 +217,10 @@
   {
     "nr": 22,
     "datum": "2026-12-23",
-    "titel": "Preisrechner: Bruttopreis groß",
+    "titel": "Preisrechner: Bruttopreis groß, Mischpreis-Kachel weiß",
     "punkte": [
-      "Heizöl-Lager, Übersicht: Im Preisrechner steht jetzt der Bruttopreis je Liter groß, der Nettopreis klein darunter."
+      "Heizöl-Lager, Übersicht: Im Preisrechner steht jetzt der Bruttopreis je Liter groß, der Nettopreis klein darunter.",
+      "Die Kachel „Verkaufsmischpreis netto“ auf der Übersicht ist jetzt weiß statt gelb."
     ]
   }
 ]
