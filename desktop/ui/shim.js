@@ -37,6 +37,7 @@
   // zu einer leicht getönten, unscharfen Leiste.
   var BAR = 36;
   var isAblage = /\/ablage\.html$/.test(location.pathname);
+  var isStart = /\/(index\.html)?$/.test(location.pathname);
   var isLager = /\/heizoel-lager\.html$/.test(location.pathname);
   var css = ''
     + '#to-bar{position:fixed;top:0;left:0;right:0;height:' + BAR + 'px;z-index:2147483600;pointer-events:none;'
@@ -70,6 +71,11 @@
     + '#to-upd button.go{background:#F7F635;color:#000}#to-upd button.go:hover{background:#fff}'
     + '#to-upd button.x{color:rgba(255,255,255,.75)}#to-upd button.x:hover{background:rgba(255,255,255,.12);color:#fff}'
     + '#to-upd button:focus-visible{outline:2px solid #F7F635;outline-offset:2px}'
+    // DEV-Bereich: Knopf auf der Startseite
+    + '#to-dev{all:unset;box-sizing:border-box;position:fixed;left:20px;bottom:18px;z-index:40;display:flex;align-items:center;gap:9px;height:38px;padding:0 14px 0 6px;border:1.5px solid #6E7180;border-radius:10px;'
+    + 'background:#000;color:#fff;font:600 13px/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}'
+    + '#to-dev b{background:#F7F635;color:#000;font-weight:900;letter-spacing:.06em;border-radius:6px;padding:6px 8px}'
+    + '#to-dev:hover{border-color:#F7F635}#to-dev:focus-visible{outline:2px solid #F7F635;outline-offset:2px}'
     + '@media print{#to-bar,#to-tip,#to-upd{display:none!important}}'
     // Hinweise der Webseite, die im Programm nicht stimmen, ausblenden
     + '.nodata{display:none!important}'
@@ -130,6 +136,12 @@
     });
     bar.appendChild(tools);
     document.body.appendChild(bar);
+    if (isStart && b.ui) {
+      var dev = document.createElement('button'); dev.type = 'button'; dev.id = 'to-dev';
+      dev.innerHTML = '<b>DEV</b>Kalkulationen bearbeiten';
+      dev.addEventListener('click', function () { b.ui.action('dev'); });
+      document.body.appendChild(dev);
+    }
     // Punkt am Update-Symbol, wenn eine neue Version bereitliegt
     function showUpdate(st) {
       if (!updBtn) return;

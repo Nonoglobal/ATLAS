@@ -44,6 +44,10 @@ Unter *Settings → Secrets and variables → Actions* des Repos zwei Secrets an
   (`schluessel.dpapi`) ist mit Windows-DPAPI an das Windows-Benutzerkonto gebunden; alle TransOil-Nutzer
   an diesem PC sehen dieselben Daten. Daten aus Version 1.x (`tresor\`) werden beim ersten Anmelden übernommen.
   Das Sicherungs-Symbol oben rechts kopiert beides in einen Ordner nach Wahl.
+- **DEV-Bereich**: Knopf „DEV“ auf der Startseite. Nur der Nutzer aus `config.js` (`dev.user`) kommt mit seinem
+  TransOil-Passwort hinein. Dort stehen alle Fixwerte und Formeln der Kalkulationen in Tabellen wie in Excel.
+  Gespeicherte Änderungen gelten auf allen PCs, jede Rechnung lässt sich auf die Anfangswerte zurücksetzen.
+  Auf der Webseite gibt es den DEV-Bereich nicht, dort gelten immer die Anfangswerte.
 
 ## Technik
 
@@ -58,6 +62,13 @@ Unter *Settings → Secrets and variables → Actions* des Repos zwei Secrets an
 - Windows Hello über `passport-desktop` (Schlüssel im TPM), pro PC für einen Nutzer.
 - Neues Notfall-Passwort festlegen: `node scripts/notfall-schluessel.js`, Ergebnis in `config.js` eintragen.
   Bestehende Konten übernehmen es bei der nächsten Anmeldung.
+- Kalkulationen: Alle Anfangswerte und Formeln stehen in `kalk.js` im Hauptordner (eine Tabelle je Rechnung), die Seiten
+  rechnen nur noch damit. Formeln zerlegt und rechnet `kalk.js` selbst, es wird kein `eval` benutzt.
+- DEV-Bereich: `lib/dev.js` (Zugang, Ablage) und `ui/dev.*` (Tabelle). Gespeichert werden nur die Abweichungen von den
+  Anfangswerten, in `logins/kalkulation.enc`: `{"v":1,"box":…}`, `box` aus `seal()` in `lib/vault.js` mit dem Schlüssel der
+  Login-Datei und dem Zusatz `transoil:kalkulation`. Jeder PC holt sich den Stand beim Anmelden und alle 5 Minuten.
+- Neue Rechnung aufnehmen: in `kalk.js` eine weitere `sheet({…})` in `SHEETS` eintragen und in der Seite mit
+  `TransoilKalk.calc(…)` rechnen. Die Tabelle im DEV-Bereich entsteht daraus von selbst.
 
 ## Entwickeln
 
@@ -65,7 +76,8 @@ Unter *Settings → Secrets and variables → Actions* des Repos zwei Secrets an
 cd desktop
 npm install
 npm start          # Programm starten
-npm test           # Tests der Verschlüsselung
+npm test           # Tests der Verschlüsselung, Logins, Updates und Rechnungen
+npm run e2e        # das echte Programm durchklicken
 npm run dist:win   # Installer bauen (unter Windows)
 ```
 
