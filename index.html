@@ -272,7 +272,6 @@ body.enter .tile .ico{animation:inIco .8s cubic-bezier(.3,1.4,.5,1) both;animati
 @keyframes inIco{from{transform:scale(.6) rotate(-12deg)}to{transform:none}}
 /* Desktop: Lager und Portale nebeneinander in einer Reihe */
 @media (min-width:980px){
-  .app{grid-template-columns:repeat(4,minmax(0,1fr))!important}
   .app .lbl.l-lager{grid-column:1;grid-row:3}.app .lbl.l-portal{grid-column:2;grid-row:3}
   .app .tile.t-lager{grid-column:1;grid-row:4}.app .tile.t-thg{grid-column:2;grid-row:4}
 }
@@ -290,7 +289,6 @@ body.enter .tile .ico{animation:inIco .8s cubic-bezier(.3,1.4,.5,1) both;animati
 .tile.photo .soonb{position:absolute;top:12px;right:12px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:3px 9px;backdrop-filter:blur(4px)}
 .tile.photo.soon small{display:none}
 .p-diesel{background-image:url(bilder/diesel.jpg);background-position:22% 55%!important}
-.p-benzin{background-image:url(bilder/diesel.jpg);background-size:150%!important;background-position:100% 45%!important}
 .p-heizoel{background-image:url(bilder/heizoel.jpg);background-position:62% 40%!important}
 .p-bitumen{background-image:url(bilder/bitumen.jpg);background-position:40% 55%!important}
 .p-lager{background-image:url(bilder/lkw-m.jpg);background-position:50% 55%!important}
@@ -316,15 +314,6 @@ body.enter .tile .ico{animation:inIco .8s cubic-bezier(.3,1.4,.5,1) both;animati
 #karte .k-name{fill:#fff;font:700 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.02em;paint-order:stroke;stroke:#000;stroke-width:3px}
 @keyframes kPing{from{transform:scale(.35);opacity:.9}to{transform:scale(1.6);opacity:0}}
 
-/* Handy: sechs Kacheln passen ohne Scrollen, Text je Kachel in einer Zeile */
-@media (max-width:979px){
-  body.deckL .hero{height:clamp(96px,19dvh,300px)}
-  body.deckL .app{width:100%;gap:clamp(5px,1dvh,12px)}
-  body.deckL .tile{flex:0 0 auto;padding:clamp(6px,1.2dvh,14px) 14px}
-  body.deckL .tile .ico{flex:0 0 clamp(36px,5.6dvh,52px);width:auto;height:clamp(36px,5.6dvh,52px)}
-  body.deckL .tile b{font-size:17px;line-height:1.3}
-  body.deckL .tile small{font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-}
 html,body{background:#000}
 body{position:relative;min-height:100%}
 .hero{position:relative;z-index:1}
@@ -346,12 +335,6 @@ footer .sec{color:#9DA2B3}
     <span class="pic p-diesel" aria-hidden="true"></span>
     <span class="ico"><i></i></span>
     <span class="txt"><b>Diesel Kalkulation</b><small>Angebotspreis, Gesamtpreis und Gewinn berechnen</small></span>
-    <span class="arrow">›</span>
-  </a>
-  <a class="tile photo" href="benzin.html">
-    <span class="pic p-benzin" aria-hidden="true"></span>
-    <span class="ico"><i></i></span>
-    <span class="txt"><b>Benzin Kalkulation</b><small>Angebotspreis für E10 und E5 berechnen</small></span>
     <span class="arrow">›</span>
   </a>
   <a class="tile photo" href="heizoel.html">

@@ -129,7 +129,7 @@
   const tdAt = (r, c) => { const tr = $('grid').querySelector('tbody').rows[r]; return tr && tr.cells[c + 3]; };
 
   function drawTabs() {
-    $('tabs').replaceChildren(...K.SHEETS.map((s) => {
+    $('tabs').replaceChildren(...K.SHEETS.filter((s) => !s.pause).map((s) => {
       const b = el('button', (s === sh ? 'on' : '') + (over.sheets[s.id] ? ' mod' : ''), s.name);
       b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(s === sh));
       b.addEventListener('click', () => { if (!commit()) return; go(s); $('grid').focus(); });

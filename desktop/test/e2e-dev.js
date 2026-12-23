@@ -175,7 +175,7 @@ function check(name, ok, info) {
   // Alle Rechnungen öffnen, dann Diesel auf Anfangswerte
   await m.goto('app://transoil/index.html'); await sleep(500); await m.click('#to-dev');
   d = await waitWin(app, /dev\.html/); await d.waitForSelector('#u'); await login('Gustl', PW);
-  for (const [i, s] of (await d.evaluate(() => TransoilKalk.SHEETS.map((x) => [x.id, x.rows.length]))).entries()) {
+  for (const [i, s] of (await d.evaluate(() => TransoilKalk.SHEETS.filter((x) => !x.pause).map((x) => [x.id, x.rows.length]))).entries()) {
     await d.click('#tabs button >> nth=' + i);
     check('Tabelle ' + s[0], await d.locator('#grid tbody tr').count() === s[1] && await d.locator('td.err').count() === 0);
     await shot(d, 'dev-tab-' + s[0] + '.png');

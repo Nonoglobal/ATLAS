@@ -182,5 +182,13 @@
       "Das THG-Ziel wechselt mit dem Jahr, ab 1.1.2027 von 8 auf 9 %. Das betrifft nur Gunvor B7 ADV.",
       "Die Werte stehen im DEV-Bereich in der Tabelle Diesel und lassen sich dort ändern."
     ]
+  },
+  {
+    "nr": 19,
+    "datum": "2026-12-23",
+    "titel": "Benzin Kalkulation vorerst ausgeblendet",
+    "punkte": [
+      "Die Benzin Kalkulation ist vorübergehend nicht verfügbar. Kachel, Strg+5 und die Tabelle im DEV-Bereich sind ausgeblendet."
+    ]
   }
 ]
