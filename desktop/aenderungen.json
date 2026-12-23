@@ -233,5 +233,16 @@
       "Alle offenen Lager-Fenster zeigen immer denselben Stand. Eine Buchung in einem Fenster ist sofort in den anderen sichtbar.",
       "Schließt du das Hauptfenster, beendet sich TransOil mit allen Fenstern."
     ]
+  },
+  {
+    "nr": 24,
+    "datum": "2026-12-23",
+    "titel": "Startseite: neue Karte mit sechs Ländern",
+    "punkte": [
+      "Die Karte zeigt jetzt das ganze Liefergebiet wie auf der Trans-Oil Webseite: Österreich, Slowenien, Kroatien, Serbien, Bosnien und Herzegowina und Montenegro, dazu Fürnitz und Zagreb.",
+      "Links stehen die Länder als große Buchstaben. Fährst du mit der Maus darauf, füllt sich der Buchstabe von unten nach oben und das Land poppt auf der Karte auf. Am Handy einfach antippen.",
+      "Die Autobahnen folgen jetzt dem echten Verlauf. Die LKWs fahren weiter darauf und biegen an Kreuzungen ab.",
+      "Die Kacheln sind etwas zusammengerückt, damit die Karte rechts frei zu sehen ist."
+    ]
   }
 ]
