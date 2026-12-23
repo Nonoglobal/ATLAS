@@ -233,5 +233,16 @@
       "Alle offenen Lager-Fenster zeigen immer denselben Stand. Eine Buchung in einem Fenster ist sofort in den anderen sichtbar.",
       "Schließt du das Hauptfenster, beendet sich TransOil mit allen Fenstern."
     ]
+  },
+  {
+    "nr": 25,
+    "datum": "2026-12-23",
+    "titel": "Tägliche Sicherung entfernt",
+    "punkte": [
+      "Die tägliche Sicherung ist weg, und TransOil fragt auch nicht mehr danach. Die Daten bleiben wie bisher verschlüsselt auf diesem PC.",
+      "Im Heizöl-Lager kannst du unter „Einstellungen & Daten“ mit „Sicherung herunterladen“ weiter selbst eine Kopie speichern.",
+      "Schon angelegte Sicherungsdateien werden nicht gelöscht. TransOil kann sie aber nicht mehr einspielen.",
+      "Notfall- und Genehmigungspasswort änderst du jetzt mit dem Schild-Symbol oben rechts."
+    ]
   }
 ]

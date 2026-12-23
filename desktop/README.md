@@ -53,7 +53,7 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
 - **Passwort vergessen**: Nutzername + Notfall-Passwort + neues Passwort.
 - **Automatische Sperre**: nach 10 Minuten ohne Maus und Tastatur, beim Sperren von Windows und im Ruhezustand. Die
   Fenster werden versteckt und kommen nach der Anmeldung unverändert zurück. Strg+L meldet ganz ab.
-- **Sicherheit** (Symbol oben rechts): tägliche Sicherung, Notfall- und Genehmigungspasswort ändern, Sicherung einspielen.
+- **Sicherheit** (Symbol oben rechts): Notfall- und Genehmigungspasswort ändern.
 - **Liefernotiz drucken**: Im Heizöl-Lager oben rechts das Drucker-Symbol. Liefertag wählen: alle
   Vorbestellungen dieses Tages untereinander (Kunde/Referenz, Liter, Verkaufspreis pro Liter inkl. USt wie dem
   Kunden gesagt, Häkchen-Kästchen), unten die Gesamtliter. Keine Rechnung, nur eine Notiz. Drucken oder als PDF.
@@ -74,9 +74,8 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
 - **Neuer Nutzer an einem PC mit Daten**: einmal freischalten, mit dem Notfall-Passwort oder dem Login einer Person, die
   dort schon arbeitet. Meldet sich diese Person vorher selbst an, passiert es automatisch.
 - **Sind alle Passwörter und das Notfall-Passwort verloren, sind die Daten nicht wiederherstellbar.**
-- **Sicherung** (`lib/backup.js`): täglich eine Datei `TransOil-Sicherung-<PC>-<Datum>.transoil` im gewählten Ordner und in
-  `%APPDATA%\TransOil\sicherungen`, je 30 Stück. Geht auf jedem PC mit dem Sicherungs- oder Notfall-Passwort auf.
-  „Sicherung exportieren“ im Heizöl-Lager ist dagegen eine **unverschlüsselte** Datei.
+- **Keine automatische Sicherung**: Die Daten liegen nur auf dem jeweiligen PC. Geht er kaputt, sind sie weg, außer jemand
+  hat im Heizöl-Lager unter „Einstellungen & Daten“ eine Sicherung heruntergeladen. Diese Datei ist **unverschlüsselt**.
 - **Updates** (`lib/signing.js`): Ed25519-Unterschrift über Version, Größe und Prüfsumme.
 
 Grenzen: Der Zugang zum Speicher-Repo lässt sich aus der EXE auslesen. Damit kann jemand die Login-Datei lesen

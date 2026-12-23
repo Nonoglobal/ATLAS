@@ -7,7 +7,6 @@ const os = require('os');
 const path = require('path');
 const { DataVault } = require('../lib/datavault');
 const keys = require('../lib/keys');
-const backup = require('../lib/backup');
 const { seal } = require('../lib/vault');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-daten-'));
@@ -79,24 +78,4 @@ test('Schlüsselbund fehlt ganz: niemals still leer anfangen', () => {
   v.open(a, access(rec, a)); v.set('x', '1'); v.lock();
   for (const f of fs.readdirSync(dir)) if (f.startsWith('schluessel2')) fs.unlinkSync(path.join(dir, f));
   assert.throws(() => v.open(a, access(rec, a)), (e) => e.code === 'broken');
-});
-
-test('Sicherung: auf jedem PC mit Sicherungs- oder Notfall-Passwort, höchstens 30 Dateien', async () => {
-  const dir = tmp();
-  const recPriv = await keys.recoveryPrivate('Notfall-Test-123');
-  const cfg = await backup.createConfig('Sicherung-Test-1', dir);
-  const probe = backup.write(dir, cfg, { lager: 'KLARTEXT' }, keys.publicOf(recPriv));
-  const prefix = path.basename(probe).slice(0, -(10 + backup.EXT.length));
-  for (let i = 0; i < 40; i++) fs.writeFileSync(path.join(dir, prefix + '2020-01-' + String(i + 10) + backup.EXT), 'x');
-  fs.writeFileSync(path.join(dir, 'Urlaub.jpg'), 'x');
-  const file = backup.write(dir, cfg, { lager: 'KLARTEXT' }, keys.publicOf(recPriv));
-  assert.strictEqual(fs.readdirSync(dir).filter((f) => f.endsWith(backup.EXT)).length, backup.KEEP);
-  assert.ok(fs.existsSync(path.join(dir, 'Urlaub.jpg')) && fs.existsSync(file));
-  const text = fs.readFileSync(file, 'utf8');
-  assert.ok(!text.includes('KLARTEXT') && !text.includes(cfg.key));
-  assert.deepStrictEqual((await backup.read(text, 'Sicherung-Test-1')).data, { lager: 'KLARTEXT' });
-  assert.deepStrictEqual((await backup.read(text, 'Notfall-Test-123')).data, { lager: 'KLARTEXT' });
-  await assert.rejects(backup.read(text, 'falsch'), /passt nicht/);
-  await assert.rejects(backup.read('{}', 'x'), /keine TransOil-Sicherung/);
-  assert.throws(() => backup.write(path.join(dir, 'weg'), cfg, {}, null), /nicht erreichbar/);
 });

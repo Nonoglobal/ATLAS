@@ -57,7 +57,7 @@ class DataVault {
     this.ring = null;
     this.dek = null;
     this.data = null;   // Daten der Seiten (wie localStorage)
-    this.intern = null; // Einstellungen des Programms, für die Seiten nicht sichtbar (z. B. Sicherung)
+    this.intern = null; // Einstellungen des Programms, für die Seiten nicht sichtbar
     this.saveTimer = null;
     this.onError = null; // wird aufgerufen, wenn Speichern scheitert
   }
@@ -214,7 +214,7 @@ class DataVault {
     }
   }
 
-  /** Nicht lesbaren Bestand zur Seite legen (nicht löschen), damit eine Sicherung eingespielt werden kann. */
+  /** Nicht lesbaren Bestand zur Seite legen (nicht löschen), damit neu angefangen werden kann. */
   setAside() {
     this.lock();
     const target = this.dir + '-defekt-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -239,13 +239,6 @@ class DataVault {
   importAll(obj) {
     if (!this.data) return;
     for (const [k, v] of Object.entries(obj || {})) if (!(k in this.data)) this.data[k] = String(v);
-    this.flush();
-  }
-
-  /** Ersetzt alle Daten durch eine Sicherung. */
-  replaceAll(obj) {
-    if (!this.data) throw new Error('Gesperrt.');
-    this.data = Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, String(v)]));
     this.flush();
   }
 

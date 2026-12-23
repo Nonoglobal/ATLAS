@@ -42,7 +42,7 @@ function check(name, ok, info) {
   const placeFile = path.join(ud, 'fenster.json');
   const env = { ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: KEY, TRANSOIL_LOGIN_API: api, TRANSOIL_UPDATE_CHANNEL: 'desktop-test' };
   delete env.ELECTRON_RUN_AS_NODE;
-  // „Was ist neu“ und die Erinnerung an die Sicherung gehören nicht zu diesem Test
+  // „Was ist neu“ gehört nicht zu diesem Test
   fs.mkdirSync(path.join(ud, 'daten'), { recursive: true });
   fs.writeFileSync(path.join(ud, 'daten', 'neuigkeiten.json'), JSON.stringify({ nr: 1e6 }));
 
