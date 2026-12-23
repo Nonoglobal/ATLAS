@@ -410,6 +410,7 @@
     else if (e.key.length === 1 && !e.altKey) { e.preventDefault(); startEdit(e.key); }
   });
   document.addEventListener('keydown', (e) => {
+    if ($('fx') || $('shred')) return;
     if (!$('dlg').hidden) { if (e.key === 'Escape' && !busy) closeDlg(); return; }
     if ($('app').hidden || !(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
@@ -496,15 +497,16 @@
     }
     const t = el('table'), list = changes();
     for (const c of list) { const tr = el('tr'); tr.append(el('td', '', c.where), el('td', '', c.name), el('td', 'v', c.from), el('td', 'n', c.to)); t.append(tr); }
-    openDlg(list.length === 1 ? '1 Änderung übernehmen?' : list.length + ' Änderungen übernehmen?', [el('p', '', 'Gilt danach für alle Nutzer auf allen PCs. Andere PCs holen sich die Werte spätestens nach 5 Minuten.'), t],
+    openDlg(list.length === 1 ? '1 Änderung übernehmen?' : list.length + ' Änderungen übernehmen?', [el('p', '', 'Gilt danach für alle Nutzer auf allen PCs. Offene Programme auf anderen PCs folgen in etwa 30 Sekunden.'), t],
       [['Zurück', '', closeDlg], ['Speichern und übernehmen', 'main', doSave]]);
   }
   async function doSave() {
     if (busy) return;
+    const list = changes();
     busy = true; $('da').querySelectorAll('button').forEach((b) => { b.disabled = true; }); $('da').lastChild.textContent = 'Wird gespeichert …';
     const r = await api.save(norm(), rev).catch((e) => ({ ok: false, error: e.message }));
     busy = false;
-    if (r.ok) { take(r.doc); undo = []; redo = []; closeDlg(); draw(); say('Gespeichert und übernommen'); return; }
+    if (r.ok) { take(r.doc); undo = []; redo = []; closeDlg(); draw(); say('Gespeichert und übernommen'); await window.transoilSaved(list); $('grid').focus(); return; }
     const acts = [['Zurück', '', closeDlg]];
     if (r.code === 'conflict') acts.push(['Neuen Stand laden', 'main', async () => { await api.draft(''); const x = await openEditor(); closeDlg(); if (!x.ok) say(x.error, true); }]);
     openDlg('Nicht gespeichert', [el('p', '', r.error), el('p', '', r.code === 'conflict' ? 'Beim Laden des neuen Stands gehen deine offenen Änderungen verloren.' : 'Deine Änderungen sind noch da. Bitte versuch es noch einmal.')], acts);

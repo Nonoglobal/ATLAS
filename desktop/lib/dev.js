@@ -41,11 +41,13 @@ class KalkStore {
 }
 
 function setupDev(o) {
+  const { app } = require('electron');
   const K = require(o.kalkFile);
   const URL_ = o.origin + '/__app/dev.html';
   const isUrl = (url) => typeof url === 'string' && url.split(/[?#]/)[0] === URL_;
   const kalk = () => new KalkStore(o.getStore(), o.config.dev.path, K);
-  let win = null, who = null, draft = '', failed = 0, timer = null;
+  let win = null, who = null, draft = '', failed = 0, timer = null, quitting = false;
+  app.on('before-quit', () => { quitting = true; });
 
   const local = () => { try { return JSON.parse(o.getData().getAll()[K.STORE_KEY] || 'null'); } catch (e) { return null; } };
 
@@ -59,16 +61,36 @@ function setupDev(o) {
     return true;
   }
 
-  async function sync() {
+  // Abgleich mit dem gemeinsamen Speicher: alle paar Sekunden und sobald ein Programmfenster nach vorne kommt.
+  // Klappt es nicht (z. B. kein Internet), werden die Abstände größer.
+  let busy = false, last = 0, fails = 0;
+  const every = Math.max(10, Number(o.config.dev.syncSeconds) || 30) * 1000;
+  async function sync(gap) {
     const s = o.getStore();
-    if (!o.ready() || !s || !s.configured()) return;
-    const { doc } = await kalk().load();
-    if (o.ready()) apply(doc);
+    if (busy || !o.ready() || !s || !s.configured() || Date.now() - last < (fails ? Math.min(every * (2 ** fails - 1), 10 * 60 * 1000) : gap)) return;
+    busy = true; last = Date.now();
+    try {
+      const { doc } = await kalk().load();
+      fails = 0;
+      if (o.ready()) apply(doc);
+    } catch (e) { fails++; } finally { busy = false; }
   }
 
   function start() {
-    sync().catch(() => {});
-    if (!timer) timer = setInterval(() => { sync().catch(() => {}); }, Math.max(1, Number(o.config.dev.syncMinutes) || 5) * 60 * 1000);
+    last = 0; fails = 0;
+    sync(0);
+    if (timer) return;
+    timer = setInterval(() => sync(5000), every);
+    app.on('browser-window-focus', () => sync(5000));
+  }
+
+  /** Bild des Fensters durch den Schredder schicken (ui/dev.js), höchstens 4 Sekunden */
+  function shred(w) {
+    const run = async () => {
+      const img = await w.webContents.capturePage();
+      await w.webContents.executeJavaScript('window.transoilShred(' + JSON.stringify('data:image/jpeg;base64,' + img.toJPEG(88).toString('base64')) + ')');
+    };
+    return Promise.race([run(), new Promise((r) => setTimeout(r, 4000))]);
   }
 
   function openWindow() {
@@ -83,13 +105,21 @@ function setupDev(o) {
     o.shortcuts(w);
     w.loadURL(URL_);
     w.once('ready-to-show', () => w.show());
+    let shredded = false;
     w.on('close', (e) => {
-      if (!draft) return;
-      const c = o.dialog.showMessageBoxSync(w, {
-        type: 'question', buttons: ['Änderungen verwerfen', 'Zurück'], defaultId: 1, cancelId: 1, noLink: true,
-        title: 'TransOil', message: 'Die Änderungen sind noch nicht gespeichert.', detail: 'Beim Schließen gehen sie verloren.',
-      });
-      if (c === 0) draft = ''; else e.preventDefault();
+      if (draft) {
+        const c = o.dialog.showMessageBoxSync(w, {
+          type: 'question', buttons: ['Änderungen verwerfen', 'Zurück'], defaultId: 1, cancelId: 1, noLink: true,
+          title: 'TransOil', message: 'Die Änderungen sind noch nicht gespeichert.', detail: 'Beim Schließen gehen sie verloren.',
+        });
+        if (c !== 0) { e.preventDefault(); quitting = false; return; }
+        draft = '';
+      }
+      // Beim Beenden des Programms oder vor der Anmeldung sofort schließen, sonst erst durch den Schredder
+      if (shredded || quitting || !who || !w.isVisible() || w.isMinimized()) return;
+      e.preventDefault();
+      shredded = true; who = null;
+      shred(w).catch(() => {}).then(() => { if (!w.isDestroyed()) w.destroy(); });
     });
     w.on('closed', () => { if (win === w) { win = null; who = null; } });
   }

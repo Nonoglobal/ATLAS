@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AZp6cO3wbKee3vEbD3UFGAjla86ml7D0NMLKR2Ma4TY='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4QKONs8P1WikyAsePuaUKl51zp52GkEqMcihgF/D5mc='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -630,6 +630,8 @@ $('pB').addEventListener('change',()=>{par.b=$('pB').value;saveX();drawPar();});
 $('xhead').addEventListener('click',()=>{const b=$('xbox');b.classList.toggle('open');$('xhead').setAttribute('aria-expanded',b.classList.contains('open'));if(b.classList.contains('open'))drawExtras();});
 function drawExtras(){drawComp();drawProfit();drawCmp();drawPar();}
 buildCmpIn();buildParSel();drawExtras();
+// Neue Werte aus dem DEV-Bereich: Vorgaben neu setzen, Eingaben bleiben
+K.onUpdate(()=>{hideResult();render();});
 render();
 loader(3200,0);
 
