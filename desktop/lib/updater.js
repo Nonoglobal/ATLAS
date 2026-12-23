@@ -1,10 +1,11 @@
 'use strict';
-// Programm-Updates: neue Versionen liegen als private Release-Entwürfe im Repo (nur mit dem
-// eingebauten Zugang sichtbar). Das Programm sucht dort die neueste TransOil-Setup-x.y.z.exe,
-// lädt sie herunter, prüft die Prüfsumme und installiert sie still über die bestehende Version.
+// Programm-Updates: neue Versionen liegen im privaten Speicher-Repo (nur mit dem eingebauten Zugang
+// sichtbar). Neben jeder TransOil-Setup-x.y.z.exe liegt TransOil-Setup-x.y.z.exe.sig mit Version, Größe,
+// Prüfsumme und digitaler Unterschrift. Ohne gültige Unterschrift wird nichts angeboten oder installiert.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { verify } = require('./signing');
 
 const ASSET_RE = /^TransOil-Setup-(\d+)\.(\d+)\.(\d+)\.exe$/;
 
@@ -31,6 +32,7 @@ class Updater {
    * @param {string[]} o.channels  Release-Tags, in denen gesucht wird
    * @param {string} o.current     installierte Version
    * @param {string} o.dir         Ordner für den Download
+   * @param {string} o.publicKey   öffentlicher Schlüssel für die Unterschrift
    * @param {Function} o.fetch
    * @param {Function} [o.locate]  (url, headers) => Ziel einer Weiterleitung oder null
    */
@@ -39,7 +41,7 @@ class Updater {
     this.channels = [...new Set((o.channels || []).filter(Boolean))];
   }
 
-  configured() { return !!(this.token && this.owner && this.repo && this.channels.length); }
+  configured() { return !!(this.token && this.owner && this.repo && this.publicKey && this.channels.length); }
 
   headers(extra) {
     return { Authorization: 'Bearer ' + this.token, 'X-GitHub-Api-Version': '2022-11-28', ...extra };
@@ -65,42 +67,53 @@ class Updater {
   async check() {
     if (!this.configured()) throw new UpdateError('Updates sind in dieser Version nicht eingerichtet.', 'config');
     const list = await this.api('/releases?per_page=50');
-    let best = null;
+    const found = [];
     for (const rel of Array.isArray(list) ? list : []) {
       if (!rel || !this.channels.includes(rel.tag_name)) continue;
-      for (const a of rel.assets || []) {
-        const m = ASSET_RE.exec(a && a.name);
-        if (!m || a.state === 'starter' || !(a.size > 0)) continue;
+      const assets = (rel.assets || []).filter((a) => a && a.state !== 'starter' && a.size > 0);
+      for (const a of assets) {
+        const m = ASSET_RE.exec(a.name);
+        const sig = assets.find((x) => x.name === a.name + '.sig');
+        if (!m || !sig || sig.size > 4096) continue;
         const version = m[1] + '.' + m[2] + '.' + m[3];
-        if (!best || compareVersions(version, best.version) > 0) {
-          best = {
-            version, id: a.id, name: a.name, size: a.size, date: a.updated_at || a.created_at || null,
-            digest: typeof a.digest === 'string' ? a.digest : null,
-          };
+        if (compareVersions(version, this.current) > 0) {
+          found.push({ version, id: a.id, sigId: sig.id, name: a.name, size: a.size, date: a.updated_at || a.created_at || null });
         }
       }
     }
-    const latest = best && compareVersions(best.version, this.current) > 0 ? best : null;
-    return { current: this.current, latest };
+    found.sort((x, y) => compareVersions(y.version, x.version));
+    // Die neueste Version mit gültiger Unterschrift; gefälschte oder kaputte Einträge überspringen
+    for (const f of found.slice(0, 5)) {
+      let s = null;
+      try { s = JSON.parse(await (await this.asset(f.sigId)).text()); } catch (e) { if (e.code === 'offline') throw e; }
+      if (s && s.version === f.version && s.size === f.size && verify(this.publicKey, s)) return { current: this.current, latest: { ...f, sha256: s.sha256 } };
+    }
+    return { current: this.current, latest: null };
   }
 
-  /** Lädt die Setup-Datei, prüft Größe und Prüfsumme. onProgress(bytes, total) */
-  async download(info, onProgress) {
-    if (!info || !ASSET_RE.test(info.name) || !Number.isFinite(info.id)) throw new UpdateError('Ungültiges Update.', 'input');
-    fs.mkdirSync(this.dir, { recursive: true });
-    const target = path.join(this.dir, info.name);
-    const part = target + '.teil';
-    const url = this.repoUrl('/releases/assets/' + info.id);
-    let res;
+  /** Holt eine Datei aus einem Release. GitHub leitet zum Download-Server weiter; der bekommt den Zugang nicht mit. */
+  async asset(id) {
+    const url = this.repoUrl('/releases/assets/' + id);
     const hdrs = this.headers({ Accept: 'application/octet-stream' });
+    let res;
     try {
-      // GitHub leitet zum eigentlichen Download-Server weiter. Der bekommt den Zugang nicht mit.
       const loc = this.locate ? await this.locate(url, hdrs) : null;
       res = loc ? await this.fetch(loc, { redirect: 'follow' }) : await this.fetch(url, { headers: hdrs, redirect: 'follow' });
     } catch (e) {
       throw new UpdateError('Download fehlgeschlagen. Bitte Internetverbindung prüfen.', 'offline');
     }
-    if (!res.ok || !res.body) throw new UpdateError('Download fehlgeschlagen (Fehler ' + res.status + ').', 'http');
+    if (!res.ok) throw new UpdateError('Download fehlgeschlagen (Fehler ' + res.status + ').', 'http');
+    return res;
+  }
+
+  /** Lädt die Setup-Datei, prüft Größe und Prüfsumme. onProgress(bytes, total) */
+  async download(info, onProgress) {
+    if (!info || !ASSET_RE.test(info.name) || !Number.isFinite(info.id) || !/^[0-9a-f]{64}$/.test(info.sha256)) throw new UpdateError('Ungültiges Update.', 'input');
+    fs.mkdirSync(this.dir, { recursive: true });
+    const target = path.join(this.dir, info.name);
+    const part = target + '.teil';
+    const res = await this.asset(info.id);
+    if (!res.body) throw new UpdateError('Download fehlgeschlagen.', 'http');
 
     const hash = crypto.createHash('sha256');
     const fd = fs.openSync(part, 'w');
@@ -122,8 +135,8 @@ class Updater {
       throw new UpdateError('Download abgebrochen. Bitte nochmal versuchen.', 'offline');
     }
     fs.closeSync(fd);
-    const sum = 'sha256:' + hash.digest('hex');
-    if (got !== info.size || (info.digest && info.digest.toLowerCase() !== sum)) {
+    const sum = hash.digest('hex');
+    if (got !== info.size || sum !== info.sha256) {
       try { fs.unlinkSync(part); } catch (x) { /* egal */ }
       throw new UpdateError('Die heruntergeladene Datei ist beschädigt. Bitte nochmal versuchen.', 'data');
     }
