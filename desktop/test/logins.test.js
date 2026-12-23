@@ -3,8 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('crypto');
 const { LoginStore, offlineLogin } = require('../lib/logins');
-const { seal, open, scrypt, fallbackPublicKey, b64 } = require('../lib/vault');
-const { move } = require('../scripts/umzug');
+const { seal, scrypt, fallbackPublicKey, b64 } = require('../lib/vault');
 const { fakeGitHub } = require('./fake-github');
 
 const REC = 'Test-Notfall-Passwort-1';
@@ -104,17 +103,4 @@ test('Gleichzeitige Änderung wird nachgeladen', async () => {
   await store.addUser('a1', 'A Eins', 'Passwort12345');
   await Promise.all([store.addUser('b2', 'B Zwei', 'Passwort12345'), store.addUser('c3', 'C Drei', 'Passwort12345')]);
   assert.deepStrictEqual((await store.load()).users.map((u) => u.key).sort(), ['a1', 'b2', 'c3']);
-});
-
-test('Umzug: neu verschlüsselt, zweiter Lauf überschreibt nichts', async () => {
-  const from = setup(), to = setup();
-  await oldFile(from.gh, from.store.fileKey, 'Luka', 'Alt12345');
-  from.gh.files.set('logins/kalkulation.enc', { sha: 'k', content: Buffer.from(JSON.stringify({ v: 1, box: seal(from.store.fileKey, Buffer.from('{"werte":{"a":1}}'), 'transoil:kalkulation') })) });
-  await move(from.store, to.store, () => {});
-  await to.store.login('luka', 'Alt12345');
-  const k = JSON.parse(to.gh.files.get('logins/kalkulation.enc').content);
-  assert.strictEqual(open(to.store.fileKey, k.box, 'transoil:kalkulation').toString(), '{"werte":{"a":1}}');
-  await to.store.changePassword('luka', 'Alt12345', 'NeuesPasswort1');
-  await move(from.store, to.store, () => {});
-  await to.store.login('luka', 'NeuesPasswort1');
 });

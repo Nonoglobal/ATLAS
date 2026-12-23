@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # nur für den Übergangs-Schritt ganz unten
+  contents: read
 
 jobs:
   windows:
@@ -68,16 +68,6 @@ jobs:
           path: ${{ runner.temp }}/e2e-bilder
           if-no-files-found: ignore
           retention-days: 7
-
-      # Einmaliger Umzug der Logins in das private Speicher-Repo (tut nichts, wenn sie dort schon liegen)
-      - name: Logins in den privaten Speicher umziehen
-        if: github.ref == 'refs/heads/main'
-        run: node scripts/umzug.js
-        env:
-          ALT_TOKEN: ${{ github.token }}
-          LOGIN_FILE_KEY: ${{ secrets.LOGIN_FILE_KEY }}
-          TRESOR_TOKEN: ${{ secrets.TRESOR_TOKEN }}
-          TRESOR_KEY: ${{ secrets.TRESOR_KEY }}
 
       # Pull Requests aus fremden Kopien bekommen keine Secrets und bauen darum kein Setup
       - name: Zugang zum Speicher einsetzen (aus den Secrets)
@@ -131,15 +121,3 @@ jobs:
         env:
           TRESOR_TOKEN: ${{ secrets.TRESOR_TOKEN }}
           UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
-
-      # Übergang: Programme bis Version 2.1 suchen Updates noch im alten privaten Entwurf in diesem Repo.
-      # Dieser Schritt und „contents: write“ kommen weg, sobald alle PCs das Sicherheits-Update haben
-      # (siehe desktop/README.md, „Umstieg“).
-      - name: Übergang – Setup auch für alte Programme ablegen
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          test "$(gh release view desktop-update --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = "true"
-          gh release upload desktop-update dist/TransOil-Setup-*.exe --clobber --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}
