@@ -172,5 +172,15 @@
       "Updates werden nur noch mit gültiger digitaler Unterschrift installiert.",
       "Ohne Internet kannst du dich bis zu 14 Tage nach der letzten Anmeldung an diesem PC weiter anmelden."
     ]
+  },
+  {
+    "nr": 18,
+    "datum": "2026-12-23",
+    "titel": "Diesel: neue MÖSt und neues THG-Ziel ab 1. Jänner",
+    "punkte": [
+      "Die MÖSt für B7 und B7 ADV wechselt am 1.1.2027 automatisch von 0,382 auf 0,397 €/l, weil die Spritpreisbremse endet. B0 bleibt bei 0,425 €/l.",
+      "Das THG-Ziel wechselt mit dem Jahr, ab 1.1.2027 von 8 auf 9 %. Das betrifft nur Gunvor B7 ADV.",
+      "Die Werte stehen im DEV-Bereich in der Tabelle Diesel und lassen sich dort ändern."
+    ]
   }
 ]

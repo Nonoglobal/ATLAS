@@ -201,6 +201,8 @@
   const ZUS_NOTE = 'Freie Zeile: Namen und Wert eintragen, der Wert wird mitgerechnet. 0 = aus.';
   const zusatz = (n, unit) => ({ id: 'z' + n, label: 'Eigener Zuschlag ' + n, unit, art: 'zus', v: 0, note: ZUS_NOTE });
 
+  const JAHR = new Date().getFullYear(); // MÖSt und THG-Ziel wechseln mit dem Kalenderjahr
+
   sheet({
     id: 'diesel', name: 'Diesel', page: 'dieselkalkulation.html',
     info: 'Jede Spalte ist ein Angebot (Lieferant und Produkt). Allgemeine Fixwerte stehen weiter unten.',
@@ -218,6 +220,7 @@
       kopf('k_test', 'Testwerte', ['Gunvor B7 ADV', 'Petrol B7', 'Petrol B0', 'San Marco B7', 'Ludoil B7', 'Ludoil B0']),
       { id: 'spot', label: 'Einkaufspreis', unit: '€/l', art: 'ein', v: 0.5, note: 'Kommt in der Kalkulation vom Nutzer. Hier nur zum Ausprobieren.' },
       { id: 'menge', label: 'Menge', unit: 'l', art: 'ein', v: 30000, dec: 0, note: 'Kommt in der Kalkulation vom Nutzer. Hier nur zum Ausprobieren.' },
+      { id: 'p_heute', label: 'Aktuelles Jahr', unit: 'Jahr', art: 'ein', one: 1, v: JAHR, dec: 'jahr', note: 'Kommt vom heutigen Datum. Bestimmt MÖSt, THG-Ziel und Quote §6.' },
       kopf('k_fix', 'Fixwerte je Angebot'),
       { id: 'fame', label: 'FAME-Anteil', unit: 'Anteil', art: 'fix', v: [0.066, 0.0671, 0, 0.069, 0.069, 0], note: 'Biodiesel im Produkt, 0,066 = 6,6 %' },
       { id: 'hvo', label: 'HVO-Anteil', unit: 'Anteil', art: 'fix', v: 0, note: 'Hydriertes Pflanzenöl im Produkt' },
@@ -225,7 +228,7 @@
       { id: 'thgart', label: 'THG-Angabe', unit: 'Text', art: 'fix', v: ['THG %', 'gCO2/MJ', 'gCO2/MJ', 'gCO2/MJ', 'gCO2/MJ', 'gCO2/MJ'], pick: ['THG %', 'gCO2/MJ'], note: 'THG % rechnet mit der THG-Minderung, gCO2/MJ mit den Bio-Emissionen' },
       { id: 'thgmind', label: 'THG-Minderung', unit: 'Anteil', art: 'fix', v: [0.043, 0.0327, 0, 0.032, 0.032, 0], note: 'Gilt nur bei Angabe „THG %“' },
       { id: 'bioem', label: 'Bio-Emissionen', unit: 'gCO2/MJ', art: 'fix', v: [12.15, 29.2, 0, 33.285, 29, 29], dec: 3, note: 'Gilt nur bei Angabe „gCO2/MJ“' },
-      { id: 'moest', label: 'MÖSt', unit: '€/l', art: 'fix', v: ['={$p_moest7.$gunvor_b7adv}', '={$p_moest7.$gunvor_b7adv}', '={$p_moest0.$gunvor_b7adv}', '={$p_moest7.$gunvor_b7adv}', '={$p_moest7.$gunvor_b7adv}', '={$p_moest0.$gunvor_b7adv}'], note: 'Vorgabe im Feld MÖSt. Der Nutzer kann sie in der Kalkulation überschreiben.' },
+      { id: 'moest', label: 'MÖSt', unit: '€/l', art: 'fix', v: ['={$p_moest7a.$gunvor_b7adv}', '={$p_moest7a.$gunvor_b7adv}', '={$p_moest0.$gunvor_b7adv}', '={$p_moest7a.$gunvor_b7adv}', '={$p_moest7a.$gunvor_b7adv}', '={$p_moest0.$gunvor_b7adv}'], note: 'Vorgabe im Feld MÖSt. Der Nutzer kann sie in der Kalkulation überschreiben.' },
       { id: 'marge', label: 'Marge', unit: '€/l', art: 'fix', v: ['={$p_marge7.$gunvor_b7adv}', '={$p_marge7.$gunvor_b7adv}', '={$p_marge0.$gunvor_b7adv}', '={$p_marge7.$gunvor_b7adv}', '={$p_marge7.$gunvor_b7adv}', '={$p_marge0.$gunvor_b7adv}'], note: 'Vorgabe im Feld Marge. Der Nutzer kann sie in der Kalkulation überschreiben.' },
       { id: 'fracht', label: 'Fracht', unit: '€/l', art: 'fix', v: '={$p_fracht.$gunvor_b7adv}', note: 'Aus den allgemeinen Fixwerten' },
       { id: 'pnr', label: 'PNR', unit: '€/l', art: 'fix', v: '={$p_pnr.$gunvor_b7adv}', note: 'Aus den allgemeinen Fixwerten' },
@@ -262,7 +265,9 @@
       { id: 'gesamt', label: 'Gesamtpreis', unit: '€', art: 'calc', v: '={preis.@}*{menge.@}', dec: 2 },
       { id: 'gewinn', label: 'Gewinn', unit: '€', art: 'calc', v: '={marge.@}*{menge.@}', dec: 2 },
       kopf('k_allg', 'Allgemeine Fixwerte', ['für alle Angebote']),
-      { id: 'p_moest7', label: 'MÖSt B7 und B7 ADV', unit: '€/l', art: 'fix', one: 1, v: 0.382 },
+      { id: 'p_moest7', label: 'MÖSt B7 und B7 ADV bis 31.12.2026', unit: '€/l', art: 'fix', one: 1, v: 0.382, note: '39,7 Cent minus 1,5 Cent Spritpreisbremse im Dezember 2026' },
+      { id: 'p_moest727', label: 'MÖSt B7 und B7 ADV ab 1.1.2027', unit: '€/l', art: 'fix', one: 1, v: 0.397, note: '§ 3 Abs 1 Z 4 lit a MinStG: 397 € je 1.000 l, gilt ab 6,6 % Bioanteil' },
+      { id: 'p_moest7a', label: 'MÖSt B7 und B7 ADV aktuell', unit: '€/l', art: 'calc', one: 1, v: '=WENN({p_heute.gunvor_b7adv}<2027;{p_moest7.gunvor_b7adv};{p_moest727.gunvor_b7adv})' },
       { id: 'p_moest0', label: 'MÖSt B0', unit: '€/l', art: 'fix', one: 1, v: 0.425 },
       { id: 'p_marge7', label: 'Marge B7 und B7 ADV', unit: '€/l', art: 'fix', one: 1, v: 0.0174 },
       { id: 'p_marge0', label: 'Marge B0', unit: '€/l', art: 'fix', one: 1, v: 0.0221 },
@@ -274,7 +279,7 @@
       { id: 'p_7', label: 'Bewertung §7', unit: '€/t', art: 'fix', one: 1, v: 120, dec: 2 },
       { id: 'p_gut', label: 'Gutschrift erlaubt', unit: 'ja/nein', art: 'fix', one: 1, v: 'ja', pick: ['ja', 'nein'], note: 'ja: Übererfüllung bei §6 und §7 senkt den Preis' },
       { id: 'p_hvored', label: 'HVO von CO2 befreit', unit: 'Ja/Nein', art: 'fix', one: 1, v: 'Ja', pick: ['Ja', 'Nein'] },
-      { id: 'p_jahr', label: 'Rechenjahr', unit: 'Jahr', art: 'fix', one: 1, v: 2026, dec: 'jahr', note: 'Holt THG-Ziel und Quote §6 aus der Jahrestabelle ganz unten' },
+      { id: 'p_jahr', label: 'Rechenjahr', unit: 'Jahr', art: 'calc', one: 1, v: '=MIN(2030;MAX(2023;{p_heute.gunvor_b7adv}))', dec: 'jahr', note: 'Holt THG-Ziel und Quote §6 aus der Jahrestabelle ganz unten' },
       { id: 'p_ziel', label: 'THG-Ziel im Rechenjahr', unit: 'Anteil', art: 'calc', one: 1, v: '=SVERWEIS({p_jahr.gunvor_b7adv};{j2023.gunvor_b7adv}:{j2030.petrol_b0};2;FALSCH)' },
       { id: 'p_q6', label: 'Quote §6 im Rechenjahr', unit: 'Anteil', art: 'calc', one: 1, v: '=SVERWEIS({p_jahr.gunvor_b7adv};{j2023.gunvor_b7adv}:{j2030.petrol_b0};3;WAHR)' },
       { id: 'p_q5', label: 'Quote §5 Diesel', unit: 'Anteil', art: 'fix', one: 1, v: 0.063 },
@@ -305,7 +310,7 @@
       kopf('k_test', 'Testwerte', B_TITEL),
       { id: 'spot', label: 'Einkaufspreis', unit: '€/l', art: 'ein', v: 0.55, note: 'Kommt in der Kalkulation vom Nutzer. Hier nur zum Ausprobieren.' },
       { id: 'menge', label: 'Menge', unit: 'l', art: 'ein', v: 30000, dec: 0, note: 'Kommt in der Kalkulation vom Nutzer. Hier nur zum Ausprobieren.' },
-      { id: 'p_heute', label: 'Aktuelles Jahr', unit: 'Jahr', art: 'ein', one: 1, v: 2026, dec: 'jahr', note: 'Kommt in der Kalkulation vom heutigen Datum. Bestimmt MÖSt, THG-Ziel und Quote §6.' },
+      { id: 'p_heute', label: 'Aktuelles Jahr', unit: 'Jahr', art: 'ein', one: 1, v: JAHR, dec: 'jahr', note: 'Kommt in der Kalkulation vom heutigen Datum. Bestimmt MÖSt, THG-Ziel und Quote §6.' },
       kopf('k_fix', 'Fixwerte je Angebot'),
       { id: 'eth', label: 'Ethanol-Anteil', unit: 'Anteil', art: 'fix', v: E10E5(0.10, 0.05), note: 'Vorläufig: Höchstanteil der Sorte, 0,10 = 10 %' },
       { id: 'adv', label: 'davon Advanced', unit: 'Anteil', art: 'fix', v: 0, note: 'Fortschrittlicher Biokraftstoff (§6)' },
