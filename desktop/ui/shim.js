@@ -183,7 +183,7 @@
   // Läuft nur beim Wechsel von der Startseite in einen Bereich, je Bereich einmal pro Programmstart.
   var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var willAnimate = false;
-  try { willAnimate = !reduced && !!b.anim && /\/(dieselkalkulation|heizoel|heizoel-lager|thg)\.html$/.test(location.pathname) && b.anim(); } catch (e) {}
+  try { willAnimate = !reduced && !!b.anim && /\/(dieselkalkulation|benzin|heizoel|heizoel-lager|thg)\.html$/.test(location.pathname) && b.anim(); } catch (e) {}
   if (willAnimate) {
     var acss = ''
       + '.to-pre{opacity:0!important;translate:0 18px;scale:.97}'
