@@ -13,6 +13,7 @@ const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
 const { setupDev } = require('./lib/dev');
+const { Fenster, center, atPoint, displayOf, settle } = require('./lib/fenster');
 const { startUpdateRestart, waitForFile, giveUp } = require('./lib/restart');
 
 const ORIGIN = 'app://transoil';
@@ -81,6 +82,9 @@ function start() {
   let noticeSeen = null;    // Version, deren Hinweis schon gezeigt wurde
   let installing = false;
   let mainWin = null;
+  const lagerWins = new Set(); // aus dem Heizöl-Lager herausgezogene Reiter (eigene Fenster)
+  // Wo die Fenster zuletzt waren (nur Koordinaten)
+  const fenster = new Fenster({ file: path.join(app.getPath('userData'), 'fenster.json'), screen });
   let ablageWin = null;
   let locking = false;
   const contentWindows = new Set();
@@ -139,56 +143,75 @@ function start() {
   }
 
   // ---------- Fenster ----------
+  /** Fenster dort öffnen, wo es zuletzt war, sonst mittig auf dem Bildschirm des Programms */
+  function openAt(kind, opts, max = false, bounds = null) {
+    const p = bounds ? { bounds, max } : fenster.place(kind, { width: opts.width, height: opts.height, fixed: opts.resizable === false, near: fenster.displayFor('main') });
+    const win = new BrowserWindow({ ...opts, ...p.bounds, show: false });
+    settle(win, p.bounds);
+    fenster.track(win, kind);
+    win.once('ready-to-show', () => { if (max || p.max) win.maximize(); win.show(); });
+    return win;
+  }
+
+  /** Kleine Fenster (Konto, Update …) gehen auf dem Bildschirm auf, auf dem man gerade arbeitet */
+  function openDialog(opts, from) {
+    const parent = from && !from.isDestroyed() ? from : mainWin;
+    const bounds = center(parent ? screen.getDisplayMatching(parent.getBounds()) : fenster.displayFor('main'), opts.width, opts.height);
+    const win = new BrowserWindow({ ...opts, ...bounds, parent: parent || undefined, modal: !!parent, show: false });
+    settle(win, bounds);
+    win.once('ready-to-show', () => win.show());
+    return win;
+  }
+
   function showLogin() {
     if (loginWin && !loginWin.isDestroyed()) { loginWin.show(); loginWin.focus(); return; }
-    const win = new BrowserWindow({
+    // Auf dem Bildschirm, auf dem das Programm ist bzw. zuletzt war
+    const here = fenster.displayFor('main');
+    const at = fenster.place('login', { width: 480, height: 780, fixed: true, near: here }).bounds;
+    const on = displayOf(at, fenster.displays());
+    const win = openAt('login', {
       width: 480, height: 780, resizable: false, maximizable: false, fullscreenable: false,
-      title: 'TransOil – Anmeldung', icon: ICON, backgroundColor: '#000000', show: false,
+      title: 'TransOil – Anmeldung', icon: ICON, backgroundColor: '#000000',
       ...FRAME, webPreferences: webPrefs(),
-    });
+    }, false, on && on.id === here.id ? at : center(here, 480, 780));
     loginWin = win;
     win.removeMenu();
     guardNavigation(win);
     win.loadURL(ORIGIN + '/__app/login.html');
-    win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
       if (loginWin === win) loginWin = null;
       if ((!mainWin || softLocked) && !locking) app.quit();
     });
   }
 
-  function openKonto(view = 'konto') {
+  function openKonto(view = 'konto', from = null) {
     if (!active()) return;
     if (kontoWin && !kontoWin.isDestroyed()) {
       if (kontoWin.webContents.getURL().endsWith('#' + view)) { kontoWin.focus(); return; }
       kontoWin.destroy();
     }
-    const win = new BrowserWindow({
+    const win = openDialog({
       width: 500, height: 720, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-      parent: mainWin || undefined, modal: !!mainWin, title: 'Konto – TransOil', icon: ICON,
-      backgroundColor: '#000000', show: false, ...FRAME, webPreferences: webPrefs(),
-    });
+      title: 'Konto – TransOil', icon: ICON, backgroundColor: '#000000', ...FRAME, webPreferences: webPrefs(),
+    }, from);
     kontoWin = win;
     win.removeMenu();
     guardNavigation(win);
     win.loadURL(ORIGIN + '/__app/login.html#' + view);
-    win.once('ready-to-show', () => win.show());
     win.on('closed', () => { if (kontoWin === win) kontoWin = null; });
   }
 
-  function openUpdate() {
+  function openUpdate(from = null) {
     if (!active()) return;
     if (updateWin && !updateWin.isDestroyed()) { updateWin.focus(); return; }
-    const win = new BrowserWindow({
+    const win = openDialog({
       width: 500, height: 560, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-      parent: mainWin || undefined, modal: !!mainWin, title: 'Update – TransOil', icon: ICON,
-      backgroundColor: '#000000', show: false, ...FRAME, webPreferences: webPrefs(),
-    });
+      title: 'Update – TransOil', icon: ICON, backgroundColor: '#000000', ...FRAME, webPreferences: webPrefs(),
+    }, from);
     updateWin = win;
     win.removeMenu();
     guardNavigation(win);
     win.loadURL(ORIGIN + '/__app/login.html#update');
-    win.once('ready-to-show', () => win.show());
     win.on('closed', () => { if (updateWin === win) updateWin = null; });
   }
 
@@ -215,16 +238,14 @@ function start() {
   function openNews() {
     if (!active() || !newsToShow.length) return;
     if (newsWin && !newsWin.isDestroyed()) { newsWin.focus(); return; }
-    const win = new BrowserWindow({
+    const win = openDialog({
       width: 520, height: 640, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
-      parent: mainWin || undefined, modal: !!mainWin, title: 'Was ist neu – TransOil', icon: ICON,
-      backgroundColor: '#000000', show: false, ...FRAME, webPreferences: webPrefs(),
+      title: 'Was ist neu – TransOil', icon: ICON, backgroundColor: '#000000', ...FRAME, webPreferences: webPrefs(),
     });
     newsWin = win;
     win.removeMenu();
     guardNavigation(win);
     win.loadURL(ORIGIN + '/__app/login.html#neu');
-    win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
       if (newsWin === win) newsWin = null;
       if (active() && !installing && mainWin && !data.intern.backup) setTimeout(() => openKonto('sicherheit'), 300);
@@ -276,6 +297,7 @@ function start() {
     }
     // Daten sichern und beenden, damit der Installer die Dateien ersetzen kann
     if (data) data.flush();
+    fenster.flush();
     wait.then(() => {
       locking = true; // verhindert Dialoge beim Schließen
       for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.destroy();
@@ -285,17 +307,16 @@ function start() {
 
   function openMain() {
     if (mainWin && !mainWin.isDestroyed()) { mainWin.show(); mainWin.focus(); return; }
-    const win = new BrowserWindow({
+    const win = openAt('main', {
       width: 1440, height: 900, minWidth: 960, minHeight: 600, title: 'TransOil', icon: ICON,
-      backgroundColor: '#000000', show: false, ...FRAME, webPreferences: webPrefs(),
-    });
+      backgroundColor: '#000000', ...FRAME, webPreferences: webPrefs(),
+    }, !fenster.saved.main); // beim allerersten Start groß
     mainWin = win;
     win.on('closed', () => {
       if (mainWin === win) { mainWin = null; if (!locking) app.quit(); }
     });
     setupContent(win);
     win.loadURL(ORIGIN + '/index.html');
-    win.once('ready-to-show', () => { win.maximize(); win.show(); });
   }
 
   function ablageOptions() {
@@ -303,7 +324,9 @@ function start() {
       width: 1000, height: 720, minWidth: 640, minHeight: 480, title: 'Ablage – TransOil', icon: ICON,
       backgroundColor: '#000000', ...FRAME, webPreferences: webPrefs(),
     };
-    // Gibt es einen zweiten Bildschirm, öffnet die Ablage dort.
+    const p = fenster.place('ablage', { width: opts.width, height: opts.height, near: fenster.displayFor('main') });
+    if (p.known) return { ...opts, ...p.bounds };
+    // Beim ersten Mal: gibt es einen zweiten Bildschirm, öffnet die Ablage dort.
     try {
       const displays = screen.getAllDisplays();
       if (displays.length > 1 && mainWin) {
@@ -352,6 +375,7 @@ function start() {
     win.on('session-end', () => { if (data && data.isOpen()) { try { data.flush(); } catch (e) { /* Windows fährt herunter */ } } });
     win.on('closed', () => {
       contentWindows.delete(win);
+      lagerWins.delete(win);
       if (ablageWin === win) ablageWin = null;
       setImmediate(continueLock);
     });
@@ -373,8 +397,13 @@ function start() {
       return { action: 'deny' };
     });
     wc.on('did-create-window', (child, details) => {
-      try { if (new URL(details.url).pathname === '/ablage.html') ablageWin = child; } catch (e) { /* egal */ }
       setupContent(child);
+      if (new URL(details.url).pathname !== '/ablage.html') return;
+      ablageWin = child;
+      const p = fenster.place('ablage', { width: 1000, height: 720, near: fenster.displayFor('main') });
+      if (p.known) settle(child, p.bounds);
+      if (p.max) child.maximize();
+      fenster.track(child, 'ablage');
     });
     // Seiten, die beim Schließen warnen (z. B. Ablage mit Rechnungen), fragen hier nach.
     wc.on('will-prevent-unload', (e) => {
@@ -388,6 +417,85 @@ function start() {
     });
   }
 
+  // ---------- Heizöl-Lager: Reiter aus dem Fenster ziehen ----------
+  // Beim Ziehen folgt ein kleines Schild dem Mauszeiger über alle Bildschirme. Losgelassen außerhalb des Fensters
+  // öffnet sich das Lager dort ein zweites Mal mit dem gezogenen Reiter (Ziehen erkennt ui/shim.js).
+  const REITER = { dashboard: 'Übersicht', purchase: 'Einkauf', sale: 'Verkauf', dispo: 'Disposition', orders: 'Vorbestellungen', ledger: 'Buchungen', settings: 'Einstellungen & Daten' };
+  const isRunning = (w) => !!w && !w.isDestroyed();
+  let drag = null; // { win, page, sign, timer }
+
+  function dragOutside() {
+    const p = screen.getCursorScreenPoint(), b = drag.win.getBounds();
+    return p.x < b.x || p.x >= b.x + b.width || p.y < b.y || p.y >= b.y + b.height;
+  }
+
+  function dragStart(win, page) {
+    dragStop();
+    const size = { width: 250, height: 64 };
+    const sign = new BrowserWindow({
+      ...size, frame: false, transparent: true, resizable: false, movable: false, focusable: false, skipTaskbar: true, hasShadow: false,
+      alwaysOnTop: true, show: false, title: 'TransOil', webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false },
+    });
+    sign.setAlwaysOnTop(true, 'screen-saver');
+    sign.setIgnoreMouseEvents(true);
+    guardNavigation(sign);
+    const d = drag = { win, page, sign, timer: null };
+    let out = null;
+    const follow = () => {
+      if (drag !== d) return;
+      if (!isRunning(win) || !isRunning(sign)) { dragStop(); return; }
+      const p = screen.getCursorScreenPoint();
+      sign.setBounds({ x: p.x + 14, y: p.y + 12, ...size });
+      if (out === dragOutside()) return;
+      out = !out;
+      sign.webContents.executeJavaScript('zeige(' + JSON.stringify(REITER[page]) + ',' + out + ')').catch(() => {});
+    };
+    sign.loadURL(ORIGIN + '/__app/ziehen.html').then(() => {
+      if (drag !== d) return;
+      out = !dragOutside();
+      follow();
+      sign.showInactive();
+      d.timer = setInterval(follow, 16);
+    }).catch(() => {});
+  }
+
+  function dragStop() {
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    clearInterval(d.timer);
+    if (isRunning(d.sign)) d.sign.destroy();
+  }
+
+  function dragDrop() {
+    if (!drag) return;
+    const { win, page } = drag;
+    const open = active() && isRunning(win) && dragOutside();
+    dragStop();
+    if (open) openLager(page, screen.getCursorScreenPoint());
+  }
+
+  function openLager(page, point) {
+    const last = fenster.saved.lager; // Größe wie beim letzten Mal
+    const bounds = atPoint(screen.getDisplayNearestPoint(point), point, last ? last.width : 1280, last ? last.height : 860);
+    const win = openAt('lager', {
+      width: bounds.width, height: bounds.height, minWidth: 640, minHeight: 480, title: REITER[page] + ' · Heizöl-Lager', icon: ICON,
+      backgroundColor: '#000000', ...FRAME, webPreferences: webPrefs(),
+    }, false, bounds);
+    lagerWins.add(win);
+    setupContent(win);
+    win.loadURL(ORIGIN + '/heizoel-lager.html?fenster#reiter=' + page);
+  }
+
+  const fromLager = (e) => {
+    try { return fromContent(e) && active() && new URL(e.senderFrame.url).pathname === '/heizoel-lager.html'; } catch (err) { return false; }
+  };
+  ipcMain.on('reiter:start', (e, page) => { if (fromLager(e) && Object.hasOwn(REITER, page)) dragStart(BrowserWindow.fromWebContents(e.sender), page); });
+  ipcMain.on('reiter:ende', (e, ok) => {
+    if (!drag || !isRunning(drag.win) || e.sender !== drag.win.webContents) return;
+    if (ok === true) dragDrop(); else dragStop();
+  });
+
   // ---------- Liefernotiz drucken (Vorbestellungen eines Liefertags) ----------
   let noteWin = null;
   const LAGER_KEY = 'transoil-heizoel-v1';
@@ -396,15 +504,14 @@ function start() {
   function openNote() {
     if (!active()) return;
     if (noteWin && !noteWin.isDestroyed()) { noteWin.reload(); noteWin.focus(); return; }
-    const win = new BrowserWindow({
+    const win = openAt('liefernotiz', {
       width: 1200, height: 920, minWidth: 900, minHeight: 600, title: 'Liefernotiz – TransOil', icon: ICON,
-      backgroundColor: '#2a2b30', show: false, ...FRAME, webPreferences: webPrefs(),
+      backgroundColor: '#2a2b30', ...FRAME, webPreferences: webPrefs(),
     });
     noteWin = win;
     guardNavigation(win);
     shortcuts(win);
     win.loadURL(ORIGIN + '/__app/liefernotiz.html');
-    win.once('ready-to-show', () => win.show());
     win.on('closed', () => { if (noteWin === win) noteWin = null; });
   }
 
@@ -472,7 +579,7 @@ function start() {
 
   // ---------- DEV-Bereich: Kalkulationen ändern (lib/dev.js) ----------
   const dev = setupDev({
-    config, ipcMain, BrowserWindow, dialog, ready, origin: ORIGIN, kalkFile: path.join(WEB_DIR, 'kalk.js'),
+    config, ipcMain, openWindow: (opts) => openAt('dev', opts), dialog, ready, origin: ORIGIN, kalkFile: path.join(WEB_DIR, 'kalk.js'),
     getStore: () => store, getData: () => data, contentWindows: () => contentWindows,
     windowOptions: () => ({ icon: ICON, ...FRAME, webPreferences: webPrefs() }), guard: guardNavigation, shortcuts,
   });
@@ -482,6 +589,8 @@ function start() {
   function softLock() {
     if (!active() || locking || installing) return;
     softLocked = true;
+    dragStop();
+    fenster.flush();
     try { data.flush(); } catch (e) { if (data.onError) data.onError(e); }
     for (const w of [kontoWin, updateWin, newsWin]) if (w && !w.isDestroyed()) w.destroy();
     hiddenWins = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible()).map((w) => ({ w, min: w.isMinimized() }));
@@ -526,6 +635,8 @@ function start() {
   function lock() {
     if (!active() || locking) return;
     locking = true;
+    dragStop();
+    fenster.flush();
     if (kontoWin && !kontoWin.isDestroyed()) kontoWin.destroy();
     if (updateWin && !updateWin.isDestroyed() && !installing) updateWin.destroy();
     if (newsWin && !newsWin.isDestroyed()) newsWin.destroy();
@@ -598,11 +709,11 @@ function start() {
   function uiAction(action, win) {
     switch (action) {
       case 'ablage': return openAblage();
-      case 'konto': return openKonto();
-      case 'update': return openUpdate();
+      case 'konto': return openKonto('konto', win);
+      case 'update': return openUpdate(win);
       case 'liefernotiz': return openNote();
       case 'dev': return dev.open();
-      case 'backup': return openKonto('sicherheit');
+      case 'backup': return openKonto('sicherheit', win);
       case 'lock': return lock();
       case 'about': return about();
       case 'home': return go('index.html');
@@ -644,8 +755,24 @@ function start() {
   const fromContent = (e) => isContentUrl(e.senderFrame && e.senderFrame.url);
 
   ipcMain.on('store:load', (e) => { e.returnValue = fromContent(e) && ready() ? data.getAll() : {}; });
-  ipcMain.on('store:set', (e, k, v) => {
-    if (fromContent(e) && ready() && typeof k === 'string' && typeof v === 'string' && v.length <= MAX_VALUE && !dev.isProtected(k)) data.set(k, v);
+  const maySet = (e, k, v) => fromContent(e) && ready() && typeof k === 'string' && typeof v === 'string' && v.length <= MAX_VALUE && !dev.isProtected(k);
+  const stored = (k) => { const all = data.getAll(); return Object.hasOwn(all, k) ? all[k] : null; };
+  /** Speichern und den anderen offenen Fenstern den neuen Wert geben */
+  function put(e, k, v) {
+    const same = stored(k) === v;
+    data.set(k, v);
+    if (same) return;
+    for (const w of contentWindows) if (!w.isDestroyed() && w.webContents !== e.sender) w.webContents.send('store:changed', k, v);
+  }
+  ipcMain.on('store:set', (e, k, v) => { if (maySet(e, k, v)) put(e, k, v); });
+  // Lager-Daten: immer den neuesten Stand lesen und nur schreiben, wenn inzwischen kein anderes Fenster gespeichert hat
+  ipcMain.on('store:get', (e, k) => { e.returnValue = fromContent(e) && ready() && typeof k === 'string' ? { v: stored(k) } : null; });
+  ipcMain.on('store:swap', (e, k, before, v) => {
+    if (!maySet(e, k, v)) { e.returnValue = 'nein'; return; }
+    const now = stored(k);
+    if (now !== null && now !== before) { e.returnValue = 'veraltet'; return; }
+    put(e, k, v);
+    e.returnValue = 'ok';
   });
   ipcMain.on('store:remove', (e, k) => { if (fromContent(e) && ready() && typeof k === 'string' && !dev.isProtected(k)) data.remove(k); });
   ipcMain.on('store:clear', (e) => { if (fromContent(e) && ready()) dev.keep(() => data.clear()); });
@@ -656,7 +783,7 @@ function start() {
   ipcMain.on('anim:should', (e) => {
     let ok = false;
     try {
-      const st = fromContent(e) && ready() ? navState.get(e.sender.id) : null;
+      const st = fromContent(e) && ready() && !lagerWins.has(BrowserWindow.fromWebContents(e.sender)) ? navState.get(e.sender.id) : null;
       if (st) {
         const page = new URL(st.cur).pathname;
         const prev = new URL(st.prev || 'app://transoil/').pathname;
@@ -950,8 +1077,10 @@ function start() {
     fs.copyFileSync(data.dataFile, path.join(DATA_DIR, 'vor-sicherung-' + Date.now() + '.enc'));
     // Offene Seiten halten den alten Stand im Speicher: erst schließen, dann ersetzen
     if (noteWin && !noteWin.isDestroyed()) noteWin.destroy();
-    if (mainWin) await mainWin.loadURL('about:blank').catch(() => {});
+    const extra = [...lagerWins].map((w) => ({ w, url: w.webContents.getURL() }));
+    for (const w of [mainWin, ...lagerWins]) if (isRunning(w)) await w.loadURL('about:blank').catch(() => {});
     data.replaceAll(b.data);
+    for (const { w, url } of extra) if (isRunning(w)) w.loadURL(url).catch(() => {});
     go('index.html');
     return { ok: true, count: Object.keys(b.data).length };
   });
@@ -1075,7 +1204,9 @@ function start() {
   });
 
   app.on('window-all-closed', () => { if (!locking) app.quit(); });
-  app.on('before-quit', () => { if (data) { try { data.flush(); } catch (e) { /* schon gemeldet */ } } });
+  app.on('before-quit', () => {
+    dragStop();
+    fenster.flush(); if (data) { try { data.flush(); } catch (e) { /* schon gemeldet */ } } });
   app.on('will-quit', () => { try { endSession(); } catch (e) { /* schon gemeldet */ } });
 
   app.on('web-contents-created', (ev, wc) => {

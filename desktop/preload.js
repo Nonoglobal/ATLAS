@@ -59,6 +59,7 @@ if (isNotePage) {
   contextBridge.exposeInMainWorld('transoilDesktop', {
     isDesktop: true,
     ui: { action: (a) => ipcRenderer.send('ui:action', String(a)) },
+    reiter: { start: (page) => ipcRenderer.send('reiter:start', String(page)), ende: (ok) => ipcRenderer.send('reiter:ende', ok === true) },
     user: () => ipcRenderer.sendSync('user:get'),
     anim: () => ipcRenderer.sendSync('anim:should'),
     update: {
@@ -71,6 +72,8 @@ if (isNotePage) {
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),
       set: (k, v) => ipcRenderer.send('store:set', String(k), String(v)),
+      get: (k) => ipcRenderer.sendSync('store:get', String(k)),
+      swap: (k, before, v) => ipcRenderer.sendSync('store:swap', String(k), before === null ? null : String(before), String(v)),
       remove: (k) => ipcRenderer.send('store:remove', String(k)),
       clear: () => ipcRenderer.send('store:clear'),
       onChange: (cb) => { ipcRenderer.on('store:changed', (_e, k, v) => cb(String(k), String(v))); },

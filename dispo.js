@@ -61,6 +61,8 @@
     if (!s.via || typeof s.via !== 'object' || Array.isArray(s.via)) s.via = {};
     return s;
   }
+  // Vor jeder Änderung den neuesten Stand holen: das Lager kann in mehreren Fenstern offen sein
+  function latest() { try { pull(); } catch (e) { /* offene Bearbeitung meldet die Seite selbst */ } }
   function persist() { try { save(); } catch (e) { /* Speicherfehler zeigt die Seite selbst */ } }
   const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const hasPlace = (o) => typeof o.place === 'string' && o.place.trim() !== '';
@@ -82,6 +84,7 @@
     return out;
   }
   function setOrder(day, ids) {
+    latest();
     const s = store();
     s.seq[day] = ids;
     for (const d of Object.keys(s.seq)) if (!data.days.includes(d)) delete s.seq[d];
@@ -91,6 +94,7 @@
   const VIA = { mit: 'Mit Autobahn', ohne: 'Ohne Autobahn' };
   const viaOf = (day) => (store().via[day] === 'ohne' ? 'ohne' : 'mit');
   function setVia(day, v) {
+    latest();
     const s = store();
     if (v === 'ohne') s.via[day] = 'ohne'; else delete s.via[day];
     for (const d of Object.keys(s.via)) if (!data.days.includes(d)) delete s.via[d];
@@ -113,7 +117,7 @@
       let res = null, err = false;
       try { res = await geocode(q); } catch (e) { err = true; }
       pending.delete(k);
-      if (res) { store().geo[k] = res; persist(); } else failed.set(k, err ? 'net' : 'miss');
+      if (res) { latest(); store().geo[k] = res; persist(); } else failed.set(k, err ? 'net' : 'miss');
       schedule();
     }
     busy = false;
@@ -145,12 +149,13 @@
   }
   function setGeo(o, lat, lon) {
     const k = geoKey(o);
+    latest();
     store().geo[k] = { lat: +lat.toFixed(6), lon: +lon.toFixed(6), label: 'Von Hand gesetzt', manual: true };
     failed.delete(k); persist(); schedule();
   }
   function researchGeo(o) {
     const k = geoKey(o);
-    delete store().geo[k]; failed.delete(k); persist(); requestGeo(o); schedule();
+    latest(); delete store().geo[k]; failed.delete(k); persist(); requestGeo(o); schedule();
   }
 
   // ---------- Straßenroute ----------

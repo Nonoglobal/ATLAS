@@ -97,14 +97,13 @@ function setupDev(o) {
     if (!o.ready()) return;
     if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
     who = null;
-    const w = new o.BrowserWindow({
-      width: 1440, height: 900, minWidth: 1000, minHeight: 620, title: 'DEV – TransOil', backgroundColor: '#000000', show: false, ...o.windowOptions(),
+    const w = o.openWindow({
+      width: 1440, height: 900, minWidth: 1000, minHeight: 620, title: 'DEV – TransOil', backgroundColor: '#000000', ...o.windowOptions(),
     });
     win = w;
     o.guard(w);
     o.shortcuts(w);
     w.loadURL(URL_);
-    w.once('ready-to-show', () => w.show());
     let shredded = false;
     w.on('close', (e) => {
       if (draft) {
