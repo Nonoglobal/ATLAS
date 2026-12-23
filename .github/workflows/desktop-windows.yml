@@ -20,18 +20,23 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write # nur für den Übergangs-Schritt ganz unten
 
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      EIGEN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      KANAL: ${{ github.event_name == 'pull_request' && format('desktop-test-pr{0}', github.event.pull_request.number) || 'desktop-update' }}
     defaults:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -57,51 +62,68 @@ jobs:
       # Bildschirmfotos und Druck-PDFs aus dem Test (nur zum Ansehen, keine Zugänge darin)
       - name: Testbilder ablegen
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e2e-bilder
           path: ${{ runner.temp }}/e2e-bilder
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Login-Zugang einsetzen (aus den Secrets)
+      # Einmaliger Umzug der Logins in das private Speicher-Repo (tut nichts, wenn sie dort schon liegen)
+      - name: Logins in den privaten Speicher umziehen
+        if: github.ref == 'refs/heads/main'
+        run: node scripts/umzug.js
+        env:
+          ALT_TOKEN: ${{ github.token }}
+          LOGIN_FILE_KEY: ${{ secrets.LOGIN_FILE_KEY }}
+          TRESOR_TOKEN: ${{ secrets.TRESOR_TOKEN }}
+          TRESOR_KEY: ${{ secrets.TRESOR_KEY }}
+
+      # Pull Requests aus fremden Kopien bekommen keine Secrets und bauen darum kein Setup
+      - name: Zugang zum Speicher einsetzen (aus den Secrets)
+        if: env.EIGEN == 'true'
         run: node scripts/write-secrets.js
         env:
-          LOGIN_REPO_TOKEN: ${{ secrets.LOGIN_REPO_TOKEN }}
-          LOGIN_FILE_KEY: ${{ secrets.LOGIN_FILE_KEY }}
-          UPDATE_CHANNEL: ${{ github.event_name == 'pull_request' && format('desktop-test-pr{0}', github.event.pull_request.number) || 'desktop-update' }}
+          TRESOR_TOKEN: ${{ secrets.TRESOR_TOKEN }}
+          TRESOR_KEY: ${{ secrets.TRESOR_KEY }}
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
+          UPDATE_CHANNEL: ${{ env.KANAL }}
 
       - name: EXE bauen
+        if: env.EIGEN == 'true'
         run: npm run dist:win
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Prüfen, ob Windows Hello im Programm funktioniert
+      # Die fertige EXE lässt sich nicht mehr als Node starten (Schutz), darum mit dem Electron zum Entwickeln
+      - name: Prüfen, ob Windows Hello im Programm lädt und der Schutz der EXE an ist
+        if: env.EIGEN == 'true'
         shell: bash
-        env:
-          ELECTRON_RUN_AS_NODE: '1'
         run: |
           ls dist/win-unpacked/resources/app.asar.unpacked/node_modules/passport-desktop-win32-x64-msvc/*.node
-          ./dist/win-unpacked/TransOil.exe -e "const p=require(process.cwd()+'/dist/win-unpacked/resources/app.asar/node_modules/passport-desktop');console.log('Windows Hello Modul geladen, verfuegbar auf dem Runner:',p.Passport.available())"
+          ELECTRON_RUN_AS_NODE=1 ./node_modules/electron/dist/electron.exe -e "const p=require(process.cwd()+'/dist/win-unpacked/resources/app.asar/node_modules/passport-desktop');console.log('Windows Hello Modul geladen, verfuegbar auf dem Runner:',p.Passport.available())"
+          npx --no-install electron-fuses read --app dist/win-unpacked/TransOil.exe | tee fuses.txt
+          grep -q "RunAsNode is Disabled" fuses.txt
+          grep -q "OnlyLoadAppFromAsar is Enabled" fuses.txt
+          grep -q "EnableEmbeddedAsarIntegrityValidation is Enabled" fuses.txt
 
-      - name: Version lesen
-        id: ver
+      # In der EXE steckt der Zugang zum Speicher-Repo: sie kommt nur dorthin (privat), nie in ein öffentliches Release
+      - name: Setup mit Unterschrift in den privaten Speicher legen
+        if: env.EIGEN == 'true'
         shell: bash
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: node scripts/publish.js dist/TransOil-Setup-*.exe "$KANAL"
+        env:
+          TRESOR_TOKEN: ${{ secrets.TRESOR_TOKEN }}
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
 
-      # Die EXE enthält den Zugang zum Login-Speicher, darum wird sie nie öffentlich veröffentlicht:
-      # nur als privater Release-Entwurf (sichtbar für Repo-Mitglieder).
-      - name: Privaten Release-Entwurf ablegen
-        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event_name == 'pull_request' && format('desktop-test-pr{0}', github.event.pull_request.number) || 'desktop-update' }}
-          draft: true
-          name: ${{ github.event_name == 'pull_request' && format('TEST PR {0} – TransOil für Windows {1}', github.event.pull_request.number, steps.ver.outputs.version) || 'TransOil für Windows – Updates (privat)' }}
-          target_commitish: ${{ github.sha }}
-          body: |
-            TransOil als Windows-Programm (privater Entwurf, nicht öffentlich).
-            Neueste Version: TransOil-Setup-${{ steps.ver.outputs.version }}.exe unten bei "Assets".
-            Installierte Programme holen sich neue Versionen von hier über den Update-Knopf.
-          files: desktop/dist/*.exe
-          overwrite_files: true
+      # Übergang: Programme bis Version 2.1 suchen Updates noch im alten privaten Entwurf in diesem Repo.
+      # Dieser Schritt und „contents: write“ kommen weg, sobald alle PCs das Sicherheits-Update haben
+      # (siehe desktop/README.md, „Umstieg“).
+      - name: Übergang – Setup auch für alte Programme ablegen
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          test "$(gh release view desktop-update --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = "true"
+          gh release upload desktop-update dist/TransOil-Setup-*.exe --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

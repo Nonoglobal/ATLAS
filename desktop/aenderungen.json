@@ -135,5 +135,20 @@
       "Die Route „Ohne Autobahn“ wird jetzt über einen anderen Routendienst berechnet und funktioniert.",
       "Bei den Ortsvorschlägen erscheinen keine Haltestellen und Bahnhöfe mehr."
     ]
+  },
+  {
+    "nr": 15,
+    "datum": "2026-12-23",
+    "titel": "Sicherheits-Update",
+    "punkte": [
+      "Die Daten auf diesem PC gehen nur noch mit deinem TransOil-Passwort oder Windows Hello auf. Bisher reichte das Windows-Konto.",
+      "Tägliche verschlüsselte Sicherung in einen Ordner deiner Wahl. Sie lässt sich auf jedem PC wiederherstellen. Bitte gleich im nächsten Fenster einrichten.",
+      "TransOil sperrt sich nach 10 Minuten Pause und wenn du Windows sperrst. Alles Offene ist nach dem Entsperren noch da.",
+      "Notfall-Passwort und Genehmigungspasswort kannst du jetzt selbst ändern: Sicherheits-Symbol oben rechts. Das alte Genehmigungspasswort gilt nicht mehr.",
+      "Windows Hello bitte einmal neu einschalten (Konto-Symbol oben rechts).",
+      "Neue Passwörter brauchen mindestens 12 Zeichen. Dein bisheriges Passwort gilt weiter.",
+      "Updates werden nur noch mit gültiger digitaler Unterschrift installiert.",
+      "Ohne Internet kannst du dich bis zu 14 Tage nach der letzten Anmeldung an diesem PC weiter anmelden."
+    ]
   }
 ]
