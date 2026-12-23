@@ -222,5 +222,16 @@
       "Heizöl-Lager, Übersicht: Im Preisrechner steht jetzt der Bruttopreis je Liter groß, der Nettopreis klein darunter.",
       "Die Kachel „Verkaufsmischpreis netto“ auf der Übersicht ist jetzt weiß statt gelb."
     ]
+  },
+  {
+    "nr": 23,
+    "datum": "2026-12-23",
+    "titel": "Mehrere Bildschirme",
+    "punkte": [
+      "TransOil öffnet sich jetzt auf dem Bildschirm und an der Stelle, wo du es zuletzt geschlossen hast. Auch die Anmeldung erscheint dort. Ablage, Liefernotiz und DEV-Bereich merken sich ihren Platz ebenfalls.",
+      "Heizöl-Lager: Zieh einen Punkt wie „Einkauf“ oder „Verkauf“ mit der Maus aus dem Fenster, zum Beispiel auf einen anderen Bildschirm. Dort öffnet er sich als eigenes Fenster.",
+      "Alle offenen Lager-Fenster zeigen immer denselben Stand. Eine Buchung in einem Fenster ist sofort in den anderen sichtbar.",
+      "Schließt du das Hauptfenster, beendet sich TransOil mit allen Fenstern."
+    ]
   }
 ]

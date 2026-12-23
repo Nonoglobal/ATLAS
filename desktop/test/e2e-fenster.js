@@ -117,7 +117,7 @@ function check(name, ok, info) {
     return !!seen;
   };
   const inside = { x: placed.x + 200, y: placed.y + 200 };
-  const out = { x: displays[0].x + displays[0].width - 60, y: displays[0].y + displays[0].height - 60 };
+  const out = { x: displays[0].x + displays[0].width - 6, y: displays[0].y + displays[0].height - 6 };
   const n0 = await count();
   await m.click('nav button[data-page=sale]');
   check('Klick auf einen Reiter öffnet ihn wie bisher', await m.evaluate(() => document.querySelector('.page.active').id) === 'sale' && (await count()) === n0);
