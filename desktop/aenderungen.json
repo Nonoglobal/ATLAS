@@ -182,5 +182,16 @@
       "Das THG-Ziel wechselt mit dem Jahr, ab 1.1.2027 von 8 auf 9 %. Das betrifft nur Gunvor B7 ADV.",
       "Die Werte stehen im DEV-Bereich in der Tabelle Diesel und lassen sich dort ändern."
     ]
+  },
+  {
+    "nr": 19,
+    "datum": "2026-12-23",
+    "titel": "DEV-Bereich: schneller auf allen PCs, mit Animationen",
+    "punkte": [
+      "Gespeicherte Änderungen aus dem DEV-Bereich kommen auf offenen Programmen jetzt nach rund 30 Sekunden an statt nach bis zu 5 Minuten.",
+      "Offene Kalkulationen übernehmen die neuen Werte von selbst, deine Eingaben bleiben stehen.",
+      "Beim Speichern laufen die geänderten Werte sichtbar durch die Leitung zu den PCs.",
+      "Beim Schließen geht der DEV-Bereich durch den Schredder."
+    ]
   }
 ]

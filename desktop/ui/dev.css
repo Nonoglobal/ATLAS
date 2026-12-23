@@ -127,3 +127,35 @@ footer{display:flex;align-items:stretch;height:38px;border-top:1px solid var(--l
 #db td.v{text-align:right;color:var(--dg)}#db td.n{text-align:right;font-weight:800}
 .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
 ::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-thumb{background:#c3c7d1;border-radius:8px;border:3px solid var(--soft)}::-webkit-scrollbar-track{background:var(--soft)}
+
+/* Animation beim Speichern */
+#fx{position:fixed;inset:36px 0 0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;cursor:pointer}
+.fx-row{display:flex;align-items:center;width:min(1000px,88vw)}
+.fx-l{flex:0 0 360px;display:flex;flex-direction:column;gap:10px}
+.fx-c{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--dg);background:#111}
+.fx-c .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.fx-c .v{position:relative;flex:0 0 130px;height:24px;overflow:hidden;text-align:right;font-variant-numeric:tabular-nums}
+.fx-c .v span{position:absolute;inset:0;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-c .old{color:var(--g)}.fx-c .new{opacity:0;font-weight:800;color:var(--y)}
+.fx-c.on{border-color:var(--y)}.fx-c.on .old{opacity:0}.fx-c.on .new{opacity:1}
+.fx-more{color:var(--g);padding-left:14px}
+.fx-pipe{flex:1;height:14px;margin:0 46px;border-radius:7px;background:#2a2c33;overflow:hidden}
+.fx-pipe i{display:block;height:100%;background:var(--y);transform:scaleX(0);transform-origin:0 50%}
+.fx-r{flex:0 0 96px;display:flex;flex-direction:column;gap:22px}
+.fx-pc svg{display:block;width:96px;fill:none;stroke:var(--dg);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.fx-pc .scr{transition:fill .2s,stroke .2s}
+.fx-pc .tick{stroke:#000;stroke-width:4.5;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .25s .08s;opacity:0}
+.fx-pc.on .scr{fill:var(--y);stroke:var(--y)}.fx-pc.on .tick{stroke-dashoffset:0;opacity:1}
+.fx-drop{position:absolute;left:0;top:-36px;width:22px;height:22px;border-radius:50%;background:var(--y);border:3px solid #000}
+.fx-t{text-align:center;opacity:0;transform:translateY(10px);transition:opacity .25s,transform .25s}
+.fx-t.on{opacity:1;transform:none}
+.fx-t b{display:block;font-size:28px}.fx-t span{color:var(--g)}
+
+/* Schredder beim Schließen */
+#shred{position:fixed;inset:0;z-index:70;background:#000;overflow:hidden}
+#shred .over,#shred .under{position:absolute;left:0;right:0;overflow:hidden}
+#shred .over{top:0}#shred .under{bottom:0}
+#shred .sheet{position:absolute;left:0;top:0;transform-origin:0 0}
+#shred .strip{position:absolute;top:0;background-repeat:no-repeat;transform-origin:50% 0}
+#shred .slot{position:absolute;height:26px;border-radius:9px;background:#1b1c21;border:2px solid var(--dg)}
+#shred .slot::after{content:"";position:absolute;left:34px;right:34px;top:9px;height:4px;border-radius:2px;background:var(--y)}

@@ -673,21 +673,42 @@
     return out;
   }
 
-  // Offene Kalkulation im Programm: kommen neue Werte aus dem DEV-Bereich, zum Neuladen auffordern
-  // (nicht von selbst, damit keine Eingaben verloren gehen).
+  // Offene Seite im Programm: neue Werte aus dem DEV-Bereich gelten sofort.
+  //  - Seiten mit onUpdate zeichnen sich neu, Eingaben bleiben stehen.
+  //  - Andere Seiten laden neu. Hat der Nutzer dort schon etwas eingetippt, fragt erst ein Knopf.
+  let onNew = null;
+  const onUpdate = (fn) => { onNew = fn; };
   try {
     const d = typeof window !== 'undefined' && window.transoilDesktop;
     if (d && d.storage && d.storage.onChange && !/\/__app\//.test(location.pathname)) {
-      d.storage.onChange((k) => {
-        if (k !== STORE_KEY || document.getElementById('kalk-neu')) return;
-        const b = document.createElement('button');
-        b.id = 'kalk-neu'; b.type = 'button'; b.textContent = 'Neue Kalkulationswerte verfügbar. Hier klicken zum Laden.';
-        b.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483000;background:#F7F635;color:#000;border:2px solid #000;border-radius:14px;padding:12px 18px;font:700 15px system-ui,"Segoe UI",Arial,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)';
-        b.addEventListener('click', () => location.reload());
+      const mine = SHEETS.filter((s) => location.pathname.endsWith('/' + s.page)).map((s) => s.id);
+      const pick = () => JSON.stringify(mine.map((id) => overrides().sheets[id] || null));
+      const DONE = 'transoil-kalk-neu';
+      let typed = false;
+      for (const ev of ['input', 'change']) document.addEventListener(ev, () => { typed = true; }, true);
+      const note = (text, click) => {
+        const old = document.getElementById('kalk-neu'); if (old) old.remove();
+        const b = document.createElement(click ? 'button' : 'div');
+        b.id = 'kalk-neu'; b.textContent = text; b.setAttribute('role', 'status');
+        b.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483000;background:#F7F635;color:#000;border:2px solid #000;border-radius:14px;padding:12px 18px;font:700 15px system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+        if (click) { b.type = 'button'; b.style.cursor = 'pointer'; b.addEventListener('click', click); } else setTimeout(() => b.remove(), 5000);
         document.body.appendChild(b);
+      };
+      const reload = () => { try { sessionStorage.setItem(DONE, '1'); } catch (e) { /* dann ohne Hinweis */ } location.reload(); };
+      d.storage.onChange((k) => {
+        if (k !== STORE_KEY) return;
+        const before = pick();
+        current = null;
+        if (pick() === before) return;
+        if (onNew) { onNew(); note('Neue Kalkulationswerte übernommen'); }
+        else if (!typed) reload();
+        else note('Neue Kalkulationswerte verfügbar. Hier klicken zum Laden.', reload);
+      });
+      document.addEventListener('DOMContentLoaded', () => {
+        try { if (sessionStorage.getItem(DONE)) { sessionStorage.removeItem(DONE); note('Neue Kalkulationswerte übernommen'); } } catch (e) { /* nur ein Hinweis */ }
       });
     }
-  } catch (e) { /* nur ein Hinweis */ }
+  } catch (e) { /* ohne Programm nicht nötig */ }
 
-  return { STORE_KEY, SHEETS, FN, sheet: byId, calc, calculator, check, clean, overrides, parse: parseCached, refsIn, mapRefs, toA1, fromA1, shift, address, colName, decOf, readInput, CellError };
+  return { STORE_KEY, SHEETS, FN, sheet: byId, calc, onUpdate, calculator, check, clean, overrides, parse: parseCached, refsIn, mapRefs, toA1, fromA1, shift, address, colName, decOf, readInput, CellError };
 });
