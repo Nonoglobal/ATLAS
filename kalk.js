@@ -201,7 +201,7 @@
   const ZUS_NOTE = 'Freie Zeile: Namen und Wert eintragen, der Wert wird mitgerechnet. 0 = aus.';
   const zusatz = (n, unit) => ({ id: 'z' + n, label: 'Eigener Zuschlag ' + n, unit, art: 'zus', v: 0, note: ZUS_NOTE });
 
-  const JAHR = new Date().getFullYear(); // MÖSt (und bei Benzin das THG-Ziel) wechseln mit dem Kalenderjahr
+  const JAHR = new Date().getFullYear(); // MÖSt und THG-Ziel wechseln mit dem Kalenderjahr
 
   sheet({
     id: 'diesel', name: 'Diesel', page: 'dieselkalkulation.html',
@@ -220,7 +220,7 @@
       kopf('k_test', 'Testwerte', ['Gunvor B7 ADV', 'Petrol B7', 'Petrol B0', 'San Marco B7', 'Ludoil B7', 'Ludoil B0']),
       { id: 'spot', label: 'Einkaufspreis', unit: '€/l', art: 'ein', v: 0.5, note: 'Kommt in der Kalkulation vom Nutzer. Hier nur zum Ausprobieren.' },
       { id: 'menge', label: 'Menge', unit: 'l', art: 'ein', v: 30000, dec: 0, note: 'Kommt in der Kalkulation vom Nutzer. Hier nur zum Ausprobieren.' },
-      { id: 'p_heute', label: 'Aktuelles Jahr', unit: 'Jahr', art: 'ein', one: 1, v: JAHR, dec: 'jahr', note: 'Kommt vom heutigen Datum. Bestimmt die MÖSt für B7 und B7 ADV.' },
+      { id: 'p_heute', label: 'Aktuelles Jahr', unit: 'Jahr', art: 'ein', one: 1, v: JAHR, dec: 'jahr', note: 'Kommt vom heutigen Datum. Bestimmt MÖSt, THG-Ziel und Quote §6.' },
       kopf('k_fix', 'Fixwerte je Angebot'),
       { id: 'fame', label: 'FAME-Anteil', unit: 'Anteil', art: 'fix', v: [0.066, 0.0671, 0, 0.069, 0.069, 0], note: 'Biodiesel im Produkt, 0,066 = 6,6 %' },
       { id: 'hvo', label: 'HVO-Anteil', unit: 'Anteil', art: 'fix', v: 0, note: 'Hydriertes Pflanzenöl im Produkt' },
@@ -279,7 +279,7 @@
       { id: 'p_7', label: 'Bewertung §7', unit: '€/t', art: 'fix', one: 1, v: 120, dec: 2 },
       { id: 'p_gut', label: 'Gutschrift erlaubt', unit: 'ja/nein', art: 'fix', one: 1, v: 'ja', pick: ['ja', 'nein'], note: 'ja: Übererfüllung bei §6 und §7 senkt den Preis' },
       { id: 'p_hvored', label: 'HVO von CO2 befreit', unit: 'Ja/Nein', art: 'fix', one: 1, v: 'Ja', pick: ['Ja', 'Nein'] },
-      { id: 'p_jahr', label: 'Rechenjahr', unit: 'Jahr', art: 'fix', one: 1, v: 2026, dec: 'jahr', note: 'Holt THG-Ziel und Quote §6 aus der Jahrestabelle ganz unten' },
+      { id: 'p_jahr', label: 'Rechenjahr', unit: 'Jahr', art: 'calc', one: 1, v: '=MIN(2030;MAX(2023;{p_heute.gunvor_b7adv}))', dec: 'jahr', note: 'Holt THG-Ziel und Quote §6 aus der Jahrestabelle ganz unten' },
       { id: 'p_ziel', label: 'THG-Ziel im Rechenjahr', unit: 'Anteil', art: 'calc', one: 1, v: '=SVERWEIS({p_jahr.gunvor_b7adv};{j2023.gunvor_b7adv}:{j2030.petrol_b0};2;FALSCH)' },
       { id: 'p_q6', label: 'Quote §6 im Rechenjahr', unit: 'Anteil', art: 'calc', one: 1, v: '=SVERWEIS({p_jahr.gunvor_b7adv};{j2023.gunvor_b7adv}:{j2030.petrol_b0};3;WAHR)' },
       { id: 'p_q5', label: 'Quote §5 Diesel', unit: 'Anteil', art: 'fix', one: 1, v: 0.063 },

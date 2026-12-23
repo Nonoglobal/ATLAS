@@ -23,16 +23,18 @@ test('Diesel rechnet wie bisher', () => {
   assert.ok(soll.diesel.length > 100);
 });
 
-test('MÖSt für B7 und B7 ADV wechselt am 1.1.2027, alles andere bleibt gleich', () => {
+test('MÖSt für B7 und das THG-Ziel wechseln am 1.1.2027, B0 bleibt gleich', () => {
   const s = K.sheet('diesel'), r = (y) => K.calc('diesel', { 'p_heute.gunvor_b7adv': y }, none);
   for (const c of s.cols) {
     const b0 = c.prod === 'B0';
     near(r(2026).num('moest.' + c.id), b0 ? 0.425 : 0.382, c.id + ' 2026');
-    for (const y of [2027, 2028]) {
-      near(r(y).num('moest.' + c.id), b0 ? 0.425 : 0.397, c.id + ' ' + y);
-      near(r(y).num('preis.' + c.id) - r(2026).num('preis.' + c.id), b0 ? 0 : 0.015, c.id + ' Preis ' + y);
-    }
+    near(r(2027).num('moest.' + c.id), b0 ? 0.425 : 0.397, c.id + ' 2027');
+    // THG-Ziel 8 -> 9 %: nur Gunvor wird mit §7 gerechnet, 120 €/t auf 1 % von Energie x Referenzwert
+    const thg = c.lief === 'Gunvor' ? 120 * r(2027).num('eges.' + c.id) * 94.1 * 0.01 / 1e6 : 0;
+    near(r(2027).num('preis.' + c.id) - r(2026).num('preis.' + c.id), (b0 ? 0 : 0.015) + thg, c.id + ' Preis 2027');
   }
+  near(r(2026).num('p_ziel.gunvor_b7adv'), 0.08, 'Ziel 2026'); near(r(2027).num('p_ziel.gunvor_b7adv'), 0.09, 'Ziel 2027');
+  near(r(2035).num('p_ziel.gunvor_b7adv'), 0.13, 'nach 2030 gilt der letzte Wert');
   assert.strictEqual(K.calc('diesel', {}, none).num('p_heute.gunvor_b7adv'), new Date().getFullYear());
 });
 
