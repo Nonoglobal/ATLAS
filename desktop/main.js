@@ -1,13 +1,14 @@
 'use strict';
 // TransOil Desktop – Hauptprozess (Electron)
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, dialog, safeStorage, screen, net } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, dialog, safeStorage, screen, net, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const config = require('./config');
-const { Vault, fallbackPublicKey, scrypt } = require('./lib/vault');
+const { Vault } = require('./lib/vault');
 const { DataVault } = require('./lib/datavault');
-const { LoginStore } = require('./lib/logins');
+const { LoginStore, nameKey, offlineLogin } = require('./lib/logins');
+const backups = require('./lib/backup');
 const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
@@ -41,7 +42,8 @@ protocol.registerSchemesAsPrivileged([
 
 app.setAppUserModelId('at.transoil.desktop');
 app.commandLine.appendSwitch('lang', 'de-AT'); // Datumsfelder usw. auf Deutsch
-if (process.env.TRANSOIL_USER_DATA) app.setPath('userData', process.env.TRANSOIL_USER_DATA);
+// Nur beim Entwickeln und Testen
+if (process.env.TRANSOIL_USER_DATA && !app.isPackaged) app.setPath('userData', process.env.TRANSOIL_USER_DATA);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -52,14 +54,21 @@ if (!app.requestSingleInstanceLock()) {
 function start() {
   const DATA_DIR = path.join(app.getPath('userData'), 'daten');
   const LEGACY_DIR = path.join(app.getPath('userData'), 'tresor'); // Version 1.0/1.1 (ein Konto pro PC)
-  const HELLO_FILE = path.join(DATA_DIR, 'hello.json');
+  const OLD_HELLO_FILE = path.join(DATA_DIR, 'hello.json'); // bis Version 2.1 (nur Ja/Nein-Prüfung)
+  const LOCAL_BACKUPS = path.join(app.getPath('userData'), 'sicherungen');
   const LAST_FILE = path.join(DATA_DIR, 'zuletzt.json');
   const NEWS_FILE = path.join(DATA_DIR, 'neuigkeiten.json'); // welche Änderungen an diesem PC schon gezeigt wurden
   let data = null;        // verschlüsselte Programmdaten auf diesem PC
   let store = null;       // Login-Daten im Repo
-  let currentUser = null; // angemeldeter Nutzer { name, fullName }
+  let currentUser = null; // angemeldeter Nutzer { key, name, fullName }
+  let sess = null;        // Sitzung mit privatem Schlüssel des Nutzers (nur im Arbeitsspeicher)
+  let waiting = null;     // Sitzung, deren Login an diesem PC noch freigeschaltet werden muss
+  let softLocked = false; // gesperrt, Fenster nur versteckt (Pause), damit nichts Offenes verloren geht
+  let hiddenWins = [];
+  let restoreWarned = false;
   let pendingLegacy = false;
   const ready = () => !!(currentUser && data && data.isOpen() && !pendingLegacy);
+  const active = () => ready() && !softLocked;
   let loginWin = null;
   let kontoWin = null;
   let updateWin = null;
@@ -144,13 +153,16 @@ function start() {
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => {
       if (loginWin === win) loginWin = null;
-      if (!mainWin && !locking) app.quit();
+      if ((!mainWin || softLocked) && !locking) app.quit();
     });
   }
 
-  function openKonto() {
-    if (!ready()) return;
-    if (kontoWin && !kontoWin.isDestroyed()) { kontoWin.focus(); return; }
+  function openKonto(view = 'konto') {
+    if (!active()) return;
+    if (kontoWin && !kontoWin.isDestroyed()) {
+      if (kontoWin.webContents.getURL().endsWith('#' + view)) { kontoWin.focus(); return; }
+      kontoWin.destroy();
+    }
     const win = new BrowserWindow({
       width: 500, height: 720, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
       parent: mainWin || undefined, modal: !!mainWin, title: 'Konto – TransOil', icon: ICON,
@@ -159,13 +171,13 @@ function start() {
     kontoWin = win;
     win.removeMenu();
     guardNavigation(win);
-    win.loadURL(ORIGIN + '/__app/login.html#konto');
+    win.loadURL(ORIGIN + '/__app/login.html#' + view);
     win.once('ready-to-show', () => win.show());
     win.on('closed', () => { if (kontoWin === win) kontoWin = null; });
   }
 
   function openUpdate() {
-    if (!ready()) return;
+    if (!active()) return;
     if (updateWin && !updateWin.isDestroyed()) { updateWin.focus(); return; }
     const win = new BrowserWindow({
       width: 500, height: 560, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
@@ -201,7 +213,7 @@ function start() {
   }
 
   function openNews() {
-    if (!ready() || !newsToShow.length) return;
+    if (!active() || !newsToShow.length) return;
     if (newsWin && !newsWin.isDestroyed()) { newsWin.focus(); return; }
     const win = new BrowserWindow({
       width: 520, height: 640, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
@@ -213,7 +225,10 @@ function start() {
     guardNavigation(win);
     win.loadURL(ORIGIN + '/__app/login.html#neu');
     win.once('ready-to-show', () => win.show());
-    win.on('closed', () => { if (newsWin === win) newsWin = null; });
+    win.on('closed', () => {
+      if (newsWin === win) newsWin = null;
+      if (active() && !installing && mainWin && !data.intern.backup) setTimeout(() => openKonto('sicherheit'), 300);
+    });
   }
 
   // ---------- Updates ----------
@@ -305,6 +320,7 @@ function start() {
   }
 
   function openAblage() {
+    if (!active()) return;
     if (ablageWin && !ablageWin.isDestroyed()) { ablageWin.show(); ablageWin.focus(); return; }
     if (!mainWin) return;
     mainWin.webContents.executeJavaScript(
@@ -362,12 +378,13 @@ function start() {
     });
     // Seiten, die beim Schließen warnen (z. B. Ablage mit Rechnungen), fragen hier nach.
     wc.on('will-prevent-unload', (e) => {
-      const choice = dialog.showMessageBoxSync(win, {
+      const opts = {
         type: 'question', buttons: ['Trotzdem schließen', 'Abbrechen'], defaultId: 1, cancelId: 1, noLink: true,
         title: 'TransOil', message: 'Dieses Fenster enthält noch Inhalte, die nicht gespeichert werden.',
         detail: 'Zum Beispiel Rechnungen in der Ablage. Trotzdem schließen?',
-      });
-      if (choice === 0) e.preventDefault(); else locking = false;
+      };
+      const choice = win.isVisible() ? dialog.showMessageBoxSync(win, opts) : dialog.showMessageBoxSync(opts);
+      if (choice === 0) e.preventDefault(); else { locking = false; if (softLocked) showLogin(); }
     });
   }
 
@@ -377,7 +394,7 @@ function start() {
   const isNoteUrl = (url) => typeof url === 'string' && url.startsWith(ORIGIN + '/__app/liefernotiz.html');
 
   function openNote() {
-    if (!ready()) return;
+    if (!active()) return;
     if (noteWin && !noteWin.isDestroyed()) { noteWin.reload(); noteWin.focus(); return; }
     const win = new BrowserWindow({
       width: 1200, height: 920, minWidth: 900, minHeight: 600, title: 'Liefernotiz – TransOil', icon: ICON,
@@ -461,8 +478,53 @@ function start() {
   });
 
   // ---------- Sperren ----------
+  /** Pause: Fenster nur verstecken und nach Passwort oder Windows Hello fragen. Offene Arbeit bleibt erhalten. */
+  function softLock() {
+    if (!active() || locking || installing) return;
+    softLocked = true;
+    try { data.flush(); } catch (e) { if (data.onError) data.onError(e); }
+    for (const w of [kontoWin, updateWin, newsWin]) if (w && !w.isDestroyed()) w.destroy();
+    hiddenWins = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible()).map((w) => ({ w, min: w.isMinimized() }));
+    for (const { w } of hiddenWins) w.hide();
+    showLogin();
+  }
+
+  function softUnlock() {
+    softLocked = false;
+    for (const { w, min } of hiddenWins) if (!w.isDestroyed()) { if (min) w.minimize(); else w.show(); }
+    hiddenWins = [];
+    if (mainWin && !mainWin.isDestroyed() && !mainWin.isMinimized()) mainWin.focus();
+  }
+
+  /** Ein anderer Nutzer meldet sich an einem gesperrten Programm an: vorherige Fenster schließen. */
+  function dropSession() {
+    locking = true;
+    softLocked = false;
+    hiddenWins = [];
+    mainWin = null;
+    for (const w of BrowserWindow.getAllWindows()) if (w !== loginWin && !w.isDestroyed()) w.destroy();
+    endSession();
+    locking = false;
+  }
+
+  function endSession() {
+    if (data) data.lock();
+    for (const s of [sess, waiting]) if (s) for (const k of [s.priv, s.recPriv]) if (k) k.fill(0);
+    sess = null;
+    waiting = null;
+    currentUser = null;
+    pendingLegacy = false;
+  }
+
+  function watchIdle() {
+    const limit = Math.max(1, Number(config.lockMinutes) || 10) * 60;
+    setInterval(() => { try { if (active() && powerMonitor.getSystemIdleTime() >= limit) softLock(); } catch (e) { /* egal */ } }, 15000);
+    powerMonitor.on('lock-screen', softLock);
+    powerMonitor.on('suspend', softLock);
+  }
+
   function lock() {
-    if (!ready() || locking) return;
+    if (!active() || locking) return;
     locking = true;
     if (kontoWin && !kontoWin.isDestroyed()) kontoWin.destroy();
     if (updateWin && !updateWin.isDestroyed() && !installing) updateWin.destroy();
@@ -479,34 +541,43 @@ function start() {
     if (others.length) return;
     const m = mainWin;
     mainWin = null;
-    data.lock();
-    currentUser = null;
-    pendingLegacy = false;
+    endSession();
     showLogin();
     if (m && !m.isDestroyed()) m.destroy();
     locking = false;
   }
 
   // ---------- Sicherung ----------
-  async function backup() {
-    if (!ready()) return;
-    data.flush();
-    const r = await dialog.showOpenDialog(mainWin, {
-      title: 'Ordner für die verschlüsselte Sicherung wählen', properties: ['openDirectory', 'createDirectory'],
-    });
-    if (r.canceled || !r.filePaths[0]) return;
-    const d = new Date();
-    const stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    const target = path.join(r.filePaths[0], 'TransOil-Sicherung-' + stamp);
-    fs.mkdirSync(target, { recursive: true });
-    fs.copyFileSync(data.keyFile, path.join(target, 'schluessel.dpapi'));
-    if (fs.existsSync(data.dataFile)) fs.copyFileSync(data.dataFile, path.join(target, 'daten.enc'));
-    fs.writeFileSync(path.join(target, 'LIESMICH.txt'),
-      'Verschlüsselte Sicherung von TransOil (' + stamp + ').\r\n\r\n' +
-      'Wiederherstellen: TransOil beenden, beide Dateien (schluessel.dpapi, daten.enc) in den Ordner\r\n' +
-      DATA_DIR + '\r\nkopieren und TransOil neu starten.\r\n' +
-      'Der Schlüssel ist an das Windows-Benutzerkonto dieses PCs gebunden: die Sicherung lässt sich nur dort wiederherstellen.\r\n');
-    dialog.showMessageBox(mainWin, { type: 'info', title: 'TransOil', message: 'Sicherung gespeichert.', detail: target });
+  // Einmal am Tag automatisch: immer in den Programmordner und zusätzlich in den gewählten Ordner.
+  function runBackup() {
+    const cfg = data.intern.backup;
+    if (!cfg) throw new Error('Die Sicherung ist noch nicht eingerichtet.');
+    const all = data.getAll();
+    const recPub = sess.recoveryPub || (data.ring.recovery && data.ring.recovery.pub); // ohne Internet: gemerkter Wert
+    fs.mkdirSync(LOCAL_BACKUPS, { recursive: true });
+    backups.write(LOCAL_BACKUPS, cfg, all, recPub);
+    let file;
+    try { file = backups.write(cfg.dir, cfg, all, recPub); } catch (e) {
+      data.setIntern('backup', { ...cfg, lastError: e.message });
+      throw e;
+    }
+    data.setIntern('backup', { ...cfg, last: backups.localDay(), lastError: '' });
+    return file;
+  }
+
+  function dailyBackup() {
+    if (!ready() || installing) return;
+    const cfg = data.intern.backup;
+    if (!cfg || cfg.last === backups.localDay()) return;
+    try { runBackup(); restoreWarned = false; } catch (e) {
+      if (restoreWarned || softLocked) return;
+      restoreWarned = true;
+      dialog.showMessageBox(mainWin || undefined, {
+        type: 'warning', title: 'TransOil', message: 'Die tägliche Sicherung hat nicht geklappt.',
+        detail: e.message + '\n\nIst der USB-Stick oder das Laufwerk angesteckt? TransOil versucht es jede Stunde wieder. ' +
+          'Den Ordner änderst du mit dem Sicherungs-Symbol oben rechts.' + (cfg.last ? '\nLetzte Sicherung: ' + cfg.last.split('-').reverse().join('.') : ''),
+      });
+    }
   }
 
   function about() {
@@ -531,7 +602,7 @@ function start() {
       case 'update': return openUpdate();
       case 'liefernotiz': return openNote();
       case 'dev': return dev.open();
-      case 'backup': return backup();
+      case 'backup': return openKonto('sicherheit');
       case 'lock': return lock();
       case 'about': return about();
       case 'home': return go('index.html');
@@ -565,7 +636,7 @@ function start() {
 
   ipcMain.on('ui:action', (e, action) => {
     const url = e.senderFrame && e.senderFrame.url;
-    if (!isAppUrl(url) || !ready()) return;
+    if (!isAppUrl(url) || !active()) return;
     uiAction(String(action), BrowserWindow.fromWebContents(e.sender));
   });
 
@@ -625,25 +696,17 @@ function start() {
     if (failed >= 3) await sleep(Math.min(30000, 1000 * 2 ** (failed - 3)));
   }
 
+  let backupTimer = null;
   function enterApp(e) {
     openMain();
     scheduleUpdateChecks();
     dev.start();
     maybeShowNews();
-    const w = BrowserWindow.fromWebContents(e.sender);
-    if (w && w === loginWin) { loginWin = null; w.close(); }
-  }
-
-  // Genehmigungspasswort und Notfall-Passwort stehen nicht im Programm, nur Hashes/Schlüssel.
-  async function approvalOk(input) {
-    const h = await scrypt(String(input || ''), Buffer.from(config.approval.salt, 'utf8'));
-    const want = Buffer.from(config.approval.hash, 'base64');
-    return h.length === want.length && crypto.timingSafeEqual(h, want);
-  }
-  async function fallbackOk(input) {
-    const got = Buffer.from(await fallbackPublicKey(String(input || '')), 'base64');
-    const want = Buffer.from(config.recovery.publicKey, 'base64');
-    return got.length === want.length && crypto.timingSafeEqual(got, want);
+    if (!backupTimer) backupTimer = setInterval(dailyBackup, 60 * 60 * 1000);
+    setTimeout(dailyBackup, 20000);
+    // Solange keine Sicherung eingerichtet ist: beim Start daran erinnern (nicht zugleich mit „Was ist neu“)
+    if (!data.intern.backup && !newsToShow.length) setTimeout(() => openKonto('sicherheit'), 1500);
+    closeLogin(e);
   }
 
   const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
@@ -661,7 +724,7 @@ function start() {
       for (const how of ['unlockWithPassword', 'unlockWithRecovery']) {
         try {
           await lv[how](s);
-          data.importAll(lv.getAll(), false);
+          data.importAll(lv.getAll());
           lv.lock();
           const d = new Date().toISOString().slice(0, 10);
           try { fs.renameSync(LEGACY_DIR, LEGACY_DIR + '-uebernommen-' + d); } catch (e) { /* egal */ }
@@ -672,65 +735,244 @@ function start() {
     return false;
   }
 
-  async function finishLogin(e, user, secretsToTry) {
-    try { data.open(); } catch (err) {
-      throw new Error('Die Daten auf diesem PC konnten nicht geöffnet werden: ' + err.message);
+  const locked = (e) => ['no-access', 'broken'].includes(e.code);
+
+  /** Nach geprüftem Passwort: Daten öffnen und Programm zeigen. */
+  async function finishLogin(e, s, secretsToTry) {
+    if (softLocked) {
+      if (currentUser && s.user.key === currentUser.key) { sess = { ...sess, ...s }; currentUser = s.user; afterUnlock(e, s); return { ok: true }; }
+      const r = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender), {
+        type: 'question', buttons: ['Nutzer wechseln', 'Abbrechen'], defaultId: 1, cancelId: 1, noLink: true, title: 'TransOil',
+        message: currentUser.fullName + ' ist an diesem PC noch angemeldet.',
+        detail: 'Buchungen sind gespeichert. Nicht Gespeichertes, zum Beispiel Rechnungen in der Ablage, geht beim Wechseln verloren.',
+      });
+      if (r.response !== 0) return { ok: false, error: 'Abgebrochen.' };
+      dropSession();
     }
-    currentUser = user;
-    writeJson(LAST_FILE, { user: user.name });
-    pendingLegacy = !(await tryLegacy(secretsToTry));
+    try { data.open({ key: s.user.key, priv: s.priv, recPriv: s.recPriv }, s.offline ? null : s); } catch (err) {
+      if (!locked(err)) throw new Error('Die Daten auf diesem PC konnten nicht geöffnet werden: ' + err.message);
+      waiting = s;
+      return { ok: true, need: err.code === 'broken' ? 'restore' : 'grant', error: err.message };
+    }
+    return opened(e, s, secretsToTry);
+  }
+
+  async function opened(e, s, secretsToTry) {
+    waiting = null;
+    sess = s;
+    currentUser = s.user;
+    if (!s.offline) data.remember(s.record);
+    writeJson(LAST_FILE, { user: s.user.name });
+    dropOldHello();
+    pendingLegacy = !(await tryLegacy(secretsToTry || []));
     if (pendingLegacy) return { ok: true, legacy: true };
     enterApp(e);
     return { ok: true };
   }
 
+  function afterUnlock(e, s) {
+    if (!s.offline) { data.syncAccess(s); data.remember(s.record); }
+    softUnlock();
+    closeLogin(e);
+  }
+
+  function closeLogin(e) {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (w && w === loginWin) { loginWin = null; w.close(); }
+  }
+
+  // Windows Hello aus Version 2.1 war nur eine Prüfung ohne Schlüssel: muss neu eingeschaltet werden
+  function dropOldHello() {
+    const old = readJson(OLD_HELLO_FILE);
+    if (!old) return;
+    try { fs.unlinkSync(OLD_HELLO_FILE); } catch (e) { /* egal */ }
+    if (old.accountId) hello.remove(old.accountId);
+  }
+
+  /** Mit Internet anmelden; ist der Speicher nicht erreichbar, mit dem gemerkten Eintrag dieses PCs. */
+  async function withOffline(name, online, offline) {
+    try { return await online(); } catch (err) {
+      if (err.code !== 'offline') throw err;
+      let c = null;
+      try { c = data.remembered(nameKey(name)); } catch (e) { /* Schlüsselbund nicht lesbar */ }
+      const age = c ? Date.now() - c.at : Infinity;
+      if (!(age >= 0 && age < config.offlineDays * 86400000)) throw err;
+      return offline(c.record);
+    }
+  }
+
   handle('status', async () => {
-    const h = readJson(HELLO_FILE);
+    const h = data.hello();
     const last = readJson(LAST_FILE);
+    const cfg = active() ? data.intern.backup : null;
     return {
       ok: true,
       configured: store.configured(),
-      lastUser: last && last.user ? last.user : '',
-      loggedIn: ready(),
-      user: currentUser ? currentUser.name : '',
-      fullName: currentUser ? currentUser.fullName : '',
+      lastUser: softLocked ? currentUser.name : (last && last.user ? last.user : ''),
+      paused: softLocked,
+      loggedIn: active(),
+      user: active() ? currentUser.name : '',
+      fullName: active() ? currentUser.fullName : '',
       legacyPending: pendingLegacy,
       helloAvailable: hello.available(),
-      helloUser: h && h.user ? h.user : '',
+      helloUser: h ? h.name : '',
       minLength: config.minPasswordLength,
+      lockMinutes: config.lockMinutes,
       version: app.getVersion(),
-      dataDir: ready() ? DATA_DIR : '',
+      dataDir: active() ? DATA_DIR : '',
+      backup: cfg ? { dir: cfg.dir, last: cfg.last, error: cfg.lastError } : null,
     };
   });
 
-  handle('login', async (e, name, pw) => {
+  const wrongCounts = async (fn) => {
     await throttle();
-    let user;
-    try { user = await store.verify(str(name), str(pw)); } catch (err) {
-      if (err.code === 'wrong') failed++;
-      throw err;
-    }
-    failed = 0;
-    return finishLogin(e, user, [str(pw)]);
+    try { const r = await fn(); failed = 0; return r; } catch (err) { if (err.code === 'wrong') failed++; throw err; }
+  };
+
+  handle('login', async (e, name, pw) => {
+    const s = await wrongCounts(() => withOffline(str(name), () => store.login(str(name), str(pw)), (rec) => offlineLogin(rec, str(pw))));
+    return finishLogin(e, s, [str(pw)]);
   });
 
   handle('createUser', async (e, name, fullName, pw, approval) => {
-    await throttle();
-    if (!(await approvalOk(str(approval)))) { failed++; throw new Error('Login-Genehmigungspasswort falsch.'); }
-    failed = 0;
     checkNewPassword(str(pw));
+    await wrongCounts(() => store.approve(str(approval)));
     const u = await store.addUser(str(name), str(fullName), str(pw));
     return { ok: true, name: u.name };
   });
 
   handle('recover', async (e, name, fallback, newPw) => {
-    await throttle();
-    if (!(await fallbackOk(str(fallback)))) { failed++; throw new Error('Notfall-Passwort falsch.'); }
-    failed = 0;
     checkNewPassword(str(newPw));
-    await store.setPassword(str(name), str(newPw));
-    const user = await store.exists(str(name));
-    return finishLogin(e, user, [str(fallback)]);
+    const s = await wrongCounts(() => store.recover(str(name), str(fallback), str(newPw)));
+    return finishLogin(e, s, [str(fallback)]);
+  });
+
+  // Neuer Login an einem PC, der schon Daten hat: einmal mit dem Notfall-Passwort oder einem Login freischalten,
+  // der hier schon Zugang hat.
+  handle('grant', async (e, name, secret) => {
+    if (!waiting) throw new Error('Nicht erlaubt.');
+    const w = waiting;
+    if (w.offline) throw new Error('Zum Freischalten ist Internet nötig.');
+    const creds = await wrongCounts(async () => {
+      if (!str(name).trim()) return { recPriv: await store.recoveryKey(await store.load(), str(secret)) };
+      const o = await store.login(str(name), str(secret));
+      return { key: o.user.key, priv: o.priv };
+    });
+    data.open(creds, w);
+    return opened(e, w, []);
+  });
+
+  handle('cancelWaiting', async () => { if (waiting) endSession(); return { ok: true }; });
+
+  // Daten auf diesem PC nicht lesbar: Bestand zur Seite legen und aus einer Sicherung neu anfangen
+  handle('restoreBroken', async (e, secret) => {
+    if (!waiting) throw new Error('Nicht erlaubt.');
+    if (waiting.offline) throw new Error('Dafür ist Internet nötig.');
+    const b = await chooseBackup(e, str(secret));
+    if (!b) return { ok: false, error: 'Keine Datei gewählt.' };
+    if (fs.existsSync(DATA_DIR)) data.setAside();
+    const w = waiting;
+    data.open({ key: w.user.key, priv: w.priv }, w);
+    data.replaceAll(b.data);
+    return opened(e, w, []);
+  });
+
+  // Keine Sicherung vorhanden: leer neu anfangen. Die unlesbaren Dateien bleiben in einem eigenen Ordner liegen.
+  handle('startEmpty', async (e) => {
+    if (!waiting) throw new Error('Nicht erlaubt.');
+    if (waiting.offline) throw new Error('Dafür ist Internet nötig.');
+    const r = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender), {
+      type: 'warning', buttons: ['Leer neu anfangen', 'Abbrechen'], defaultId: 1, cancelId: 1, noLink: true, title: 'TransOil',
+      message: 'Ohne Sicherung neu anfangen?', detail: 'TransOil startet dann ohne Buchungen. Die unlesbaren Dateien werden nicht gelöscht, sondern in einen eigenen Ordner verschoben.',
+    });
+    if (r.response !== 0) return { ok: false, error: '' };
+    if (fs.existsSync(DATA_DIR)) data.setAside();
+    const w = waiting;
+    data.open({ key: w.user.key, priv: w.priv }, w);
+    return opened(e, w, []);
+  });
+
+  async function chooseBackup(e, secret) {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: 'TransOil-Sicherung wählen', properties: ['openFile'], filters: [{ name: 'TransOil-Sicherung', extensions: [backups.EXT.slice(1)] }],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    if (fs.statSync(r.filePaths[0]).size > 400 * 1024 * 1024) throw new Error('Die Datei ist zu groß.');
+    return backups.read(fs.readFileSync(r.filePaths[0], 'utf8'), secret);
+  }
+
+  // ---------- Sicherheit: Sicherung, Notfall- und Genehmigungspasswort ----------
+  handle('securityStatus', async () => {
+    if (!active()) throw new Error('Gesperrt.');
+    try { return { ok: true, online: true, ...(await store.status()) }; } catch (err) { return { ok: true, online: false }; }
+  });
+
+  handle('backupFolder', async (e) => {
+    if (!active()) throw new Error('Gesperrt.');
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: 'Ordner für die tägliche Sicherung wählen (am besten USB-Stick oder Netzlaufwerk)', properties: ['openDirectory', 'createDirectory'],
+    });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, error: '' };
+    return { ok: true, dir: (chosenDir = r.filePaths[0]) };
+  });
+  let chosenDir = '';
+
+  handle('backupSetup', async (e, pw) => {
+    if (!active()) throw new Error('Gesperrt.');
+    const old = data.intern.backup;
+    const dir = chosenDir || (old && old.dir);
+    if (!dir) throw new Error('Bitte zuerst einen Ordner wählen.');
+    // Ohne neues Passwort nur den Ordner ändern
+    if (!str(pw) && old) data.setIntern('backup', { ...old, dir });
+    else { checkNewPassword(str(pw)); data.setIntern('backup', await backups.createConfig(str(pw), dir)); }
+    chosenDir = '';
+    return { ok: true, file: runBackup() };
+  });
+
+  handle('backupNow', async () => {
+    if (!active()) throw new Error('Gesperrt.');
+    return { ok: true, file: runBackup() };
+  });
+
+  handle('backupRestore', async (e, secret) => {
+    if (!active()) throw new Error('Gesperrt.');
+    const b = await wrongCounts(() => chooseBackup(e, str(secret)));
+    if (!b) return { ok: false, error: '' };
+    const when = b.created ? new Date(b.created).toLocaleString('de-AT') : 'unbekannt';
+    const r = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender), {
+      type: 'warning', buttons: ['Sicherung einspielen', 'Abbrechen'], defaultId: 1, cancelId: 1, noLink: true, title: 'TransOil',
+      message: 'Alle Daten auf diesem PC durch die Sicherung ersetzen?',
+      detail: 'Sicherung vom ' + when + ' (PC: ' + String(b.pc || '?') + '). Der jetzige Stand wird vorher zur Seite gelegt.',
+    });
+    if (r.response !== 0) return { ok: false, error: '' };
+    // jetziger Stand bleibt als verschlüsselte Datei neben den Daten liegen
+    data.flush();
+    fs.copyFileSync(data.dataFile, path.join(DATA_DIR, 'vor-sicherung-' + Date.now() + '.enc'));
+    // Offene Seiten halten den alten Stand im Speicher: erst schließen, dann ersetzen
+    if (noteWin && !noteWin.isDestroyed()) noteWin.destroy();
+    if (mainWin) await mainWin.loadURL('about:blank').catch(() => {});
+    data.replaceAll(b.data);
+    go('index.html');
+    return { ok: true, count: Object.keys(b.data).length };
+  });
+
+  handle('setApproval', async (e, recovery, pw) => {
+    if (!active()) throw new Error('Gesperrt.');
+    checkNewPassword(str(pw));
+    await wrongCounts(() => store.setApproval(str(recovery), str(pw)));
+    return { ok: true };
+  });
+
+  handle('setRecovery', async (e, oldPw, pw) => {
+    if (!active()) throw new Error('Gesperrt.');
+    checkNewPassword(str(pw));
+    if (str(pw) === str(oldPw)) throw new Error('Das neue Notfall-Passwort muss anders sein als das bisherige.');
+    const pub = await wrongCounts(() => store.setRecovery(str(oldPw), str(pw)));
+    sess.recoveryPub = pub;
+    data.syncAccess(sess);
+    // Sicherung von heute gleich mit dem neuen Notfall-Passwort neu schreiben
+    if (data.intern.backup) { try { runBackup(); } catch (err) { /* meldet sich beim nächsten Mal */ } }
+    return { ok: true };
   });
 
   handle('legacyImport', async (e, secret) => {
@@ -751,43 +993,39 @@ function start() {
   });
 
   handle('changePassword', async (e, oldPw, newPw) => {
-    if (!ready()) throw new Error('Gesperrt.');
-    await throttle();
-    try { await store.verify(currentUser.name, str(oldPw)); } catch (err) {
-      if (err.code === 'wrong') { failed++; throw new Error('Bisheriges Passwort falsch.'); }
-      throw err;
-    }
-    failed = 0;
+    if (!active()) throw new Error('Gesperrt.');
     checkNewPassword(str(newPw));
-    await store.setPassword(currentUser.name, str(newPw));
+    const s = await wrongCounts(() => store.changePassword(currentUser.name, str(oldPw), str(newPw)));
+    sess = s;
+    data.syncAccess(s);
+    data.remember(s.record);
     return { ok: true };
   });
 
   handle('helloLogin', async (e) => {
-    const h = readJson(HELLO_FILE);
-    if (!h || !h.user) throw new Error('Windows Hello ist nicht eingerichtet.');
-    try { await hello.verify(h.accountId, Buffer.from(h.pub, 'base64')); } catch (err) { throw new Error(hello.friendlyError(err)); }
-    const user = await store.exists(h.user); // Nutzer muss im Login-Speicher noch existieren
-    if (!user) throw new Error('Diesen Nutzer gibt es nicht mehr.');
+    const h = data.hello();
+    if (!h) throw new Error('Windows Hello ist nicht eingerichtet.');
+    let priv;
+    try { priv = await hello.unlock(h); } catch (err) { throw new Error(hello.friendlyError(err)); }
+    const s = await withOffline(h.name, () => store.loginWithKey(h.name, priv), (rec) => ({ user: { key: rec.key, name: rec.name, fullName: rec.fullName }, priv, record: rec, offline: true }));
     failed = 0;
-    return finishLogin(e, user, []);
+    return finishLogin(e, s, []);
   });
 
   handle('helloEnable', async () => {
-    if (!ready()) throw new Error('Gesperrt.');
-    const old = readJson(HELLO_FILE);
-    const accountId = 'TransOil-Desktop-' + crypto.randomBytes(6).toString('hex');
-    let pub;
-    try { pub = await hello.enroll(accountId); } catch (err) { throw new Error(hello.friendlyError(err)); }
-    writeJson(HELLO_FILE, { user: currentUser.name, accountId, pub: pub.toString('base64') });
+    if (!active()) throw new Error('Gesperrt.');
+    const old = data.hello();
+    let slot;
+    try { slot = await hello.enroll('TransOil-Desktop-' + crypto.randomBytes(6).toString('hex'), sess.priv); } catch (err) { throw new Error(hello.friendlyError(err)); }
+    data.setHello({ ...slot, userKey: currentUser.key, name: currentUser.name });
     if (old && old.accountId) await hello.remove(old.accountId);
     return { ok: true };
   });
 
   handle('helloDisable', async () => {
-    if (!ready()) throw new Error('Gesperrt.');
-    const old = readJson(HELLO_FILE);
-    try { fs.unlinkSync(HELLO_FILE); } catch (e) { /* egal */ }
+    if (!active()) throw new Error('Gesperrt.');
+    const old = data.hello();
+    data.setHello(null);
     if (old && old.accountId) await hello.remove(old.accountId);
     return { ok: true };
   });
@@ -799,19 +1037,19 @@ function start() {
   });
 
   handle('news', async () => {
-    if (!ready()) throw new Error('Gesperrt.');
+    if (!active()) throw new Error('Gesperrt.');
     return { ok: true, version: app.getVersion(), entries: newsToShow };
   });
 
   handle('updateCheck', async () => {
-    if (!ready()) throw new Error('Gesperrt.');
+    if (!active()) throw new Error('Gesperrt.');
     if (!updater.configured()) return { ok: true, configured: false, current: app.getVersion(), latest: null };
     const r = await checkUpdates();
     return { ok: true, configured: true, current: r.current, latest: r.latest && { version: r.latest.version, size: r.latest.size, date: r.latest.date } };
   });
 
   handle('updateInstall', async (e) => {
-    if (!ready()) throw new Error('Gesperrt.');
+    if (!active()) throw new Error('Gesperrt.');
     if (installing) throw new Error('Das Update läuft bereits.');
     const r = await checkUpdates();
     if (!r.latest) throw new Error('Es gibt kein neueres Update.');
@@ -832,13 +1070,13 @@ function start() {
 
   // ---------- Start ----------
   app.on('second-instance', () => {
-    const w = mainWin || loginWin;
+    const w = softLocked ? loginWin : (mainWin || loginWin);
     if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
   });
 
   app.on('window-all-closed', () => { if (!locking) app.quit(); });
   app.on('before-quit', () => { if (data) { try { data.flush(); } catch (e) { /* schon gemeldet */ } } });
-  app.on('will-quit', () => { if (data) data.lock(); });
+  app.on('will-quit', () => { try { endSession(); } catch (e) { /* schon gemeldet */ } });
 
   app.on('web-contents-created', (ev, wc) => {
     wc.on('will-attach-webview', (e) => e.preventDefault());
@@ -852,7 +1090,11 @@ function start() {
       safeStorage.setUsePlainTextEncryption(true);
     }
     data = new DataVault(DATA_DIR, {
-      encrypt: (buf) => safeStorage.encryptString(buf.toString('base64')),
+      encrypt: (buf) => {
+        // Ohne Windows-Schutz lieber gar nicht speichern als ungeschützt
+        if (!safeStorage.isEncryptionAvailable()) throw new Error('Der Windows-Datenschutz (DPAPI) ist nicht verfügbar.');
+        return safeStorage.encryptString(buf.toString('base64'));
+      },
       decrypt: (buf) => Buffer.from(safeStorage.decryptString(buf), 'base64'),
     });
     let saveWarned = false;
@@ -868,11 +1110,12 @@ function start() {
     const ses = session.fromPartition(PARTITION);
     store = new LoginStore({
       ...config.logins, token: sec.token, fileKey: sec.fileKey, apiBase: sec.apiBase,
+      recoveryPub: (!app.isPackaged && process.env.TRANSOIL_RECOVERY_PUB) || config.recovery.publicKey,
       fetch: (url, opts) => ses.fetch(url, { ...opts, cache: 'no-store', bypassCustomProtocolHandlers: true }),
     });
     updater = new Updater({
       owner: config.logins.owner, repo: config.logins.repo, token: sec.token, apiBase: sec.apiBase,
-      channels: [sec.channel, config.updates.channel], current: app.getVersion(),
+      publicKey: sec.updateKey, channels: [sec.channel, config.updates.channel], current: app.getVersion(),
       dir: path.join(app.getPath('temp'), 'TransOil-Update'),
       fetch: (url, opts) => ses.fetch(url, { ...opts, cache: 'no-store', bypassCustomProtocolHandlers: true }),
       // Weiterleitung nur ermitteln, nicht folgen (sonst ginge der Zugang mit)
@@ -891,6 +1134,7 @@ function start() {
     registerProtocol(ses);
     ses.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
     Menu.setApplicationMenu(null);
+    watchIdle();
     showLogin();
   });
 }

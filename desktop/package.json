@@ -1,7 +1,7 @@
 {
   "name": "transoil-desktop",
   "productName": "TransOil",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "TransOil – Kalkulation, Heizöl-Lager und THG-Portal als Windows-Programm",
   "author": "Trans-Oil",
   "license": "UNLICENSED",
@@ -10,7 +10,7 @@
   "scripts": {
     "prepare-web": "node scripts/copy-web.js",
     "start": "npm run prepare-web && electron .",
-    "test": "node --test test/vault.test.js test/logins.test.js test/updater.test.js test/kalk.test.js test/benzin.test.js test/dev.test.js",
+    "test": "node --test test/vault.test.js test/datavault.test.js test/logins.test.js test/updater.test.js test/kalk.test.js test/benzin.test.js test/dev.test.js",
     "e2e": "npm run prepare-web && node test/e2e.js && node test/e2e-dev.js",
     "dist:win": "npm run prepare-web && electron-builder --win --x64 --publish never"
   },
@@ -18,7 +18,7 @@
     "passport-desktop": "0.1.2"
   },
   "devDependencies": {
-    "electron": "45.7.0",
+    "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "playwright-core": "^1.63.0"
   },
@@ -71,6 +71,14 @@
       "installerLanguages": [
         "de_DE"
       ]
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
     }
   }
 }
