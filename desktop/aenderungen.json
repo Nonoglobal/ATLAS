@@ -213,5 +213,13 @@
       "Verkaufsmischpreis und Lagerwert bleiben auf der Übersicht.",
       "Direktlieferungen gibt es im Programm nicht mehr. Bereits eingebuchte Restliter bleiben als Einkauf im Lager, damit sich Bestand, Mischpreis und Lagerwert nicht ändern. Die alten Direktlieferungen sind weiterhin in der Datensicherung enthalten."
     ]
+  },
+  {
+    "nr": 22,
+    "datum": "2026-12-23",
+    "titel": "Preisrechner: Bruttopreis groß",
+    "punkte": [
+      "Heizöl-Lager, Übersicht: Im Preisrechner steht jetzt der Bruttopreis je Liter groß, der Nettopreis klein darunter."
+    ]
   }
 ]
