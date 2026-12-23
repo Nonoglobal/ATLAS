@@ -14,13 +14,26 @@ test('Diesel rechnet wie bisher', () => {
   const keys = ['spot', 'a5', 'a6', 'a7', 'einkauf', 'fracht', 'co2', 'pnr', 'moest', 'marge', 'preis'];
   for (const t of soll.diesel) {
     const c = s.cols.find((x) => x.lief === t.l && x.prod === t.p).id;
-    const i = { ['spot.' + c]: t.spot };
+    const i = { ['spot.' + c]: t.spot, ['p_heute.' + first]: 2026 };
     if (t.m) { i['moest.' + c] = t.m[0]; i['marge.' + c] = t.m[1]; }
     if (t.P) { i['p_6.' + first] = t.P.p6; i['p_7.' + first] = t.P.p7; }
     const r = K.calc('diesel', i, none);
     keys.forEach((k, n) => near(r.num(k + '.' + c), t.r[n], c + ' ' + k));
   }
   assert.ok(soll.diesel.length > 100);
+});
+
+test('MÖSt für B7 und B7 ADV wechselt am 1.1.2027, alles andere bleibt gleich', () => {
+  const s = K.sheet('diesel'), r = (y) => K.calc('diesel', { 'p_heute.gunvor_b7adv': y }, none);
+  for (const c of s.cols) {
+    const b0 = c.prod === 'B0';
+    near(r(2026).num('moest.' + c.id), b0 ? 0.425 : 0.382, c.id + ' 2026');
+    for (const y of [2027, 2028]) {
+      near(r(y).num('moest.' + c.id), b0 ? 0.425 : 0.397, c.id + ' ' + y);
+      near(r(y).num('preis.' + c.id) - r(2026).num('preis.' + c.id), b0 ? 0 : 0.015, c.id + ' Preis ' + y);
+    }
+  }
+  assert.strictEqual(K.calc('diesel', {}, none).num('p_heute.gunvor_b7adv'), new Date().getFullYear());
 });
 
 test('Heizöl rechnet wie bisher', () => {
@@ -96,7 +109,7 @@ test('Änderungen wirken, ohne Änderung gelten die Anfangswerte', () => {
   assert.deepStrictEqual(r.extras('w'), [{ label: 'Maut', v: 0.01 }]);
   // Eingabe des Nutzers geht vor
   near(K.calc('heizoel', { 'gew.w': 0 }, o).num('kpg.w'), K.calc('heizoel', {}, o).num('epb.w'), 'gew 0');
-  near(K.calc('diesel', {}, over('diesel', { 'p_moest7.gunvor_b7adv': 0.4 })).num('moest.ludoil_b7'), 0.4, 'MÖSt für alle B7');
+  near(K.calc('diesel', { 'p_heute.gunvor_b7adv': 2026 }, over('diesel', { 'p_moest7.gunvor_b7adv': 0.4 })).num('moest.ludoil_b7'), 0.4, 'MÖSt für alle B7');
 });
 
 test('Ungültige oder fremde Änderungen werden verworfen', () => {

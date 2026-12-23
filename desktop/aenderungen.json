@@ -157,5 +157,14 @@
       "Marge, Ethanol-Anteil und Bio-Emissionen sind vorläufige Werte und lassen sich im DEV-Bereich ändern.",
       "Tastenkürzel: Strg+5 öffnet die Benzin Kalkulation."
     ]
+  },
+  {
+    "nr": 16,
+    "datum": "2026-12-23",
+    "titel": "Diesel: neue MÖSt ab 1. Jänner",
+    "punkte": [
+      "Die MÖSt für B7 und B7 ADV wechselt am 1.1.2027 automatisch von 0,382 auf 0,397 €/l, weil die Spritpreisbremse endet. B0 bleibt bei 0,425 €/l.",
+      "Beide Werte stehen im DEV-Bereich in der Tabelle Diesel und lassen sich dort ändern."
+    ]
   }
 ]
