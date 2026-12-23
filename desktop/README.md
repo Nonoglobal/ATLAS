@@ -25,14 +25,11 @@ kein Firmenzertifikat hat: **Weitere Informationen → Trotzdem ausführen**.
 `TRESOR_KEY` ist die Login-Datei nicht mehr lesbar, mit einem anderen `UPDATE_SIGN_KEY` nehmen installierte
 Programme keine Updates mehr an.
 
-## Umstieg von Version 2.1
+## Umstieg von Version 2.1 (abgeschlossen am 23.12.2026)
 
-- Der erste Build auf `main` zieht `logins/logins.enc` (und falls vorhanden `logins/kalkulation.enc`) in das
-  private Repo um (`scripts/umzug.js`) und verschlüsselt neu. Was dort schon liegt, bleibt.
-- Der Übergangs-Schritt im Workflow legt das Setup zusätzlich in den alten Entwurf, damit Programme bis 2.1 es finden.
-- Wenn **alle PCs** aktualisiert sind: alten Token (`LOGIN_REPO_TOKEN`) auf GitHub widerrufen, die alten Entwürfe in
-  ATLAS löschen, `logins/` in ATLAS löschen, Übergangs- und Umzugs-Schritt samt `contents: write` aus dem Workflow nehmen.
-  Bis dahin gilt der alte Token noch, und er steckt in jeder alten Setup-Datei.
+Logins und Kalkulations-Werte liegen im privaten Repo, alle PCs haben mindestens Version 2.2. Programme bis 2.1
+finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktuelle Setup-Datei aus
+`TransOil-Speicher` von Hand darüber installieren, die Daten auf dem PC werden übernommen.
 
 ## Was das Programm macht
 
