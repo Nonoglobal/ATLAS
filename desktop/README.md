@@ -38,7 +38,14 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   Konto, Sicherheit und Sperren. Fenster verschieben: oben am Rand greifen. Tastenkürzel: Strg+1 … Strg+4
   für die Bereiche, Strg+Umschalt+H Startseite, Strg+Umschalt+A Ablage, Strg+L Sperren, Strg+P Drucken,
   F11 Vollbild, Strg+Plus/Minus/0 Zoom.
-- **Ablage als zweites Fenster**: öffnet sich auf dem zweiten Bildschirm, wenn einer angeschlossen ist.
+- **Ablage als zweites Fenster**: öffnet sich beim ersten Mal auf dem zweiten Bildschirm, wenn einer angeschlossen ist.
+- **Mehrere Bildschirme** (`lib/fenster.js`): Programm, Ablage, Liefernotiz und DEV-Bereich gehen dort auf, wo sie zuletzt
+  waren. Die Anmeldung erscheint auf dem Bildschirm des Programms, Konto- und Update-Fenster dort, wo geklickt wurde. Die
+  Koordinaten liegen in `fenster.json` neben den Daten. Fehlt der Bildschirm, geht das Fenster auf einem vorhandenen auf.
+- **Reiter herausziehen**: Im Heizöl-Lager einen Reiter (z. B. Einkauf) mit der Maus aus dem Fenster ziehen und loslassen:
+  dort öffnet sich das Lager ein zweites Mal mit diesem Reiter. Alle Fenster zeigen denselben Stand. Gespeichert wird nur auf
+  dem neuesten Stand (`store:swap` in `main.js`, `pull()` und `write()` in `heizoel-lager.html`), damit sich zwei Fenster
+  keine Buchungen überschreiben. Schließt man das Hauptfenster, beendet sich TransOil samt allen Fenstern.
 - **Anmeldung mit Nutzername und Passwort**: Mehrere Nutzer. Die Login-Daten liegen verschlüsselt im privaten
   Speicher-Repo. Ohne Internet geht die Anmeldung bis 14 Tage nach der letzten Anmeldung an diesem PC.
 - **Login anlegen**: Vor- und Nachname (steht auf der Liefernotiz), Nutzername, Passwort (mind. 12 Zeichen) und das

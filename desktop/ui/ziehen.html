@@ -1,0 +1,10 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-QOPk8KLj2NZr776JjA95Qux4dhMEgHy9C/lTy4vTY7s='"><title>TransOil</title><style>
+html,body{margin:0;background:transparent;overflow:hidden;user-select:none}
+#s{display:inline-flex;flex-direction:column;gap:2px;max-width:226px;box-sizing:border-box;margin:4px;padding:8px 14px;background:#fff;color:#000;border:2px solid #000;border-radius:14px;font:800 14px/1.25 "Segoe UI",system-ui,sans-serif;white-space:nowrap}
+#s small{font-weight:600;font-size:11.5px;color:#6E7180}
+#s.raus{background:#F7F635}#s.raus small{color:#000}
+</style></head><body><div id="s"><span id="n"></span><small id="h"></small></div><script>function zeige(name, raus) {
+  document.getElementById('n').textContent = name;
+  document.getElementById('h').textContent = raus ? 'Loslassen: eigenes Fenster' : 'Aus dem Fenster ziehen';
+  document.getElementById('s').className = raus ? 'raus' : '';
+}</script></body></html>

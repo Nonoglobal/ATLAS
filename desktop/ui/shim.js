@@ -6,8 +6,21 @@
   var data = Object.create(null);
   try { var init = b.storage.load(); if (init) Object.keys(init).forEach(function (k) { data[k] = String(init[k]); }); } catch (e) {}
   var has = function (k) { return Object.prototype.hasOwnProperty.call(data, k); };
+  // Lager-Daten können in mehreren Fenstern offen sein: hier immer den neuesten Stand lesen
+  var LIVE = 'transoil-heizoel-v1';
   var store = {
-    getItem: function (k) { k = String(k); return has(k) ? data[k] : null; },
+    getItem: function (k) {
+      k = String(k);
+      if (k === LIVE) { var r = b.storage.get(k); if (r) { if (r.v === null) delete data[k]; else data[k] = r.v; } }
+      return has(k) ? data[k] : null;
+    },
+    // Speichert nur, wenn noch „before“ gespeichert ist. false: ein anderes Fenster war schneller.
+    swapItem: function (k, before, v) {
+      var r = b.storage.swap(k, before, v);
+      if (r === 'ok') { data[String(k)] = String(v); return true; }
+      if (r === 'veraltet') return false;
+      throw new Error('Speichern nicht möglich.');
+    },
     setItem: function (k, v) { k = String(k); v = String(v); data[k] = v; b.storage.set(k, v); },
     removeItem: function (k) { k = String(k); if (has(k)) { delete data[k]; b.storage.remove(k); } },
     clear: function () { data = Object.create(null); b.storage.clear(); },
@@ -15,11 +28,12 @@
     get length() { return Object.keys(data).length; }
   };
   try { Object.defineProperty(window, 'localStorage', { configurable: true, enumerable: true, get: function () { return store; } }); } catch (e) {}
-  // Vom Programm geänderte Werte (z. B. Druckstil aus dem Liefernotiz-Fenster) übernehmen
+  // In einem anderen Fenster geänderte Werte übernehmen. Die Seite erfährt es wie im Browser über „storage“.
   try {
     if (b.storage.onChange) b.storage.onChange(function (k, v) {
       data[k] = v;
       if (k === 'transoil-druckstil') { var sel = document.getElementById('printStyle'); if (sel) sel.value = v; }
+      window.dispatchEvent(new StorageEvent('storage', { key: k, newValue: v }));
     });
   } catch (e) {}
   // Sicherheitshinweis auf dem Ladebildschirm: im Programm gilt "verschlüsselt auf diesem PC"
@@ -39,6 +53,7 @@
   var isAblage = /\/ablage\.html$/.test(location.pathname);
   var isStart = /\/(index\.html)?$/.test(location.pathname);
   var isLager = /\/heizoel-lager\.html$/.test(location.pathname);
+  var isExtra = isLager && /[?&]fenster\b/.test(location.search); // herausgezogener Reiter
   var css = ''
     + '#to-bar{position:fixed;top:0;left:0;right:0;height:' + BAR + 'px;z-index:2147483600;pointer-events:none;'
     + '-webkit-app-region:drag;transition:background-color .25s ease,box-shadow .25s ease,backdrop-filter .25s ease}'
@@ -80,6 +95,8 @@
     // Hinweise der Webseite, die im Programm nicht stimmen, ausblenden
     + '.nodata{display:none!important}'
     // Ablage: schwarzer Kopf wird um die Leiste höher, damit die Fensterknöpfe nichts verdecken
+    + (isExtra ? '.top .back{display:none!important}' : '')
+    + (isLager ? 'nav button.to-zieh{opacity:.45;border-style:dashed}html.to-zieht,html.to-zieht *{cursor:grabbing!important;user-select:none!important}' : '')
     + (isAblage ? '.top{padding-top:' + (BAR + 10) + 'px!important}' : '');
   try {
     var st = document.createElement('style'); st.id = 'to-style'; st.textContent = css;
@@ -108,7 +125,7 @@
       ['update', 'Nach Updates suchen'],
       ['sep'],
       ['lock', 'Sperren  (Strg+L)']
-    ]);
+    ]).filter(function (it) { return !(isExtra && it[0] === 'home'); });
     var tip = document.createElement('div'); tip.id = 'to-tip';
     var tipTimer = null;
     var updBtn = null, updLabel = '';
@@ -154,7 +171,7 @@
     // Hinweisfenster „Update verfügbar“ (pro neuer Version, bis es weggeklickt wird). Geladen wird erst,
     // wenn im Update-Fenster „Jetzt aktualisieren“ bestätigt wird.
     function showNotice(v) {
-      if (!v || isAblage || document.getElementById('to-upd')) return;
+      if (!v || isAblage || isExtra || document.getElementById('to-upd')) return;
       var n = document.createElement('div'); n.id = 'to-upd'; n.setAttribute('role', 'alert');
       n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.update + '</svg>'
         + '<div class="t"><b>Update verfügbar</b><span></span></div>'
@@ -178,6 +195,48 @@
     upd();
   }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+
+  // ---------- Heizöl-Lager: Reiter aus dem Fenster ziehen ----------
+  // Klicken bleibt Klicken. Erst ab ein paar Pixeln Bewegung wird gezogen; wohin, entscheidet das Programm (main.js).
+  function dragTabs() {
+    var nav = document.getElementById('nav');
+    if (!nav || !b.reiter) return;
+    var cur = null, swallow = false; // cur: { btn, id, x, y, on }
+    var stop = function (ok) {
+      var c = cur; cur = null;
+      if (!c || !c.on) return;
+      c.btn.classList.remove('to-zieh'); document.documentElement.classList.remove('to-zieht');
+      b.reiter.ende(ok);
+    };
+    nav.querySelectorAll('button[data-page]').forEach(function (btn) {
+      btn.title = 'Aus dem Fenster ziehen: öffnet ein eigenes Fenster, z. B. auf einem anderen Bildschirm';
+    });
+    window.addEventListener('pointerdown', function () { swallow = false; }, true);
+    nav.addEventListener('pointerdown', function (e) {
+      var btn = e.target.closest('button[data-page]');
+      if (!btn || e.button !== 0 || e.pointerType === 'touch') return;
+      cur = { btn: btn, id: e.pointerId, x: e.clientX, y: e.clientY, on: false };
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!cur || e.pointerId !== cur.id) return;
+      if (!(e.buttons & 1)) { stop(false); return; }
+      if (cur.on || Math.abs(e.clientX - cur.x) + Math.abs(e.clientY - cur.y) < 8) return;
+      cur.on = swallow = true;
+      try { cur.btn.setPointerCapture(cur.id); } catch (err) {}
+      cur.btn.classList.add('to-zieh'); document.documentElement.classList.add('to-zieht');
+      b.reiter.start(cur.btn.dataset.page);
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (cur && e.pointerId === cur.id) stop(true);
+      if (swallow) setTimeout(function () { swallow = false; }, 60);
+    });
+    window.addEventListener('pointercancel', function (e) { if (cur && e.pointerId === cur.id) stop(false); });
+    window.addEventListener('keydown', function (e) { if (cur && cur.on && e.key === 'Escape') { e.preventDefault(); stop(false); } }, true);
+    window.addEventListener('blur', function () { stop(false); });
+    // Nach dem Ziehen (auch nach Esc) kein Klick auf den Reiter
+    window.addEventListener('click', function (e) { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  if (isLager) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dragTabs); else dragTabs(); }
 
   // ---------- Aufbau-Animation: Mauszeiger setzen die Seite zusammen ----------
   // Läuft nur beim Wechsel von der Startseite in einen Bereich, je Bereich einmal pro Programmstart.
