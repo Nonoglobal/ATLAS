@@ -148,6 +148,17 @@
     ]
   },
   {
+    "nr": 15,
+    "datum": "2026-12-23",
+    "titel": "Neue Benzin Kalkulation",
+    "punkte": [
+      "Neue Kachel „Benzin Kalkulation“ auf der Startseite. Sie rechnet wie die Diesel Kalkulation, für E10 und E5 und alle vier Lieferanten, mit Vergleich, Parität und Ablage.",
+      "MÖSt für Benzin: 0,467 €/l bis 31.12.2026, ab 1.1.2027 automatisch 0,482 €/l. Auch das THG-Ziel wechselt mit dem Jahr.",
+      "Marge, Ethanol-Anteil und Bio-Emissionen sind vorläufige Werte und lassen sich im DEV-Bereich ändern.",
+      "Tastenkürzel: Strg+5 öffnet die Benzin Kalkulation."
+    ]
+  },
+  {
     "nr": 16,
     "datum": "2026-12-23",
     "titel": "Sicherheits-Update",

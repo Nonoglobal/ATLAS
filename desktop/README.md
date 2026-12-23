@@ -1,6 +1,6 @@
 # TransOil für Windows
 
-Die TransOil-Webseite (Startseite, Diesel- und Heizöl-Kalkulation, Heizöl-Lager, THG-Portal, Ablage)
+Die TransOil-Webseite (Startseite, Diesel-, Benzin- und Heizöl-Kalkulation, Heizöl-Lager, THG-Portal, Ablage)
 als eigenständiges Windows-Programm mit Installer (`TransOil-Setup-x.y.z.exe`).
 
 ## Herunterladen
@@ -38,7 +38,7 @@ Programme keine Updates mehr an.
 
 - **Eigenes Programmfenster ohne Windows-Titelleiste**: Die Seite geht bis ganz nach oben, die
   Fensterknöpfe liegen durchsichtig darüber. Oben rechts sitzen kleine Symbole für Startseite, Ablage,
-  Konto, Sicherheit und Sperren. Fenster verschieben: oben am Rand greifen. Tastenkürzel: Strg+1 … Strg+4
+  Konto, Sicherheit und Sperren. Fenster verschieben: oben am Rand greifen. Tastenkürzel: Strg+1 … Strg+5
   für die Bereiche, Strg+Umschalt+H Startseite, Strg+Umschalt+A Ablage, Strg+L Sperren, Strg+P Drucken,
   F11 Vollbild, Strg+Plus/Minus/0 Zoom.
 - **Ablage als zweites Fenster**: öffnet sich auf dem zweiten Bildschirm, wenn einer angeschlossen ist.

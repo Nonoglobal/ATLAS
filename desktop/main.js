@@ -590,7 +590,7 @@ function start() {
 
   // Kein Windows-Menü mehr: die Funktionen liegen als Symbole oben rechts in der Seite (ui/shim.js),
   // dazu Tastenkürzel.
-  const PAGES = { 1: 'dieselkalkulation.html', 2: 'heizoel.html', 3: 'heizoel-lager.html', 4: 'thg.html' };
+  const PAGES = { 1: 'dieselkalkulation.html', 2: 'heizoel.html', 3: 'heizoel-lager.html', 4: 'thg.html', 5: 'benzin.html' };
   function go(page) {
     if (mainWin) { mainWin.loadURL(ORIGIN + '/' + page); mainWin.show(); mainWin.focus(); }
   }
@@ -651,7 +651,7 @@ function start() {
   ipcMain.on('store:clear', (e) => { if (fromContent(e) && ready()) dev.keep(() => data.clear()); });
   // Angemeldeter Nutzer (für den Namen auf Rechnungen)
   // Aufbau-Animation: nur beim Wechsel von der Startseite in einen Bereich, je Bereich einmal pro Programmstart
-  const ANIM_PAGES = /^\/(dieselkalkulation|heizoel|heizoel-lager|thg)\.html$/;
+  const ANIM_PAGES = /^\/(dieselkalkulation|benzin|heizoel|heizoel-lager|thg)\.html$/;
   // Achtung: Electron antwortet beim ersten Setzen von returnValue – daher nur einmal setzen.
   ipcMain.on('anim:should', (e) => {
     let ok = false;
