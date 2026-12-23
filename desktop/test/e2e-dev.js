@@ -141,7 +141,12 @@ function check(name, ok, info) {
   await shot(d, 'dev-geaendert.png');
   await d.click('#save'); await d.waitForSelector('.box'); await shot(d, 'dev-speichern.png');
   await d.click('#da .main');
-  await d.waitForFunction(() => document.getElementById('dlg').hidden, null, { timeout: 15000 });
+  await d.waitForSelector('#fx .fx-c.on', { timeout: 15000 });
+  await d.waitForSelector('#fx .fx-drop'); await sleep(350); await shot(d, 'dev-animation.png');
+  await d.waitForSelector('#fx .fx-t.on');
+  check('Animation nach dem Speichern zeigt die Änderungen', await d.locator('#fx .fx-c').count() === 2 && await d.locator('#fx .fx-pc.on').count() === 3, await d.locator('#fx .fx-c').allTextContents());
+  await shot(d, 'dev-animation-fertig.png');
+  await d.waitForFunction(() => !document.getElementById('fx'), null, { timeout: 5000 });
   check('Gespeichert', /Gespeichert/.test(await d.textContent('#state')) && await d.isDisabled('#save'), await d.textContent('#state'));
   const raw = gh.files.get('logins/kalkulation.enc');
   check('Ablage verschlüsselt', !!raw && !/diesel|cells/i.test(raw.content.toString('utf8')));
@@ -159,8 +164,26 @@ function check(name, ok, info) {
   await d.click('#da .main'); await d.waitForFunction(() => document.getElementById('dlg').hidden, null, { timeout: 15000 });
   check('Neuer Stand geladen', await val('p_pnr', 0) === '0,0100' && await d.locator('#tabs button.mod').count() === 2);
 
-  // Ohne offene Änderungen schließt das Fenster sofort
-  const zu = d.waitForEvent('close'); await d.evaluate(() => { transoilDev.close(); }).catch((e) => { if (!/closed/i.test(e.message)) throw e; }); await zu; // Fenster kann vor der Antwort weg sein
+  // Schließen: erst der Schredder, dann ist das Fenster zu
+  const zu = d.waitForEvent('close', { timeout: 8000 });
+  const weg = (e) => { if (!/closed/i.test(e.message)) throw e; }; // Fenster kann vor der Antwort weg sein
+  await d.evaluate(() => { transoilDev.close(); }).catch(weg);
+  const schredder = await d.waitForSelector('#shred .strip', { state: 'attached', timeout: 4000 }).then(() => true, () => false);
+  if (SHOTS) for (let i = 0; i < 4; i++) { await d.screenshot({ path: path.join(SHOTS, 'dev-schredder-' + i + '.png') }).catch(() => {}); await sleep(120); }
+  await zu;
+  check('Schredder beim Schließen', schredder);
+
+  // Offene Kalkulation übernimmt Werte von einem anderen PC von selbst, die Eingabe bleibt stehen
+  await m.goto('app://transoil/dieselkalkulation.html'); await sleep(1000);
+  await m.fill('#preis', '0,7');
+  const moest = await m.inputValue('#moest'), s1 = await other.load();
+  const t0 = Date.now();
+  await other.save({ ...s1.doc, sheets: { ...s1.doc.sheets, diesel: { ...s1.doc.sheets.diesel, cells: { ...s1.doc.sheets.diesel.cells, 'moest.gunvor_b7adv': 0.5 } } } }, s1.doc.rev, 'Gustl');
+  await m.waitForFunction(() => document.getElementById('moest').value === '0,5', null, { timeout: 45000 }).catch(() => {});
+  check('Offene Kalkulation übernimmt neue Werte ohne Klick', await m.inputValue('#moest') === '0,5' && await m.inputValue('#preis') === '0,7', moest + ' -> ' + await m.inputValue('#moest') + ' nach ' + Math.round((Date.now() - t0) / 1000) + ' s');
+  await shot(m, 'dev-uebernommen.png');
+  await other.save(s1.doc, s1.doc.rev + 1, 'Gustl');
+
 
   // Neustart: Werte sind noch da, auch ohne DEV-Anmeldung
   const closed = app.waitForEvent('close');

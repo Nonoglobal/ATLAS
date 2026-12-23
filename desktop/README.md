@@ -66,7 +66,8 @@ Unter *Settings → Secrets and variables → Actions* des Repos zwei Secrets an
   rechnen nur noch damit. Formeln zerlegt und rechnet `kalk.js` selbst, es wird kein `eval` benutzt.
 - DEV-Bereich: `lib/dev.js` (Zugang, Ablage) und `ui/dev.*` (Tabelle). Gespeichert werden nur die Abweichungen von den
   Anfangswerten, in `logins/kalkulation.enc`: `{"v":1,"box":…}`, `box` aus `seal()` in `lib/vault.js` mit dem Schlüssel der
-  Login-Datei und dem Zusatz `transoil:kalkulation`. Jeder PC holt sich den Stand beim Anmelden und alle 5 Minuten.
+  Login-Datei und dem Zusatz `transoil:kalkulation`. Jeder PC holt sich den Stand beim Anmelden, alle 30 Sekunden (`dev.syncSeconds`)
+  und sobald ein Programmfenster nach vorne kommt. Offene Kalkulationen übernehmen ihn sofort.
 - Neue Rechnung aufnehmen: in `kalk.js` eine weitere `sheet({…})` in `SHEETS` eintragen und in der Seite mit
   `TransoilKalk.calc(…)` rechnen. Die Tabelle im DEV-Bereich entsteht daraus von selbst.
 

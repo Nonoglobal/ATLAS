@@ -157,5 +157,16 @@
       "Marge, Ethanol-Anteil und Bio-Emissionen sind vorläufige Werte und lassen sich im DEV-Bereich ändern.",
       "Tastenkürzel: Strg+5 öffnet die Benzin Kalkulation."
     ]
+  },
+  {
+    "nr": 18,
+    "datum": "2026-12-23",
+    "titel": "DEV-Bereich: schneller auf allen PCs, mit Animationen",
+    "punkte": [
+      "Gespeicherte Änderungen aus dem DEV-Bereich kommen auf offenen Programmen jetzt nach rund 30 Sekunden an statt nach bis zu 5 Minuten.",
+      "Offene Kalkulationen übernehmen die neuen Werte von selbst, deine Eingaben bleiben stehen.",
+      "Beim Speichern laufen die geänderten Werte sichtbar durch die Leitung zu den PCs.",
+      "Beim Schließen geht der DEV-Bereich durch den Schredder."
+    ]
   }
 ]
