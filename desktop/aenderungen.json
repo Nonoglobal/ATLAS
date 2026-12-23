@@ -182,5 +182,17 @@
       "Das THG-Ziel wechselt mit dem Jahr, ab 1.1.2027 von 8 auf 9 %. Das betrifft nur Gunvor B7 ADV.",
       "Die Werte stehen im DEV-Bereich in der Tabelle Diesel und lassen sich dort ändern."
     ]
+  },
+  {
+    "nr": 20,
+    "datum": "2026-12-23",
+    "titel": "BOMBE: Heizöl-Lager vereinfacht",
+    "punkte": [
+      "Verkaufspreise: Unter „Einstellungen & Daten“ trägst du jetzt für jede Literstaffel den Bruttopreis selbst ein. Genau diese Preise stehen auf der Übersicht und im Preisrechner, es wird nichts mehr aus Mischpreis und Aufschlag gerechnet.",
+      "Als Startwerte stehen dort die zuletzt automatisch gerechneten Preise. Bitte einmal prüfen und anpassen.",
+      "Rohertrag, Wareneinsatz, Verkaufserlöse, Nettoerlös und Einkäufe seit Start sind im ganzen Heizöl-Lager weg. Bei Verkauf, Vorbestellungen, Buchungen und im CSV-Export stehen nur noch Preis netto, Preis brutto und Liter.",
+      "Verkaufsmischpreis und Lagerwert bleiben auf der Übersicht.",
+      "Direktlieferungen gibt es im Programm nicht mehr. Bereits eingebuchte Restliter bleiben als Einkauf im Lager, damit sich Bestand, Mischpreis und Lagerwert nicht ändern. Die alten Direktlieferungen sind weiterhin in der Datensicherung enthalten."
+    ]
   }
 ]

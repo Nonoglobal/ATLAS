@@ -45,18 +45,11 @@ test('Heizöl rechnet wie bisher', () => {
   }
 });
 
-test('Lager schlägt dieselben Preise vor wie bisher', () => {
-  const ceil = (x) => { const c = x * 100; return Math.ceil(c - Number.EPSILON * Math.max(1, Math.abs(c)) * 4) / 100; };
-  for (const t of soll.lager) {
-    const i = t.q >= 3000 ? 3 : t.q >= 1500 ? 2 : t.q >= 1000 ? 1 : t.q >= 500 ? 0 : -1;
-    if (i < 0) { assert.strictEqual(t.net, null); continue; }
-    const r = K.calc('lager', { 'misch.s0': t.avg, 'ust.s0': t.set.vat, 'basis.s0': t.set.basis === 'gross' ? 'brutto' : 'netto', ['auf.s' + i]: t.set.margins[i] }, none);
-    // die Seite sucht dazu den Nettopreis in vollen Cent
-    const v = t.set.vat, g = r.num('brutto.s' + i);
-    let n = Math.floor(g / (1 + v / 100) * 100 + 1e-6) / 100;
-    for (let k = 0; k < 5 && ceil(n * (1 + v / 100)) < g - 1e-9; k++) n = Math.round(n * 100 + 1) / 100;
-    near(n, t.net, JSON.stringify(t));
-  }
+test('Lager: Nettopreis kommt aus dem eingetragenen Bruttopreis', () => {
+  const r = K.calc('lager', { 'vk.s0': 1.8, 'vk.s3': 1.55, 'ust.s0': 20 }, none);
+  near(r.num('netto.s0'), 1.5, 'Staffel 1'); near(r.num('netto.s3'), 1.55 / 1.2, 'Staffel 4');
+  // Aufschläge und eigene Preisformeln aus der Zeit vor BOMBE werden verworfen, ohne den Rest zu stören
+  assert.deepStrictEqual(over('lager', { 'auf.s0': 0.3, 'basis.s0': 'brutto', 'brutto.s1': 2, 'pnr.s0': 0.02 }).sheets.lager.cells, { 'pnr.s0': 0.02 });
 });
 
 test('Alle Zellen rechnen ohne Fehler, Anzeige als C5 geht verlustfrei hin und zurück', () => {
@@ -92,8 +85,8 @@ test('Eingaben wie in Excel lesen', () => {
   assert.strictEqual(r('1.234,5'), 1234.5); assert.strictEqual(r('6,6 %'), 0.066); assert.strictEqual(r('0,11 €'), 0.11);
   assert.throws(() => r('abc'), K.CellError); assert.throws(() => r(''), K.CellError);
   assert.strictEqual(K.readInput(K.sheet('lager'), 'kap.s0', '105.000'), 105000);
-  assert.strictEqual(K.readInput(K.sheet('lager'), 'basis.s0', 'Brutto'), 'brutto');
-  assert.throws(() => K.readInput(K.sheet('lager'), 'basis.s0', 'egal'), K.CellError);
+  assert.strictEqual(K.readInput(K.sheet('diesel'), 'p_gut.gunvor_b7adv', 'JA'), 'ja');
+  assert.throws(() => K.readInput(K.sheet('diesel'), 'p_gut.gunvor_b7adv', 'egal'), K.CellError);
 });
 
 test('Formeln verschieben sich beim Kopieren, $ bleibt fest', () => {
@@ -125,6 +118,6 @@ test('Prüfung vor dem Speichern', () => {
   const bad = (sheet, cells) => assert.ok(K.check(sheet, over(sheet, cells)).length, JSON.stringify(cells));
   bad('heizoel', { 'ep.w': '=1/0' }); bad('heizoel', { 'ep.w': '={kpg.w}' }); bad('heizoel', { 'ust.w': -1 });
   bad('heizoel', { 'ep.w': '=1/({liter.w}-0)' }); // ohne Menge gäbe es keinen Preis
-  bad('lager', { 'ab.s1': 100 }); bad('lager', { 'kap.s0': 0 }); bad('lager', { 'auf.s0': -1 }); bad('diesel', { 'p_jahr.gunvor_b7adv': 2050 });
+  bad('lager', { 'ab.s1': 100 }); bad('lager', { 'kap.s0': 0 }); bad('lager', { 'pnr.s0': -1 }); bad('diesel', { 'p_jahr.gunvor_b7adv': 2050 });
   assert.deepStrictEqual(K.check('diesel', over('diesel', { 'p_jahr.gunvor_b7adv': 2027 })), []);
 });
