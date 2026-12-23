@@ -107,7 +107,7 @@
     home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/><path d="M10 20v-5.5h4V20"/>',
     ablage: '<rect x="2.5" y="5" width="11" height="13" rx="2"/><rect x="10.5" y="3" width="11" height="13" rx="2"/>',
     konto: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.5 7.5-5.5s6.2 1.9 7.5 5.5"/>',
-    backup: '<path d="M12 3.5v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16"/>',
+    sicherheit: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8.2-7.5 9.8-4.4-1.6-7.5-5.2-7.5-9.8V5.8z"/><path d="m8.8 11.8 2.3 2.3 4.2-4.4"/>',
     liefernotiz: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
     update: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/><path d="M12 8v5l3 2"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>'
@@ -121,7 +121,7 @@
       ['home', 'Startseite  (Strg+Umschalt+H)'],
       ['ablage', 'Ablage öffnen  (Strg+Umschalt+A)'],
       ['konto', 'Konto: Passwort und Windows Hello'],
-      ['backup', 'Sicherheit: Sicherung und Passwörter'],
+      ['sicherheit', 'Sicherheit: Notfall- und Genehmigungspasswort'],
       ['update', 'Nach Updates suchen'],
       ['sep'],
       ['lock', 'Sperren  (Strg+L)']

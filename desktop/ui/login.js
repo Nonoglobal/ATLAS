@@ -120,21 +120,18 @@
     );
   }
 
-  // ---------- Daten nicht lesbar: aus Sicherung holen ----------
+  // ---------- Daten nicht lesbar: leer neu anfangen ----------
   function restoreView(why) {
     const m = msgEl();
-    const btn = h('button', { class: 'btn', type: 'submit' }, 'Sicherung wählen und einspielen');
+    const btn = h('button', { class: 'btn', type: 'button', on: { click: () => busy(btn, async () => {
+      const r = await api.startEmpty();
+      if (!r.ok) return setMsg(m, r.error);
+      next(r);
+    }) } }, 'Leer neu anfangen');
     render(
       h('h1', {}, 'Daten nicht lesbar'),
-      h('p', {}, String(why || '') + ' Mit einer Sicherung geht es weiter. Die jetzigen Dateien werden nicht gelöscht, sondern zur Seite gelegt.'),
-      form(async () => {
-        await busy(btn, async () => {
-          const r = await api.restoreBroken(val('bp'));
-          if (!r.ok) return setMsg(m, r.error);
-          next(r);
-        });
-      }, ...pwField('bp', 'Sicherungs-Passwort oder Notfall-Passwort', 'off'), btn, m),
-      link('Keine Sicherung vorhanden', async () => { const r = await api.startEmpty(); if (!r.ok) setMsg(m, r.error); else next(r); }),
+      h('p', {}, String(why || '') + ' Die jetzigen Dateien werden nicht gelöscht, sondern zur Seite gelegt. Hast du im Heizöl-Lager eine Sicherung heruntergeladen, kannst du sie danach dort wieder importieren.'),
+      btn, m,
       link('Zurück zur Anmeldung', async () => { await api.cancelWaiting(); st = await api.status(); loginView(); }),
     );
   }
@@ -257,61 +254,24 @@
     render(...nodes);
   }
 
-  // ---------- Sicherheit: Sicherung, Notfall- und Genehmigungspasswort ----------
+  // ---------- Sicherheit: Notfall- und Genehmigungspasswort ----------
   const two = (a, b, m) => (val(a) === val(b) ? true : (setMsg(m, 'Die neuen Passwörter stimmen nicht überein.'), false));
   const clear = (...ids) => ids.forEach((id) => { document.getElementById(id).value = ''; });
-  const day = (iso) => String(iso || '').split('-').reverse().join('.');
 
-  async function securityView(note) {
+  async function securityView() {
     const sec = await api.securityStatus();
     const min = '(mindestens ' + st.minLength + ' Zeichen)';
-    const b = st.backup;
-    let dir = b ? b.dir : '';
+    const nodes = [];
 
-    // 1. Sicherung
-    const m1 = msgEl();
-    const dirEl = h('div', { class: 'path' }, dir || 'Noch kein Ordner gewählt');
-    const pick = h('button', { class: 'btn alt', type: 'button', on: { click: async () => {
-      const r = await api.backupFolder();
-      if (r.ok) { dir = r.dir; dirEl.textContent = dir; } else if (r.error) setMsg(m1, r.error);
-    } } }, 'Ordner wählen');
-    const save = h('button', { class: 'btn', type: 'submit' }, b ? 'Änderungen speichern' : 'Sicherung einschalten');
-    const nodes = [
-      h('h1', {}, 'Tägliche Sicherung', h('span', { class: 'badge' + (b && !b.error ? ' on' : '') }, b ? (b.error ? 'Fehler' : 'aktiv') : 'aus')),
-      h('p', { class: 'small' }, 'TransOil sichert jeden Tag verschlüsselt in diesen Ordner. Am besten ein USB-Stick, ein Netzlaufwerk oder OneDrive. Die Sicherung geht auf jedem PC auf, auch wenn dieser kaputt ist.'),
-      b && b.error ? h('p', { class: 'warn' }, b.error) : null,
-      b && b.last ? h('p', { class: 'small' }, 'Letzte Sicherung: ' + day(b.last)) : null,
-      form(async () => {
-        if (!two('b1', 'b2', m1)) return;
-        await busy(save, async () => {
-          const r = await api.backupSetup(val('b1'));
-          if (!r.ok) return setMsg(m1, r.error);
-          st = await api.status();
-          securityView('Gesichert: ' + r.file);
-        });
-      }, dirEl, pick,
-      ...pwField('b1', (b ? 'Neues Sicherungs-Passwort, leer = unverändert ' : 'Sicherungs-Passwort ') + min, 'new-password'),
-      ...pwField('b2', 'Wiederholen', 'new-password'), save),
-    ];
-    if (b) {
-      const now = h('button', { class: 'btn alt', type: 'button', on: { click: () => busy(now, async () => {
-        const r = await api.backupNow();
-        setMsg(m1, r.ok ? 'Gesichert: ' + r.file : r.error, r.ok);
-      }) } }, 'Jetzt sichern');
-      nodes.push(now);
-    }
-    nodes.push(m1);
-    if (note) setMsg(m1, note, true);
-
-    // 2. Notfall-Passwort
+    // 1. Notfall-Passwort
     const m2 = msgEl();
     const rec = h('button', { class: 'btn', type: 'submit' }, 'Notfall-Passwort ändern');
-    // 3. Genehmigungspasswort
+    // 2. Genehmigungspasswort
     const m3 = msgEl();
     const app = h('button', { class: 'btn', type: 'submit' }, sec.approvalSet ? 'Genehmigungspasswort ändern' : 'Genehmigungspasswort festlegen');
-    if (!sec.online) nodes.push(h('div', { class: 'sep' }), h('p', { class: 'small' }, 'Notfall- und Genehmigungspasswort lassen sich nur mit Internet ändern.'));
+    if (!sec.online) nodes.push(h('h1', {}, 'Sicherheit'), h('p', { class: 'small' }, 'Notfall- und Genehmigungspasswort lassen sich nur mit Internet ändern.'));
     else {
-      nodes.push(h('div', { class: 'sep' }),
+      nodes.push(
         h('h1', {}, 'Notfall-Passwort', h('span', { class: 'badge' + (sec.recoverySet ? ' on' : '') }, sec.recoverySet ? 'neu festgelegt' : 'bitte ändern')),
         h('p', { class: 'small' }, 'Hilft, wenn ein Passwort vergessen wurde. Bitte auf Papier an einem sicheren Ort aufbewahren: Sind Login- und Notfall-Passwort weg, kann niemand die Daten öffnen.'),
         form(async () => {
@@ -337,21 +297,8 @@
         ...pwField('a2', 'Wiederholen', 'new-password'), app, m3));
     }
 
-    // 4. Wiederherstellen
-    const m4 = msgEl();
-    const back = h('button', { class: 'btn alt', type: 'submit' }, 'Sicherung einspielen');
-    nodes.push(h('div', { class: 'sep' }),
-      h('h1', {}, 'Aus Sicherung wiederherstellen'),
-      h('p', { class: 'small' }, 'Zum Beispiel auf einem neuen PC. Ersetzt alle Daten auf diesem PC.'),
-      form(async () => {
-        await busy(back, async () => {
-          const r = await api.backupRestore(val('w0'));
-          if (!r.ok) { if (r.error) setMsg(m4, r.error); return; }
-          clear('w0'); setMsg(m4, 'Sicherung eingespielt.', true);
-        });
-      }, ...pwField('w0', 'Sicherungs-Passwort oder Notfall-Passwort', 'off'), back, m4),
-      h('button', { class: 'link', type: 'button', on: { click: () => api.close() } }, b ? 'Schließen' : 'Später einrichten'));
-    render(...nodes.filter(Boolean));
+    nodes.push(h('button', { class: 'link', type: 'button', on: { click: () => api.close() } }, 'Schließen'));
+    render(...nodes);
     window.scrollTo(0, 0);
   }
 

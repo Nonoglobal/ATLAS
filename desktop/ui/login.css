@@ -59,6 +59,4 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:36px;-webkit-
 .news li{margin:4px 0}
 
 /* Sicherheit */
-.path{margin-top:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;font-size:13px;color:#ddd;word-break:break-all;user-select:text}
-.path + .btn{margin-top:10px}
 .warn{color:var(--err);font-size:13px}

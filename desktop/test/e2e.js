@@ -73,7 +73,6 @@ async function startMock() {
   const mock = await startMock();
   const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-e2e-'));
   const dry = path.join(ud, 'installer.json');
-  const sich = path.join(ud, 'usb-stick'); fs.mkdirSync(sich);
   const env = {
     ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_RECOVERY_PUB: await fallbackPublicKey(REC), TRANSOIL_UPDATE_PUB: mock.pub, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: 'test-datei-schluessel-123',
     TRANSOIL_LOGIN_API: mock.url, TRANSOIL_UPDATE_CHANNEL: 'desktop-test', TRANSOIL_UPDATE_DRYRUN: dry,
@@ -128,18 +127,15 @@ async function startMock() {
   await sleep(600);
   check('„Was ist neu“ schließt mit „Alles klar“', !app.windows().some((x) => /#neu/.test(x.url())));
 
-  // Sicherung einrichten: das Fenster kommt von selbst, solange keine eingerichtet ist
+  // Sicherheit: kommt nicht mehr von selbst, sondern über das Symbol oben rechts
   const shot = async (win, name) => { if (process.env.E2E_SHOTS) await win.screenshot({ path: path.join(process.env.E2E_SHOTS, name), fullPage: true }); };
-  const pickPath = (a, p) => a.evaluate(({ dialog }, x) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [x] }); dialog.showMessageBox = async () => ({ response: 0 }); }, p);
+  await sleep(2000);
+  check('Kein Fenster drängt sich nach „Was ist neu“ auf', !app.windows().some((x) => /login\.html/.test(x.url())));
+  await m.click('#to-tools [aria-label^="Sicherheit"]');
   const s = await waitWin(app, /login\.html#sicherheit/);
-  await s.waitForSelector('#b1');
+  await s.waitForSelector('#a0');
   await shot(s, 'sicherheit.png');
-  await pickPath(app, sich);
-  await s.click('text=Ordner wählen');
-  await s.fill('#b1', 'E2E-Sicherung-123'); await s.fill('#b2', 'E2E-Sicherung-123');
-  await s.click('text=Sicherung einschalten');
-  await s.waitForSelector('.msg.success', { timeout: 20000 });
-  check('Sicherung eingerichtet und geschrieben', fs.readdirSync(sich).some((f) => f.endsWith('.transoil')));
+  check('Keine Sicherung mehr im Fenster „Sicherheit“', !/Sicherung/.test(await s.textContent('#view')));
   await s.fill('#a0', REC); await s.fill('#a1', 'E2E-Genehmigung'); await s.fill('#a2', 'E2E-Genehmigung');
   await s.click('text=Genehmigungspasswort festlegen');
   await s.waitForSelector('text=Genehmigungspasswort gespeichert.', { timeout: 20000 }).then(() => check('Genehmigungspasswort festgelegt', true), () => check('Genehmigungspasswort festgelegt', false));
@@ -355,7 +351,7 @@ async function startMock() {
   check('Download ohne Zugang an den Download-Server', !!mock.seen.download && mock.seen.download.auth === null);
   check('Heruntergeladene Datei vollständig', !!inst && fs.existsSync(inst.file) && fs.readFileSync(inst.file).equals(SETUP));
 
-  // 6. Neuer PC: Sicherung einspielen. Danach ein zweiter Login, der an diesem PC erst freigeschaltet werden muss.
+  // 6. Zweiter Login, der an diesem PC erst freigeschaltet werden muss
   {
     const ud2 = path.join(ud, 'neuer-pc'); fs.mkdirSync(ud2);
     let { app: a2, w: w2 } = await launch(ud2);
@@ -363,13 +359,7 @@ async function startMock() {
     let m2 = await waitWin(a2, /index\.html/);
     const n2 = await waitWin(a2, /#neu/);
     await n2.click('text=Alles klar', { noWaitAfter: true }).catch(() => {});
-    const s2 = await waitWin(a2, /#sicherheit/);
-    await s2.waitForSelector('#w0');
-    await pickPath(a2, path.join(sich, fs.readdirSync(sich).find((f) => f.endsWith('.transoil'))));
-    await s2.fill('#w0', 'E2E-Sicherung-123'); await s2.click('text=Sicherung einspielen');
-    await s2.waitForSelector('text=Sicherung eingespielt.', { timeout: 20000 }).catch(() => {});
-    m2 = await waitWin(a2, /index\.html/);
-    check('Sicherung auf einem anderen PC eingespielt', (await m2.evaluate(() => localStorage.getItem('e2e-alt'))) === 'AUS-2.1');
+    await m2.evaluate(() => localStorage.setItem('e2e-alt', 'VON-LUKA'));
     const end = async (x) => { const c = x.waitForEvent('close'); await x.evaluate(({ app: q }) => q.exit(0)).catch(() => {}); await c; };
     await sleep(500); await end(a2);
 
@@ -385,7 +375,7 @@ async function startMock() {
     await shot(w2, 'freischalten.png');
     await w2.fill('#gp', REC); await w2.click('button[type=submit]', { noWaitAfter: true });
     m2 = await waitWin(a2, /index\.html/);
-    check('Mit Notfall-Passwort freigeschaltet', (await m2.evaluate(() => localStorage.getItem('e2e-alt'))) === 'AUS-2.1');
+    check('Mit Notfall-Passwort freigeschaltet', (await m2.evaluate(() => localStorage.getItem('e2e-alt'))) === 'VON-LUKA');
     await end(a2);
   }
 

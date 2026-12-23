@@ -8,7 +8,6 @@ const config = require('./config');
 const { Vault } = require('./lib/vault');
 const { DataVault } = require('./lib/datavault');
 const { LoginStore, nameKey, offlineLogin } = require('./lib/logins');
-const backups = require('./lib/backup');
 const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
@@ -56,7 +55,6 @@ function start() {
   const DATA_DIR = path.join(app.getPath('userData'), 'daten');
   const LEGACY_DIR = path.join(app.getPath('userData'), 'tresor'); // Version 1.0/1.1 (ein Konto pro PC)
   const OLD_HELLO_FILE = path.join(DATA_DIR, 'hello.json'); // bis Version 2.1 (nur Ja/Nein-Prüfung)
-  const LOCAL_BACKUPS = path.join(app.getPath('userData'), 'sicherungen');
   const LAST_FILE = path.join(DATA_DIR, 'zuletzt.json');
   const NEWS_FILE = path.join(DATA_DIR, 'neuigkeiten.json'); // welche Änderungen an diesem PC schon gezeigt wurden
   let data = null;        // verschlüsselte Programmdaten auf diesem PC
@@ -66,7 +64,6 @@ function start() {
   let waiting = null;     // Sitzung, deren Login an diesem PC noch freigeschaltet werden muss
   let softLocked = false; // gesperrt, Fenster nur versteckt (Pause), damit nichts Offenes verloren geht
   let hiddenWins = [];
-  let restoreWarned = false;
   let pendingLegacy = false;
   const ready = () => !!(currentUser && data && data.isOpen() && !pendingLegacy);
   const active = () => ready() && !softLocked;
@@ -246,10 +243,7 @@ function start() {
     win.removeMenu();
     guardNavigation(win);
     win.loadURL(ORIGIN + '/__app/login.html#neu');
-    win.on('closed', () => {
-      if (newsWin === win) newsWin = null;
-      if (active() && !installing && mainWin && !data.intern.backup) setTimeout(() => openKonto('sicherheit'), 300);
-    });
+    win.on('closed', () => { if (newsWin === win) newsWin = null; });
   }
 
   // ---------- Updates ----------
@@ -658,39 +652,6 @@ function start() {
     locking = false;
   }
 
-  // ---------- Sicherung ----------
-  // Einmal am Tag automatisch: immer in den Programmordner und zusätzlich in den gewählten Ordner.
-  function runBackup() {
-    const cfg = data.intern.backup;
-    if (!cfg) throw new Error('Die Sicherung ist noch nicht eingerichtet.');
-    const all = data.getAll();
-    const recPub = sess.recoveryPub || (data.ring.recovery && data.ring.recovery.pub); // ohne Internet: gemerkter Wert
-    fs.mkdirSync(LOCAL_BACKUPS, { recursive: true });
-    backups.write(LOCAL_BACKUPS, cfg, all, recPub);
-    let file;
-    try { file = backups.write(cfg.dir, cfg, all, recPub); } catch (e) {
-      data.setIntern('backup', { ...cfg, lastError: e.message });
-      throw e;
-    }
-    data.setIntern('backup', { ...cfg, last: backups.localDay(), lastError: '' });
-    return file;
-  }
-
-  function dailyBackup() {
-    if (!ready() || installing) return;
-    const cfg = data.intern.backup;
-    if (!cfg || cfg.last === backups.localDay()) return;
-    try { runBackup(); restoreWarned = false; } catch (e) {
-      if (restoreWarned || softLocked) return;
-      restoreWarned = true;
-      dialog.showMessageBox(mainWin || undefined, {
-        type: 'warning', title: 'TransOil', message: 'Die tägliche Sicherung hat nicht geklappt.',
-        detail: e.message + '\n\nIst der USB-Stick oder das Laufwerk angesteckt? TransOil versucht es jede Stunde wieder. ' +
-          'Den Ordner änderst du mit dem Sicherungs-Symbol oben rechts.' + (cfg.last ? '\nLetzte Sicherung: ' + cfg.last.split('-').reverse().join('.') : ''),
-      });
-    }
-  }
-
   function about() {
     dialog.showMessageBox(mainWin || undefined, {
       type: 'info', title: 'Über TransOil', message: 'TransOil Desktop ' + app.getVersion(),
@@ -713,7 +674,7 @@ function start() {
       case 'update': return openUpdate(win);
       case 'liefernotiz': return openNote();
       case 'dev': return dev.open();
-      case 'backup': return openKonto('sicherheit', win);
+      case 'sicherheit': return openKonto('sicherheit', win);
       case 'lock': return lock();
       case 'about': return about();
       case 'home': return go('index.html');
@@ -823,16 +784,13 @@ function start() {
     if (failed >= 3) await sleep(Math.min(30000, 1000 * 2 ** (failed - 3)));
   }
 
-  let backupTimer = null;
   function enterApp(e) {
     openMain();
     scheduleUpdateChecks();
     dev.start();
     maybeShowNews();
-    if (!backupTimer) backupTimer = setInterval(dailyBackup, 60 * 60 * 1000);
-    setTimeout(dailyBackup, 20000);
-    // Solange keine Sicherung eingerichtet ist: beim Start daran erinnern (nicht zugleich mit „Was ist neu“)
-    if (!data.intern.backup && !newsToShow.length) setTimeout(() => openKonto('sicherheit'), 1500);
+    // Bis Nr. 24 gab es eine tägliche Sicherung: ihre Einstellungen samt Schlüssel nicht weiter aufheben
+    if (data.intern.backup) data.setIntern('backup', undefined);
     closeLogin(e);
   }
 
@@ -931,7 +889,6 @@ function start() {
   handle('status', async () => {
     const h = data.hello();
     const last = readJson(LAST_FILE);
-    const cfg = active() ? data.intern.backup : null;
     return {
       ok: true,
       configured: store.configured(),
@@ -947,7 +904,6 @@ function start() {
       lockMinutes: config.lockMinutes,
       version: app.getVersion(),
       dataDir: active() ? DATA_DIR : '',
-      backup: cfg ? { dir: cfg.dir, last: cfg.last, error: cfg.lastError } : null,
     };
   });
 
@@ -991,26 +947,13 @@ function start() {
 
   handle('cancelWaiting', async () => { if (waiting) endSession(); return { ok: true }; });
 
-  // Daten auf diesem PC nicht lesbar: Bestand zur Seite legen und aus einer Sicherung neu anfangen
-  handle('restoreBroken', async (e, secret) => {
-    if (!waiting) throw new Error('Nicht erlaubt.');
-    if (waiting.offline) throw new Error('Dafür ist Internet nötig.');
-    const b = await chooseBackup(e, str(secret));
-    if (!b) return { ok: false, error: 'Keine Datei gewählt.' };
-    if (fs.existsSync(DATA_DIR)) data.setAside();
-    const w = waiting;
-    data.open({ key: w.user.key, priv: w.priv }, w);
-    data.replaceAll(b.data);
-    return opened(e, w, []);
-  });
-
-  // Keine Sicherung vorhanden: leer neu anfangen. Die unlesbaren Dateien bleiben in einem eigenen Ordner liegen.
+  // Daten auf diesem PC nicht lesbar: leer neu anfangen. Die unlesbaren Dateien bleiben in einem eigenen Ordner liegen.
   handle('startEmpty', async (e) => {
     if (!waiting) throw new Error('Nicht erlaubt.');
     if (waiting.offline) throw new Error('Dafür ist Internet nötig.');
     const r = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender), {
       type: 'warning', buttons: ['Leer neu anfangen', 'Abbrechen'], defaultId: 1, cancelId: 1, noLink: true, title: 'TransOil',
-      message: 'Ohne Sicherung neu anfangen?', detail: 'TransOil startet dann ohne Buchungen. Die unlesbaren Dateien werden nicht gelöscht, sondern in einen eigenen Ordner verschoben.',
+      message: 'Leer neu anfangen?', detail: 'TransOil startet dann ohne Buchungen. Die unlesbaren Dateien werden nicht gelöscht, sondern in einen eigenen Ordner verschoben.',
     });
     if (r.response !== 0) return { ok: false, error: '' };
     if (fs.existsSync(DATA_DIR)) data.setAside();
@@ -1019,70 +962,10 @@ function start() {
     return opened(e, w, []);
   });
 
-  async function chooseBackup(e, secret) {
-    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: 'TransOil-Sicherung wählen', properties: ['openFile'], filters: [{ name: 'TransOil-Sicherung', extensions: [backups.EXT.slice(1)] }],
-    });
-    if (r.canceled || !r.filePaths[0]) return null;
-    if (fs.statSync(r.filePaths[0]).size > 400 * 1024 * 1024) throw new Error('Die Datei ist zu groß.');
-    return backups.read(fs.readFileSync(r.filePaths[0], 'utf8'), secret);
-  }
-
-  // ---------- Sicherheit: Sicherung, Notfall- und Genehmigungspasswort ----------
+  // ---------- Sicherheit: Notfall- und Genehmigungspasswort ----------
   handle('securityStatus', async () => {
     if (!active()) throw new Error('Gesperrt.');
     try { return { ok: true, online: true, ...(await store.status()) }; } catch (err) { return { ok: true, online: false }; }
-  });
-
-  handle('backupFolder', async (e) => {
-    if (!active()) throw new Error('Gesperrt.');
-    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: 'Ordner für die tägliche Sicherung wählen (am besten USB-Stick oder Netzlaufwerk)', properties: ['openDirectory', 'createDirectory'],
-    });
-    if (r.canceled || !r.filePaths[0]) return { ok: false, error: '' };
-    return { ok: true, dir: (chosenDir = r.filePaths[0]) };
-  });
-  let chosenDir = '';
-
-  handle('backupSetup', async (e, pw) => {
-    if (!active()) throw new Error('Gesperrt.');
-    const old = data.intern.backup;
-    const dir = chosenDir || (old && old.dir);
-    if (!dir) throw new Error('Bitte zuerst einen Ordner wählen.');
-    // Ohne neues Passwort nur den Ordner ändern
-    if (!str(pw) && old) data.setIntern('backup', { ...old, dir });
-    else { checkNewPassword(str(pw)); data.setIntern('backup', await backups.createConfig(str(pw), dir)); }
-    chosenDir = '';
-    return { ok: true, file: runBackup() };
-  });
-
-  handle('backupNow', async () => {
-    if (!active()) throw new Error('Gesperrt.');
-    return { ok: true, file: runBackup() };
-  });
-
-  handle('backupRestore', async (e, secret) => {
-    if (!active()) throw new Error('Gesperrt.');
-    const b = await wrongCounts(() => chooseBackup(e, str(secret)));
-    if (!b) return { ok: false, error: '' };
-    const when = b.created ? new Date(b.created).toLocaleString('de-AT') : 'unbekannt';
-    const r = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender), {
-      type: 'warning', buttons: ['Sicherung einspielen', 'Abbrechen'], defaultId: 1, cancelId: 1, noLink: true, title: 'TransOil',
-      message: 'Alle Daten auf diesem PC durch die Sicherung ersetzen?',
-      detail: 'Sicherung vom ' + when + ' (PC: ' + String(b.pc || '?') + '). Der jetzige Stand wird vorher zur Seite gelegt.',
-    });
-    if (r.response !== 0) return { ok: false, error: '' };
-    // jetziger Stand bleibt als verschlüsselte Datei neben den Daten liegen
-    data.flush();
-    fs.copyFileSync(data.dataFile, path.join(DATA_DIR, 'vor-sicherung-' + Date.now() + '.enc'));
-    // Offene Seiten halten den alten Stand im Speicher: erst schließen, dann ersetzen
-    if (noteWin && !noteWin.isDestroyed()) noteWin.destroy();
-    const extra = [...lagerWins].map((w) => ({ w, url: w.webContents.getURL() }));
-    for (const w of [mainWin, ...lagerWins]) if (isRunning(w)) await w.loadURL('about:blank').catch(() => {});
-    data.replaceAll(b.data);
-    for (const { w, url } of extra) if (isRunning(w)) w.loadURL(url).catch(() => {});
-    go('index.html');
-    return { ok: true, count: Object.keys(b.data).length };
   });
 
   handle('setApproval', async (e, recovery, pw) => {
@@ -1099,8 +982,6 @@ function start() {
     const pub = await wrongCounts(() => store.setRecovery(str(oldPw), str(pw)));
     sess.recoveryPub = pub;
     data.syncAccess(sess);
-    // Sicherung von heute gleich mit dem neuen Notfall-Passwort neu schreiben
-    if (data.intern.backup) { try { runBackup(); } catch (err) { /* meldet sich beim nächsten Mal */ } }
     return { ok: true };
   });
 
