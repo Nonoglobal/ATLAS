@@ -35,3 +35,11 @@ test('Werte lassen sich im DEV-Bereich ändern', () => {
   for (const c of s.cols) near(K.calc('benzin', {}, o).num('marge.' + c.id), 0.03, c.id);
   assert.deepStrictEqual(K.check('benzin', o), []);
 });
+
+test('Vorerst ausgeblendet: keine Seite, keine Kachel, kein Tastenkürzel', () => {
+  const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..', '..');
+  assert.strictEqual(s.pause, true);
+  assert.ok(!fs.existsSync(path.join(root, 'benzin.html')));
+  assert.ok(!/benzin/i.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')));
+  assert.ok(!fs.readFileSync(path.join(root, 'desktop', 'main.js'), 'utf8').includes('benzin.html'));
+});
