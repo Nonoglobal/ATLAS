@@ -255,5 +255,14 @@
       "Schon angelegte Sicherungsdateien werden nicht gelöscht. TransOil kann sie aber nicht mehr einspielen.",
       "Notfall- und Genehmigungspasswort änderst du jetzt mit dem Schild-Symbol oben rechts."
     ]
+  },
+  {
+    "nr": 26,
+    "datum": "2026-12-28",
+    "titel": "Updates laufen zuverlässiger",
+    "punkte": [
+      "Hält Windows oder der Virenscanner die geladene Update-Datei kurz fest, bricht das Update nicht mehr mit „EPERM“ ab. TransOil wartet und versucht es von selbst weiter.",
+      "Reste eines früheren Update-Versuchs stören nicht mehr."
+    ]
   }
 ]

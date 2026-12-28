@@ -8,6 +8,9 @@ const crypto = require('crypto');
 const { verify } = require('./signing');
 
 const ASSET_RE = /^TransOil-Setup-(\d+)\.(\d+)\.(\d+)\.exe$/;
+const RUN_DIR = 'laden-'; // jeder Download bekommt einen eigenen Unterordner laden-xxxxxx
+// Windows meldet so, dass gerade ein anderes Programm (z. B. der Virenscanner) die Datei festhält
+const LOCKED = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
 class UpdateError extends Error {
   constructor(message, code) { super(message); this.code = code; }
@@ -25,6 +28,22 @@ function compareVersions(a, b) {
   return 0;
 }
 
+/** Umbenennen mit Geduld: Virenscanner halten eine frisch geladene Setup-Datei oft einige Sekunden fest */
+async function moveFile(from, to, waits) {
+  for (let i = 0; ; i++) {
+    try { return fs.renameSync(from, to); } catch (e) {
+      if (!LOCKED.has(e.code)) throw e;
+      if (i >= waits.length) break;
+    }
+    await new Promise((r) => setTimeout(r, waits[i]));
+  }
+  // Umbenennen bleibt gesperrt, Lesen geht meist trotzdem: dann eben kopieren
+  try { fs.copyFileSync(from, to); } catch (e) {
+    if (!LOCKED.has(e.code)) throw e;
+    throw new UpdateError('Windows oder der Virenscanner hält die Update-Datei fest. Bitte den PC neu starten und nochmal versuchen.', 'locked');
+  }
+}
+
 class Updater {
   /**
    * @param {object} o
@@ -34,10 +53,11 @@ class Updater {
    * @param {string} o.dir         Ordner für den Download
    * @param {string} o.publicKey   öffentlicher Schlüssel für die Unterschrift
    * @param {Function} o.fetch
+   * @param {number[]} [o.renameWaits]  Pausen (ms) zwischen den Versuchen beim Umbenennen
    * @param {Function} [o.locate]  (url, headers) => Ziel einer Weiterleitung oder null
    */
   constructor(o) {
-    Object.assign(this, { apiBase: 'https://api.github.com' }, o);
+    Object.assign(this, { apiBase: 'https://api.github.com', renameWaits: [250, 500, 1000, 2000, 3000, 4000, 5000] }, o);
     this.channels = [...new Set((o.channels || []).filter(Boolean))];
   }
 
@@ -110,7 +130,17 @@ class Updater {
   async download(info, onProgress) {
     if (!info || !ASSET_RE.test(info.name) || !Number.isFinite(info.id) || !/^[0-9a-f]{64}$/.test(info.sha256)) throw new UpdateError('Ungültiges Update.', 'input');
     fs.mkdirSync(this.dir, { recursive: true });
-    const target = path.join(this.dir, info.name);
+    // Eigener Ordner je Versuch: eine noch gesperrte Datei von vorher kann so nicht im Weg sein
+    const run = fs.mkdtempSync(path.join(this.dir, RUN_DIR));
+    try {
+      return await this.fetchTo(path.join(run, info.name), info, onProgress);
+    } catch (e) {
+      try { fs.rmSync(run, { recursive: true, force: true }); } catch (x) { /* gesperrt: räumt der nächste Start weg */ }
+      throw e;
+    }
+  }
+
+  async fetchTo(target, info, onProgress) {
     const part = target + '.teil';
     const res = await this.asset(info.id);
     if (!res.body) throw new UpdateError('Download fehlgeschlagen.', 'http');
@@ -130,17 +160,13 @@ class Updater {
         if (onProgress) onProgress(got, info.size);
       }
     } catch (e) {
-      fs.closeSync(fd);
-      try { fs.unlinkSync(part); } catch (x) { /* egal */ }
       throw new UpdateError('Download abgebrochen. Bitte nochmal versuchen.', 'offline');
+    } finally {
+      fs.closeSync(fd);
     }
-    fs.closeSync(fd);
     const sum = hash.digest('hex');
-    if (got !== info.size || sum !== info.sha256) {
-      try { fs.unlinkSync(part); } catch (x) { /* egal */ }
-      throw new UpdateError('Die heruntergeladene Datei ist beschädigt. Bitte nochmal versuchen.', 'data');
-    }
-    fs.renameSync(part, target);
+    if (got !== info.size || sum !== info.sha256) throw new UpdateError('Die heruntergeladene Datei ist beschädigt. Bitte nochmal versuchen.', 'data');
+    await moveFile(part, target, this.renameWaits);
     return target;
   }
 
@@ -148,7 +174,8 @@ class Updater {
   cleanup() {
     try {
       for (const f of fs.readdirSync(this.dir)) {
-        if (ASSET_RE.test(f) || f.endsWith('.teil')) { try { fs.unlinkSync(path.join(this.dir, f)); } catch (e) { /* egal */ } }
+        if (!ASSET_RE.test(f) && !f.endsWith('.teil') && !f.startsWith(RUN_DIR)) continue;
+        try { fs.rmSync(path.join(this.dir, f), { recursive: true, force: true }); } catch (e) { /* noch gesperrt: beim nächsten Start */ }
       }
     } catch (e) { /* Ordner gibt es nicht */ }
   }
