@@ -1,0 +1,84 @@
+'use strict';
+// Startet das echte Programm mit einem nachgebauten GitHub: Passwort, Mindmap, Code ändern, übertragen, freigeben, Schlüssel, Pause, Pflicht.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { _electron } = require('playwright-core');
+const { fakeGithub, git, HAUPT } = require('./fake-github');
+const S = require('../gemeinsam/steuerung');
+
+// Eigenes Passwort nur für diesen Test
+const HASH = require('crypto').scryptSync('XYZ', 'transoil-terminal-dev', 32, { N: 1 << 15, r: 8, p: 1, maxmem: 1 << 27 }).toString('base64');
+const BILDER = process.env.E2E_SHOTS || path.join(os.tmpdir(), 'terminal-bilder');
+const lies = (p) => fs.readFileSync(path.join(HAUPT, p), 'utf8').replace(/\r\n/g, '\n');
+let schlecht = 0;
+const pruefe = (name, ok, info = '') => { console.log((ok ? 'OK      ' : 'FEHLER  ') + name + (ok ? '' : ' ' + info)); if (!ok) schlecht++; };
+async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = await fn(); if (r) return r; if (Date.now() - t > ms) return null; await new Promise((x) => setTimeout(x, 150)); } }
+
+(async () => {
+  fs.mkdirSync(BILDER, { recursive: true });
+  const extra = Object.fromEntries(git('ls-files', '-mo', '--exclude-standard').trim().split('\n').filter((p) => /\.(js|json|html|css)$/.test(p) && fs.existsSync(path.join(HAUPT, p))).map((p) => [p, lies(p)]));
+  const g = await fakeGithub({ extra: { ...extra, 'terminal/karte.json': lies('terminal/karte.json') } }), ud = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-e2e-'));
+  const starten = async () => {
+    const app = await _electron.launch({ executablePath: require('electron'), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), path.join(__dirname, '..')], env: { ...process.env, TERMINAL_API: g.url, TERMINAL_USER_DATA: ud, TERMINAL_TAKT: '1500', TERMINAL_HASH: HASH } });
+    const w = await app.firstWindow(), fehler = [];
+    w.on('pageerror', (e) => fehler.push(e.message)); w.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 860));
+    await w.waitForSelector('#pw', { state: 'attached' }); await w.waitForTimeout(300);
+    return { app, w, fehler, bild: (n) => w.screenshot({ path: path.join(BILDER, n + '.png') }) };
+  };
+  const karteDa = (w) => bis(() => w.evaluate(() => window.__karte.an && window.__karte.knoten.size > 50 && !window.__karte.wachsen), 60000);
+
+  let { app, w, fehler, bild } = await starten();
+  pruefe('Vor dem Passwort gibt es keine Daten', !(await w.evaluate(() => window.dev.stand())).ok);
+  await w.keyboard.type('xyz'); await w.waitForTimeout(700);
+  pruefe('Kleingeschrieben geht nicht auf', (await w.textContent('#schloss p')).includes('Großbuchstaben'));
+  await w.waitForTimeout(400); await w.keyboard.type('XYZ');
+  pruefe('Das Passwort öffnet die Mindmap', await karteDa(w)); await w.waitForTimeout(600); await bild('1-mindmap');
+
+  // Verbinden
+  await w.click('[data-tafel=verbindung]'); await w.fill('#tafel input[type=password]', 'test_falsch1'); await w.click('#tafel form button');
+  pruefe('Falscher GitHub-Zugang wird abgelehnt', await bis(async () => /gilt nicht mehr/.test(await w.textContent('#meldung'))));
+  await w.fill('#tafel input[type=password]', g.token); await w.click('#tafel form button');
+  pruefe('Verbinden klappt', await bis(() => w.locator('#tafel .schritt.ok').count()));
+  pruefe('Zugang liegt nicht im Klartext auf dem PC', process.platform !== 'win32' || !fs.readdirSync(path.join(ud, 'terminal')).some((f) => fs.statSync(path.join(ud, 'terminal', f)).isFile() && fs.readFileSync(path.join(ud, 'terminal', f), 'latin1').includes(g.token)));
+
+  // Schlüssel hinterlegen und freigeben
+  await w.click('text=Schlüssel erstellen');
+  const pr1 = await bis(() => g.pulls[0]); const pub = JSON.parse(g.dateiVon(pr1.sha, 'desktop/steuerung.json'));
+  pruefe('Nur der öffentliche Schlüssel geht hinaus', pub.sign.length === 44 && pub.box.length === 44 && Object.keys(pub).length === 2);
+  const fertig = (pr) => { const l = g.laeufe.find((x) => x.head_sha === pr.sha); l.status = 'completed'; l.conclusion = 'success'; };
+  fertig(pr1); await w.click('.zu-knopf');
+  await w.waitForSelector('#vorgaenge .knopf:has-text("Freigeben")', { timeout: 40000 }); await bild('2-freigeben');
+  await w.click('#vorgaenge .knopf:has-text("Freigeben")'); await w.waitForTimeout(300); await w.click('#vorgaenge .knopf:has-text("An alle PCs")');
+  pruefe('Freigegeben erst nach zweimal Drücken und grüner Prüfung', await bis(() => pr1.merged));
+  pruefe('Terminal merkt, dass der Schlüssel im Programm ist', await bis(() => w.evaluate(async () => { const s = (await window.dev.stand()).stand; return s.verbunden && s.verbunden.aktiv; }), 30000));
+
+  // Code ändern
+  await w.waitForTimeout(800); await w.keyboard.press('Control+k'); await w.keyboard.type('Rückmeldungen'); await w.waitForTimeout(200); await w.keyboard.press('Enter');
+  await w.waitForSelector('.cm-line', { timeout: 15000 }); await w.waitForTimeout(700); await w.locator('.stueck .cm-line').first().click(); await w.keyboard.press('End'); await w.keyboard.type(' // Probe');
+  await w.waitForSelector('.senden input[type=text]'); await w.waitForTimeout(600); await bild('3-code');
+  await w.fill('.senden input[type=text]', 'Kommentar zur Probe'); await w.click('.senden button[type=submit]');
+  const pr2 = await bis(() => g.pulls[1]);
+  pruefe('Kleine Änderung wird als Pull Request übertragen', pr2 && pr2.title === 'Kommentar zur Probe' && Object.entries(g.commits.get(pr2.sha).baum).filter(([k, v]) => g.commits.get(g.commits.get(pr2.sha).parents[0].sha).baum[k] !== v).length === 1, pr2 && JSON.stringify([pr2.title, pr2.body]));
+
+  // PCs, Pause, Pflicht
+  const id = '11111111-2222-3333-4444-555555555555', keys = require('../gemeinsam/keys');
+  pruefe('Schlüsselmodul da', !!keys);
+  await w.click('[data-tafel=pcs]'); await w.waitForSelector('.pc', { timeout: 15000 });
+  await w.locator('.pc').first().locator('input').click();
+  const befehle = () => { const f = g.speicher.get(S.BEFEHLE); return f && S.pruefen(pub.sign, JSON.parse(Buffer.from(f.content, 'base64'))); };
+  pruefe('Update-Pflicht für alle kommt an', await bis(() => { const b = befehle(); return b && S.pflichtFuer(b, id, '2.2.1'); })); await bild('4-pcs');
+  await w.click('[data-tafel=pause]'); await w.waitForSelector('.halten'); await w.waitForTimeout(700);
+  const r = await w.locator('.halten').boundingBox(); await w.mouse.move(r.x + 40, r.y + 20); await w.mouse.down(); await w.waitForTimeout(400); await w.mouse.up(); await w.waitForTimeout(1400);
+  pruefe('Kurz drücken löst keine Pause aus', !S.pauseFuer(befehle(), id));
+  await w.mouse.down(); pruefe('Lange drücken hält alle PCs an', await bis(() => S.pauseFuer(befehle(), id), 6000)); await w.mouse.up(); await w.waitForTimeout(500); await bild('5-pause');
+  await w.click('text=Pause beenden'); pruefe('Pause lässt sich beenden', await bis(() => !S.pauseFuer(befehle(), id)));
+  pruefe('Keine Fehler im Fenster', !fehler.length, fehler.join(' | '));
+  await app.close();
+
+  ({ app, w, fehler, bild } = await starten());
+  await w.keyboard.type('XYZ'); pruefe('Nach dem Neustart ist alles noch eingerichtet', await karteDa(w) && await w.evaluate(async () => (await window.dev.stand()).stand.verbunden.aktiv));
+  await app.close(); g.zu(); fs.rmSync(ud, { recursive: true, force: true });
+  console.log(schlecht ? schlecht + ' Fehler' : 'Alles OK'); process.exit(schlecht ? 1 : 0);
+})().catch((e) => { console.error('FEHLER', e); process.exit(1); });

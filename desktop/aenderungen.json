@@ -316,5 +316,14 @@
       "Fehlt eine Pflichtangabe, zum Beispiel der Kundenname, wackelt das Feld kurz und wird rot umrandet, bis du es ausfüllst.",
       "THG-Portal und Disposition: Solange Daten aus dem Internet laden, stehen graue Platzhalter da, danach blenden die Werte sanft ein."
     ]
+  },
+  {
+    "nr": 32,
+    "datum": "2026-12-30",
+    "titel": "Kurze Pausen für große Updates",
+    "punkte": [
+      "TransOil kann für ein großes Update kurz angehalten werden. Du bekommst eine Minute vorher Bescheid, offene Arbeit bleibt erhalten, danach geht es von selbst weiter.",
+      "Fehlen auf einem PC viele Updates, kann TransOil beim Anmelden verlangen, zuerst zu aktualisieren. Ein Klick bringt alle auf einmal."
+    ]
   }
 ]

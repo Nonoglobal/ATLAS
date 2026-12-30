@@ -17,6 +17,8 @@ module.exports = {
   // THG-Portal: eingetragene kWh aller Nutzer, verschlüsselt neben der Login-Datei.
   // backup: Ist dieser Nutzer angemeldet, liegt die Liste zusätzlich als CSV-Datei unter Dokumente\TransOil\THG-Backup.
   thg: { path: 'logins/thg.enc', backup: { user: 'gustl', minutes: 2 } },
+  // Pause und Update-Pflicht aus dem Terminal Dev: so oft fragt jeder PC nach (öffentliche Schlüssel: steuerung.json)
+  steuerung: { syncSeconds: 45 },
   // Mindestlänge für neue Passwörter
   minPasswordLength: 12,
   // Automatische Sperre nach so vielen Minuten ohne Maus und Tastatur

@@ -1,0 +1,375 @@
+// Oberfläche des TransOil Terminal Dev
+import { Mindmap } from './mindmap.js';
+import { editor, vergleich } from './code.js';
+
+const dev = window.dev, $ = (s) => document.querySelector(s);
+function h(tag, a = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(a)) if (v == null || v === false) continue; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v);
+  for (const k of kinder.flat(9)) if (k != null && k !== false) e.append(k);
+  return e;
+}
+const fuellen = (e, ...k) => e.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
+const uhr = (d) => new Date(d).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+function wann(d) {
+  const m = (Date.now() - new Date(d)) / 6e4, t = new Date(d), heute = new Date(), gestern = new Date(Date.now() - 864e5);
+  if (m < 1.5) return 'gerade eben'; if (m < 60) return 'vor ' + Math.round(m) + ' Minuten';
+  if (t.toDateString() === heute.toDateString()) return 'heute, ' + uhr(d); if (t.toDateString() === gestern.toDateString()) return 'gestern, ' + uhr(d);
+  return t.toLocaleDateString('de-AT', { day: 'numeric', month: 'long' }) + ', ' + uhr(d);
+}
+const anzahl = (n, ein, mehr) => n + ' ' + (n === 1 ? ein : mehr);
+let meldeTimer;
+function melden(text, schlecht) { const m = $('#meldung'); m.textContent = text; m.className = 'an' + (schlecht ? ' schlecht' : ''); clearTimeout(meldeTimer); meldeTimer = setTimeout(() => { m.className = schlecht ? 'schlecht' : ''; }, schlecht ? 7000 : 3600); }
+async function ruf(fn, knopf) {
+  const alt = knopf && knopf.textContent; if (knopf) { knopf.disabled = true; }
+  try { const r = await fn(); if (!r.ok) { if (r.code === 'verbinden') tafel('verbindung'); melden(r.error, true); return null; } return r; } finally { if (knopf) { knopf.disabled = false; knopf.textContent = alt; } }
+}
+
+let S = null, blasen = new Map(), notizen = {}, entwuerfe = {}, filter = 'alles', ereignis = null, offen = null, vorgaenge = [], befehle = null;
+const mm = new Mindmap($('#karte'), { klick: (id) => oeffnen(id), leer: () => { if (ereignis) ereignisWaehlen(null); else zu(); }, hover: () => {} });
+
+// ---------- Schloss ----------
+const pw = $('#pw'), schloss = $('#schloss'), kugeln = [...document.querySelectorAll('.kugeln b')];
+function kugelnZeigen() { const v = pw.value; kugeln.forEach((k, i) => { k.textContent = v[i] || ''; k.classList.toggle('voll', i < v.length); k.classList.toggle('naechste', i === v.length); }); }
+let prueft = false;
+async function versuchen() {
+  if (prueft || !pw.value) return;
+  prueft = true;
+  const r = await dev.oeffnen(pw.value);
+  prueft = false;
+  if (!r.ok) {
+    schloss.querySelector('p').textContent = pw.value !== pw.value.toUpperCase() ? 'Bitte in Großbuchstaben.' : r.error;
+    schloss.classList.remove('falsch'); void schloss.offsetWidth; schloss.classList.add('falsch');
+    setTimeout(() => { pw.value = ''; kugelnZeigen(); }, 380);
+    return;
+  }
+  schloss.classList.add('auf'); pw.blur();
+  const [n, e] = await Promise.all([dev.gemerkt('notizen'), dev.gemerkt('entwuerfe')]);
+  notizen = n.wert || {}; entwuerfe = e.wert || {};
+  setTimeout(() => { mm.an = true; document.body.classList.remove('zu'); if (S && !S.leer) zeigen(); gleiten(); }, 560);
+}
+pw.addEventListener('input', () => { schloss.classList.remove('falsch'); schloss.querySelector('p').textContent = 'Passwort eingeben'; kugelnZeigen(); if (pw.value.length === 3) setTimeout(versuchen, 230); });
+schloss.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); versuchen(); });
+schloss.addEventListener('pointerdown', (e) => { e.preventDefault(); pw.focus(); });
+function sperren() { zu(true); mm.an = false; document.body.classList.add('zu'); schloss.className = ''; schloss.querySelector('p').textContent = 'Passwort eingeben'; pw.value = ''; kugelnZeigen(); setTimeout(() => pw.focus(), 50); }
+dev.beiGesperrt(sperren);
+kugelnZeigen(); setTimeout(() => pw.focus(), 60);
+
+// ---------- Stand ----------
+dev.beiLaden(() => { $('#status').className = 'laedt'; if (!S || S.leer) $('#status span').textContent = 'Lädt …'; });
+dev.beiStand((neu) => {
+  const alt = S && !S.leer ? S : null; S = neu;
+  const st = $('#status'); st.className = neu.fehler ? 'fehler' : '';
+  st.querySelector('span').textContent = neu.fehler ? 'Keine Verbindung' : neu.baut ? 'Version ' + neu.baut + ' wird gebaut' : 'Version ' + (neu.version || '?') + (neu.verbunden.token ? ', live' : '');
+  st.title = neu.fehler || 'Zuletzt geladen um ' + uhr(neu.geladen || Date.now()) + '. Klicken lädt neu.';
+  document.querySelector('[data-tafel=verbindung]').classList.toggle('punkt', !neu.verbunden.aktiv);
+  if (neu.fehler && !alt) melden(neu.fehler, true);
+  if (neu.leer) return;
+  if (mm.an) zeigen(alt);
+  if (alt && alt.commit !== neu.commit) melden('Neu im Programm: ' + neu.verlauf[0].titel);
+  else if (alt) { const a = neu.arbeiten.find((x) => !alt.arbeiten.some((y) => y.pr === x.pr)); if (a) melden('Wird gerade gebaut: ' + a.titel); }
+  vorgaengeLaden();
+  if (offen && blasen.has(offen.id) && alt && alt.commit !== neu.commit && !Object.keys(entwuerfe).some((k) => k.startsWith(offen.id + '#'))) oeffnen(offen.id, offen.reiter, true);
+});
+$('#status').addEventListener('click', () => ruf(() => dev.laden()));
+
+const weg = (id) => { const l = []; for (let b = blasen.get(id); b; b = blasen.get(b.in)) l.unshift(b); return l; };
+function zeigen(alt) {
+  blasen = new Map(S.blasen.map((b) => [b.id, { ...b, art: '', index: -1, arbeiten: [] }]));
+  for (const a of S.arbeiten) for (const f of a.frisch) if (!blasen.has(f.id) && blasen.has(f.in)) blasen.set(f.id, { ...f, art: 'geist', stand: 'geplant', index: -1, arbeiten: [], offen: [], dateien: [], zeilen: 0 });
+  S.verlauf.forEach((v, i) => [...v.neu, ...v.geaendert].forEach((id) => { const b = blasen.get(id); if (b && b.index < 0) b.index = i; }));
+  for (const a of S.arbeiten) for (const id of [...a.neu, ...a.geaendert]) if (blasen.has(id)) blasen.get(id).arbeiten.push(a);
+  karteSetzen(!!alt && (alt.commit !== S.commit || alt.arbeiten.length !== S.arbeiten.length));
+  verlaufZeigen(); filterZeigen();
+}
+function karteSetzen(feiern) {
+  const l = [];
+  for (const b of blasen.values()) {
+    const v = S.verlauf[b.index], tage = v ? (Date.now() - new Date(v.datum)) / 864e5 : 99;
+    l.push({ id: b.id, in: b.in, name: b.name, stand: b.stand, art: b.art, glut: v && tage < 7 ? Math.max(.12, 1 - b.index / 7) : 0, arbeit: b.arbeiten.length > 0 });
+    b.offen.forEach((t, i) => l.push({ id: 'idee:' + b.id + ':' + i, in: b.id, name: t, art: 'idee' }));
+    (notizen[b.id] || []).forEach((n) => l.push({ id: 'notiz:' + n.id, in: b.id, name: n.text.length > 60 ? n.text.slice(0, 58) + ' …' : n.text, art: 'idee', eigen: true }));
+  }
+  mm.setzen(l, { feiern });
+}
+
+// ---------- Filter, Verlauf, Suche ----------
+const mitEltern = (ids) => new Set(ids.flatMap((id) => weg(id).map((b) => b.id)));
+function filterSatz() {
+  if (ereignis) return mitEltern([...ereignis.neu, ...ereignis.geaendert].filter((id) => blasen.has(id)));
+  const l = [...blasen.values()];
+  if (filter === 'geaendert') return mitEltern(l.filter((b) => b.index >= 0).map((b) => b.id));
+  if (filter === 'arbeit') return mitEltern(l.filter((b) => b.arbeiten.length).map((b) => b.id));
+  if (filter === 'ideen') { const s = mitEltern(l.filter((b) => b.offen.length || (notizen[b.id] || []).length || b.stand !== 'aktiv').map((b) => b.id)); for (const k of mm.knoten.keys()) if (/^(idee|notiz):/.test(k)) s.add(k); return s; }
+  return null;
+}
+function filterZeigen() {
+  const l = [...blasen.values()], zahl = { geaendert: l.filter((b) => b.index >= 0).length, arbeit: l.filter((b) => b.arbeiten.length).length, ideen: l.reduce((s, b) => s + b.offen.length + (notizen[b.id] || []).length, 0) };
+  for (const b of document.querySelectorAll('#filter button')) { b.classList.toggle('an', b.dataset.f === filter); b.querySelector('em')?.remove(); if (zahl[b.dataset.f]) b.append(h('em', {}, zahl[b.dataset.f])); }
+  mm.nur = filterSatz(); gleiten();
+}
+function gleiten() { const b = $('#filter .an'), g = $('#filter .gleiter'); if (b) { g.style.width = b.offsetWidth + 'px'; g.style.transform = `translateX(${b.offsetLeft}px)`; } }
+document.fonts.ready.then(gleiten);
+$('#filter').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; ereignis = null; verlaufMarkieren(); filterZeigen(); if (filter === 'arbeit' && !S.arbeiten.length) melden('Gerade wird an nichts gearbeitet.'); if (!offen) mm.alles(); });
+$('#lupe').addEventListener('click', (e) => { const z = Number((e.target.closest('button') || { dataset: { z: 1 } }).dataset.z); if (z) mm.zoom(z); else mm.alles(); });
+
+function verlaufZeigen() {
+  const ol = $('#zeit ol'), erst = !ol.children.length;
+  ol.replaceChildren(...S.verlauf.map((v, i) => {
+    const n = v.neu.length, g = v.geaendert.length, was = n || g ? [n && n + ' neu', g && g + ' geändert'].filter(Boolean).join(', ') : 'nur im Hintergrund';
+    const li = h('li', { class: i < 3 ? 'frisch' : '', tabIndex: 0, onclick: () => ereignisWaehlen(ereignis === v ? null : v), onkeydown: (e) => { if (e.key === 'Enter') e.target.click(); } }, v.titel, h('small', {}, wann(v.datum) + ', ' + was));
+    li.style.animationDelay = erst ? .7 + Math.min(i, 14) * .045 + 's' : '0s'; if (!erst) li.style.animationDuration = '.01s'; li.v = v;
+    return li;
+  }));
+  if (ereignis) ereignis = S.verlauf.find((v) => v.sha === ereignis.sha) || null;
+  verlaufMarkieren();
+}
+function verlaufMarkieren() { for (const li of $('#zeit ol').children) li.classList.toggle('an', li.v === ereignis); }
+function ereignisWaehlen(v) {
+  if (v && !v.neu.length && !v.geaendert.length) return melden('Diese Änderung betrifft keine einzelne Funktion.');
+  ereignis = v; verlaufMarkieren(); mm.nur = filterSatz(); if (!offen) mm.alles();
+  if (v) for (const id of [...v.neu, ...v.geaendert]) { const k = mm.knoten.get(id); if (k) mm.ringe.push({ k, start: performance.now() + Math.random() * 260 }); }
+}
+
+const such = $('#such'), liste = $('#treffer'); let platz = 0;
+function suchen() {
+  const q = such.value.trim().toLowerCase();
+  if (!q) { liste.hidden = true; return; }
+  const l = [...blasen.values()].map((b) => ({ b, p: b.name.toLowerCase().startsWith(q) ? 3 : b.name.toLowerCase().includes(q) ? 2 : (b.text + ' ' + b.dateien.join(' ')).toLowerCase().includes(q) ? 1 : 0 })).filter((x) => x.p).sort((a, b) => b.p - a.p).slice(0, 9);
+  platz = Math.min(platz, Math.max(0, l.length - 1)); liste.hidden = false;
+  liste.replaceChildren(...(l.length ? l.map(({ b }, i) => h('li', { class: i === platz ? 'an' : '', onpointerdown: (e) => { e.preventDefault(); wahl(b.id); } }, b.name, h('small', {}, weg(b.id).slice(1, -1).map((x) => x.name).join(' / ') || 'TransOil'))) : [h('li', {}, 'Nichts gefunden')]));
+  liste.l = l;
+}
+function wahl(id) { such.value = ''; liste.hidden = true; such.blur(); oeffnen(id); }
+such.addEventListener('input', () => { platz = 0; suchen(); });
+such.addEventListener('blur', () => { liste.hidden = true; });
+such.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); platz = Math.max(0, platz + (e.key === 'ArrowDown' ? 1 : -1)); suchen(); } else if (e.key === 'Enter' && liste.l && liste.l[platz]) wahl(liste.l[platz].b.id); else if (e.key === 'Escape') { such.value = ''; such.blur(); }
+});
+addEventListener('keydown', (e) => {
+  if (document.body.classList.contains('zu')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); such.focus(); } else if (e.key === 'Escape' && !e.defaultPrevented && document.activeElement !== such) { if (offen || $('#tafel').classList.contains('an')) zu(); else if (ereignis) ereignisWaehlen(null); }
+});
+
+// ---------- Rechte Tafel ----------
+const T = $('#tafel'), I = T.querySelector('.inhalt'); let auf = null, ansichten = [], takt = null;
+function raeumen() { ansichten.forEach((a) => a.weg()); ansichten = []; clearInterval(takt); }
+function platzMachen() {
+  const an = T.classList.contains('an'), b = an ? T.offsetWidth : 0, eng = innerWidth - b < 760;
+  mm.rand = { l: !eng ? 318 : 0, r: b, t: 44, b: 60 };
+  $('#links').style.cssText = eng ? 'transform:translateX(-110%);opacity:0' : '';
+  document.documentElement.style.setProperty('--rechts', b + 'px'); document.documentElement.style.setProperty('--schub', (-b / 2 + (eng ? 0 : 0)) + 'px');
+  $('#filter').style.opacity = innerWidth - b < 480 ? 0 : '';
+  if (mm.uebersicht && mm.knoten.size) mm.alles();
+}
+addEventListener('resize', platzMachen); platzMachen();
+function tafelAuf(schmal) { T.classList.toggle('schmal', schmal); T.classList.add('an'); T.setAttribute('aria-hidden', 'false'); platzMachen(); }
+function zu(sofort) { T.classList.remove('an'); T.setAttribute('aria-hidden', 'true'); const war = offen; offen = null; auf = null; mm.wahl = null; navZeigen(); platzMachen(); if (war || !sofort) mm.alles(); setTimeout(() => { if (!T.classList.contains('an')) { raeumen(); I.replaceChildren(); } }, sofort === true ? 0 : 650); }
+T.querySelector('.zu-knopf').addEventListener('click', () => zu());
+const navZeigen = () => document.querySelectorAll('#kopf nav button').forEach((b) => b.classList.toggle('an', b.dataset.tafel === auf));
+document.querySelectorAll('#kopf nav button').forEach((b) => b.addEventListener('click', () => auf === b.dataset.tafel ? zu() : tafel(b.dataset.tafel)));
+T.querySelector('.zieher').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); const z = e.target; z.setPointerCapture(e.pointerId); T.style.transition = 'none';
+  const zieh = (m) => { document.documentElement.style.setProperty('--breit', Math.max(420, Math.min(innerWidth - 260, innerWidth - m.clientX)) + 'px'); platzMachen(); };
+  z.addEventListener('pointermove', zieh); z.addEventListener('pointerup', () => { z.removeEventListener('pointermove', zieh); T.style.transition = ''; }, { once: true });
+});
+
+// ---------- Eine Funktion ansehen ----------
+let lauf = 0;
+async function oeffnen(id, reiter = 'code', leise) {
+  if (/^(idee|notiz):/.test(id)) { const k = mm.knoten.get(id); return k && oeffnen(k.in, 'notizen'); }
+  const b = blasen.get(id); if (!b) return;
+  const nr = ++lauf; raeumen(); offen = { id, reiter }; auf = null; navZeigen(); mm.wahl = id;
+  tafelAuf(false); if (!leise) mm.hin(id);
+  const v = S.verlauf[b.index], blatt = h('div', { class: 'blatt' }), fuss = h('div', { hidden: true });
+  const r = h('div', { class: 'reiter', role: 'tablist' }, [['code', 'Code'], ['verlauf', 'Änderungen'], ['notizen', 'Ideen und Notizen']].map(([k, n]) => h('button', { type: 'button', 'data-r': k, onclick: () => { offen.reiter = k; laden(); } }, n)));
+  I.replaceChildren(
+    h('div', { class: 'kopf' },
+      h('div', { class: 'weg' }, weg(id).slice(0, -1).flatMap((x, i) => [i ? '/' : null, h('button', { type: 'button', onclick: () => oeffnen(x.id) }, x.name)])),
+      h('h1', {}, b.name), h('p', {}, b.text),
+      h('div', { class: 'zeichen' },
+        b.arbeiten.map((a) => h('span', { class: 'gelb' }, 'In Arbeit: ' + a.titel)),
+        b.stand === 'pausiert' && h('span', {}, 'Zurzeit nicht im Programm'), b.stand === 'geplant' && b.art !== 'geist' && h('span', {}, 'Geplant'), b.art === 'geist' && h('span', {}, 'Kommt neu dazu'),
+        v && h('span', {}, 'Geändert ' + wann(v.datum)), b.zeilen > 0 && h('span', {}, anzahl(b.zeilen, 'Zeile', 'Zeilen')))),
+    r, blatt, fuss);
+  async function laden() {
+    ansichten.forEach((a) => a.weg()); ansichten = []; blatt.replaceChildren(); fuss.hidden = true;
+    r.querySelectorAll('button').forEach((x) => x.classList.toggle('an', x.dataset.r === offen.reiter));
+    if (offen.reiter === 'code') await codeZeigen(b, blatt, fuss, () => nr === lauf && offen && offen.reiter === 'code');
+    else if (offen.reiter === 'verlauf') verlaufBlatt(b, blatt); else notizBlatt(b, blatt);
+  }
+  // Erst die Tafel hereinfahren lassen, dann den Code aufbauen: so bleibt die Bewegung weich
+  if (leise) laden(); else setTimeout(() => { if (nr === lauf) laden(); }, 260);
+}
+
+const merken = (was, wert) => { clearTimeout(merken[was]); merken[was] = setTimeout(() => dev.merken(was, wert), 400); };
+async function codeZeigen(b, blatt, fuss, gilt) {
+  if (b.art === 'geist') return blatt.replaceChildren(h('p', { class: 'leer' }, 'Diese Funktion wird gerade gebaut. Der Code erscheint hier, sobald sie im Hauptprogramm ist.'));
+  const r = await dev.code(b.id); if (!gilt()) return;
+  if (!r.ok) return blatt.replaceChildren(h('p', { class: 'leer' }, r.error));
+  if (!r.stellen.length) return blatt.replaceChildren(h('p', { class: 'leer' }, 'Hier gibt es noch keinen Code.'));
+  const schluessel = (i) => b.id + '#' + i;
+  const eigene = () => Object.keys(entwuerfe).filter((k) => k.startsWith(b.id + '#'));
+  let sendet = false;
+  const leiste = () => {
+    const n = eigene().length;
+    if (!n) { fuss.hidden = true; return; }
+    if (!fuss.hidden && fuss.querySelector('b')) { fuss.querySelector('b').textContent = anzahl(n, 'Stelle', 'Stellen') + ' geändert'; return; }
+    const titel = h('input', { class: 'feld', type: 'text', placeholder: 'Was hast du geändert? Zum Beispiel: Schrift im Titel größer', maxLength: 120 });
+    const zeigenAn = h('input', { type: 'checkbox' }), los = h('button', { class: 'knopf', type: 'submit' }, 'Übertragen');
+    fuss.hidden = false; fuss.replaceChildren(h('form', { class: 'senden', onsubmit: async (e) => {
+      e.preventDefault(); if (sendet) return; sendet = true; los.textContent = 'Wird geprüft …';
+      const aend = eigene().map((k) => entwuerfe[k]).map(({ datei, alt, neu }) => ({ datei, alt, neu })), keys = eigene();
+      const x = await ruf(() => dev.uebertragen(aend, { titel: titel.value, zeigen: zeigenAn.checked }), los); sendet = false; if (!x) return;
+      for (const k of keys) delete entwuerfe[k]; dev.merken('entwuerfe', entwuerfe);
+      melden('Übertragen. Die Änderung wird jetzt unter Windows geprüft.'); fuss.hidden = true; vorgaengeLaden(); if (gilt()) oeffnen(b.id, 'code', true);
+    } }, h('b', {}, anzahl(n, 'Stelle', 'Stellen') + ' geändert'), titel, h('div', { class: 'reihe' }, los,
+      h('button', { class: 'knopf leise', type: 'button', onclick: () => stuecke.forEach((s) => s.e.zuruecksetzen()) }, 'Zurücksetzen'),
+      h('label', { class: 'schalter' }, zeigenAn, 'In „Was ist neu“ anzeigen'))));
+    fuss.firstChild.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.22,1,.36,1)' });
+  };
+  const stuecke = [];
+  for (const [i, s] of r.stellen.entries()) {
+    const kasten = h('div', { class: 'stueck' }, h('header', {}, s.datei, h('span', {}, s.nurLesen ? 'nur ansehen' : 'Zeile ' + (s.start + 1) + ' bis ' + s.ende), h('button', { type: 'button', onclick: () => ruf(() => dev.kopieren(s.text)).then((x) => x && melden('Code kopiert.')) }, 'Kopieren')));
+    kasten.style.animationDelay = Math.min(i, 6) * .06 + 's';
+    blatt.append(kasten);
+    const e0 = entwuerfe[schluessel(i)];
+    if (e0) { kasten.classList.add('anders'); if (e0.alt !== s.text) { kasten.append(h('p', { class: 'hinweis', style: 'padding:10px 12px' }, 'Achtung: Diese Stelle wurde inzwischen auch im Hauptprogramm geändert. Grün und Rot zeigen den Unterschied zum jetzigen Stand.')); e0.alt = s.text; } }
+    const e = editor(kasten, { ...s, entwurf: e0 && e0.neu, geaendert: (neu) => {
+      if (neu == null) delete entwuerfe[schluessel(i)]; else entwuerfe[schluessel(i)] = { id: b.id, datei: s.datei, alt: s.text, neu };
+      kasten.classList.toggle('anders', neu != null); merken('entwuerfe', entwuerfe); leiste();
+    } });
+    stuecke.push({ e }); ansichten.push(e);
+    if (i % 2) { await new Promise((x) => requestAnimationFrame(x)); if (!gilt()) return; }
+  }
+  leiste();
+}
+
+function verlaufBlatt(b, blatt) {
+  const l = S.verlauf.filter((v) => v.neu.includes(b.id) || v.geaendert.includes(b.id));
+  if (!l.length && !b.arbeiten.length) return blatt.append(h('p', { class: 'leer' }, 'In letzter Zeit hat sich hier nichts geändert.'));
+  const eintrag = (titel, zeit, vor, nach) => {
+    const platz = h('div'); let da = false;
+    return h('div', { class: 'ereignis' }, h('button', { type: 'button', onclick: async () => {
+      if (da) { platz.hidden = !platz.hidden; return; } da = true; platz.append(h('p', { class: 'hinweis' }, 'Wird verglichen …'));
+      const r = await dev.unterschied(b.id, vor, nach); platz.replaceChildren();
+      if (!r.ok) { da = false; return platz.append(h('p', { class: 'fehler-text' }, r.error)); }
+      for (const t of r.teile) { const k = h('div', { class: 'stueck' }, h('header', {}, t.datei)); platz.append(k); ansichten.push(vergleich(k, t)); }
+      if (!r.teile.length) platz.append(h('p', { class: 'hinweis' }, 'Kein sichtbarer Unterschied an dieser Stelle.'));
+    } }, h('b', {}, titel), h('small', {}, zeit)), platz);
+  };
+  for (const a of b.arbeiten) blatt.append(eintrag('In Arbeit: ' + a.titel, 'seit ' + wann(a.von), S.commit, a.sha));
+  for (const v of l) blatt.append(eintrag(v.titel, wann(v.datum) + (v.version ? ', ' + v.version : ''), v.vor, v.sha));
+}
+
+function notizBlatt(b, blatt) {
+  const kopieren = (text) => ruf(() => dev.kopieren('TransOil, Bereich „' + weg(b.id).slice(1).map((x) => x.name).join(' / ') + '“' + (b.dateien.length ? ' (' + b.dateien.join(', ') + ')' : '') + ': ' + text)).then((r) => r && melden('Kopiert. Im Projekt-Chat einfügen, dann baue ich es.'));
+  const feld = h('textarea', { class: 'feld', rows: 3, placeholder: 'Was könnte man hier noch ändern?' });
+  const liste = h('div'), eigene = () => notizen[b.id] || [];
+  const malen = () => liste.replaceChildren(
+    ...eigene().map((n) => h('div', { class: 'idee' }, h('p', {}, n.text), h('button', { type: 'button', onclick: () => kopieren(n.text) }, 'Für Claude kopieren'), h('button', { type: 'button', onclick: () => { notizen[b.id] = eigene().filter((x) => x !== n); if (!notizen[b.id].length) delete notizen[b.id]; sichern(); } }, 'Erledigt'))),
+    ...b.offen.map((t) => h('div', { class: 'idee' }, h('p', {}, t), h('button', { type: 'button', onclick: () => kopieren(t) }, 'Für Claude kopieren'))));
+  const sichern = () => { dev.merken('notizen', notizen); malen(); karteSetzen(true); filterZeigen(); };
+  blatt.append(h('form', { style: 'display:grid;gap:10px;margin-bottom:18px', onsubmit: (e) => { e.preventDefault(); const t = feld.value.trim(); if (!t) return; notizen[b.id] = [{ id: Date.now().toString(36), text: t, am: new Date().toISOString() }, ...eigene()]; feld.value = ''; sichern(); } },
+    feld, h('div', { class: 'reihe' }, h('button', { class: 'knopf klein', type: 'submit' }, 'Merken'), h('span', { class: 'hinweis' }, 'Erscheint als kleine Blase in der Mindmap.'))), liste);
+  feld.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) feld.form.requestSubmit(); });
+  malen();
+}
+
+// ---------- Eigene Änderungen auf dem Weg ins Programm ----------
+let vorTimer = null;
+async function vorgaengeLaden() {
+  clearTimeout(vorTimer);
+  const r = await dev.vorgaenge(); if (!r.ok) return;
+  const alt = vorgaenge; vorgaenge = r.liste;
+  for (const v of vorgaenge) { const a = alt.find((x) => x.pr === v.pr); if (a && a.pruefung !== v.pruefung && v.pruefung === 'gut') melden('Geprüft und bereit: ' + v.titel); }
+  const s = $('#vorgaenge'); s.hidden = !vorgaenge.length;
+  s.replaceChildren(h('h2', {}, 'Deine Änderungen'), ...vorgaenge.map((v) => {
+    const gut = v.pruefung === 'gut', schlecht = v.pruefung === 'fehler'; let sicher = false;
+    const frei = h('button', { class: 'knopf klein', type: 'button', onclick: async (e) => {
+      if (!sicher) { sicher = true; frei.textContent = 'An alle PCs senden?'; setTimeout(() => { sicher = false; frei.textContent = 'Freigeben'; }, 4000); return; }
+      if (await ruf(() => dev.freigeben(v.pr), e.currentTarget)) { melden('Freigegeben. In etwa 10 Minuten gibt es das Update für alle.'); vorgaenge = vorgaenge.filter((x) => x !== v); e.target.closest('.vor').remove(); }
+    } }, 'Freigeben');
+    return h('div', { class: 'vor' }, v.titel, h('p', {}, !gut && !schlecht && h('i', { class: 'dreh' }), gut ? 'Geprüft. Bereit für alle PCs.' : schlecht ? 'Die Prüfung hat einen Fehler gefunden.' : 'Wird unter Windows geprüft …'),
+      h('div', { class: 'knoepfe' }, gut && frei, schlecht && h('button', { class: 'knopf klein leise', type: 'button', onclick: () => ruf(() => dev.link(v.pruefLink || v.link)) }, 'Fehler ansehen'),
+        h('button', { class: 'knopf klein leise', type: 'button', onclick: async (e) => { if (await ruf(() => dev.verwerfen(v.pr), e.currentTarget)) { melden('Verworfen.'); vorgaengeLaden(); } } }, 'Verwerfen')));
+  }));
+  if (vorgaenge.some((v) => v.pruefung !== 'gut' && v.pruefung !== 'fehler')) vorTimer = setTimeout(vorgaengeLaden, 30e3);
+}
+
+// ---------- PCs, Pause, Verbindung ----------
+const pcBild = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', 'M2 3h12v8H2zM5.5 14h5M8 11v3'); s.append(p); return s; };
+function befehleSetzen(b) { befehle = b; document.body.classList.toggle('pausiert', !!(b && b.pause && b.pause.bis > Date.now())); }
+async function tafel(name) {
+  raeumen(); ++lauf; offen = null; mm.wahl = null; auf = name; navZeigen(); tafelAuf(true); mm.alles();
+  const blatt = h('div', { class: 'blatt' }), kopf = (t, u) => h('div', { class: 'kopf', style: 'padding-bottom:8px' }, h('h1', {}, t), h('p', {}, u));
+  if (name === 'verbindung') { I.replaceChildren(kopf('Verbindung', 'Einmal einrichten, dann bleibt alles auf diesem PC gespeichert.'), blatt); return verbindung(blatt); }
+  I.replaceChildren(name === 'pcs' ? kopf('PCs', 'Hier stehen alle PCs, auf denen TransOil läuft.') : kopf('Pause', 'Hält TransOil auf allen PCs an, zum Beispiel für ein großes Update.'), blatt);
+  if (!S || !S.verbunden.token || !S.verbunden.schluessel) return blatt.append(h('div', { class: 'block' }, h('h3', {}, 'Noch nicht verbunden'), h('p', { class: 'hinweis' }, 'Damit nur dein PC Befehle geben kann, braucht das Terminal einmalig eine Verbindung und einen eigenen Schlüssel.'), h('button', { class: 'knopf', type: 'button', onclick: () => tafel('verbindung') }, 'Jetzt einrichten')));
+  blatt.append(h('p', { class: 'leer' }, 'Wird geladen …'));
+  const r = await ruf(() => dev.pcs()); if (auf !== name) return;
+  if (!r) return blatt.replaceChildren(h('p', { class: 'leer' }, 'Das hat nicht geklappt. Bitte nochmal öffnen.'));
+  befehleSetzen(r.befehle);
+  if (name === 'pcs') pcsBlatt(blatt, r); else pauseBlatt(blatt, r);
+}
+
+function pcsBlatt(blatt, r) {
+  const neuer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  const zeile = (id, name, unter, fehlt, version) => {
+    const p = befehle.pflicht[id], an = !!p && (!version || neuer(p.mindest, version));
+    const s = h('input', { type: 'checkbox', checked: an, disabled: !an && version && !fehlt, onchange: async () => {
+      const soll = s.checked, x = await ruf(() => dev.pflicht(id, soll)); if (!x) { s.checked = !soll; return; }
+      befehleSetzen(x.befehle); melden(soll ? name + ' muss zuerst updaten.' : 'Aufgehoben.');
+    } });
+    return h('div', { class: 'pc' + (fehlt ? ' alt' : '') }, h('div', { class: 'bild' }, pcBild()), h('div', {}, h('b', {}, name), h('small', {}, unter)), h('label', { class: 'schalter', title: 'Muss zuerst updaten, bevor TransOil benutzt werden kann' }, s));
+  };
+  fuellen(blatt, h('p', { class: 'hinweis', style: 'margin-bottom:12px' }, 'Schalter an: Der PC muss beim nächsten Anmelden zuerst auf ' + (S.version || 'die neueste Version') + ' updaten. Offene Arbeit wird nicht unterbrochen.'),
+    h('div', { class: 'liste' }, zeile('*', 'Alle PCs', 'Gilt auch für PCs, die hier noch fehlen'),
+      r.liste.map((p) => zeile(p.id, p.name + (p.dieser ? ' (dieser PC)' : ''), [p.user, p.version + (p.fehlt ? ', ' + anzahl(p.fehlt, 'Update fehlt', 'Updates fehlen') : ', aktuell'), 'zuletzt ' + wann(p.start)].filter(Boolean).join(' · '), p.fehlt, p.version))),
+    !r.liste.length && h('p', { class: 'leer' }, 'Noch hat sich kein PC gemeldet. Jeder PC erscheint hier, sobald er die Version mit der Steuerung hat und TransOil einmal geöffnet wurde.'));
+}
+
+const DAUER = [[30, '30 Minuten'], [60, '1 Stunde'], [120, '2 Stunden'], [240, '4 Stunden'], [720, '12 Stunden'], [1440, '24 Stunden']];
+function pauseBlatt(blatt, r) {
+  clearInterval(takt);
+  const eigen = r.liste.filter((p) => p.dieser).map((p) => p.id), p = befehle.pause;
+  const wahl = (start, cb) => { const d = h('div', { class: 'dauer' }, DAUER.map(([m, n]) => h('button', { type: 'button', class: m === start ? 'an' : '', onclick: (e) => { d.querySelectorAll('button').forEach((x) => x.classList.toggle('an', x === e.currentTarget)); cb(m); } }, n))); return d; };
+  let min = 60;
+  if (p && p.bis > Date.now()) {
+    const zahl = h('div', { class: 'gross' }), alle = h('input', { type: 'checkbox', checked: false });
+    const ticken = () => { const s = Math.max(0, Math.round((p.bis - Date.now()) / 1000)); zahl.textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); if (!s) { befehleSetzen({ ...befehle, pause: null }); pauseBlatt(blatt, r); } };
+    blatt.replaceChildren(h('div', { class: 'block' }, h('h3', {}, 'TransOil ist angehalten'), zahl, h('p', { class: 'hinweis' }, 'Danach geht es auf allen PCs von selbst weiter, spätestens um ' + uhr(p.bis) + ' Uhr.')),
+      h('div', { class: 'block' }, h('label', { class: 'schalter' }, alle, 'Danach müssen alle zuerst updaten'), h('button', { class: 'knopf', type: 'button', style: 'margin-top:14px', onclick: async (e) => { const x = await ruf(() => dev.pauseEnde({ alleUpdaten: alle.checked }), e.currentTarget); if (x) { befehleSetzen(x.befehle); melden('Pause beendet. Alle können weiterarbeiten.'); pauseBlatt(blatt, r); } } }, 'Pause beenden')),
+      h('div', { class: 'block' }, h('h3', {}, 'Ab jetzt neu einstellen'), wahl(0, async (m) => { const x = await ruf(() => dev.pause({ minuten: m, text: p.text, ausser: p.ausser })); if (x) { befehleSetzen(x.befehle); pauseBlatt(blatt, r); } })));
+    ticken(); takt = setInterval(ticken, 1000);
+    return;
+  }
+  const text = h('textarea', { class: 'feld', rows: 2, maxLength: 200, placeholder: 'Zum Beispiel: Kurze Pause wegen eines großen Updates.' }), ich = h('input', { type: 'checkbox', checked: true });
+  const knopf = h('button', { class: 'halten', type: 'button' }, h('i'), h('span', {}, 'Gedrückt halten zum Anhalten')); let t = null;
+  const start = () => { if (knopf.disabled || t) return; knopf.classList.add('druck'); t = setTimeout(async () => { t = null; const x = await ruf(() => dev.pause({ minuten: min, text: text.value, ausser: ich.checked ? eigen : [] })); knopf.classList.remove('druck'); if (x) { befehleSetzen(x.befehle); melden('TransOil hält auf allen PCs an.'); pauseBlatt(blatt, r); } }, 1300); };
+  const stopp = () => { if (t) { clearTimeout(t); t = null; knopf.classList.remove('druck'); } };
+  knopf.addEventListener('pointerdown', start); for (const e of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) knopf.addEventListener(e, stopp);
+  knopf.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) start(); }); knopf.addEventListener('keyup', stopp);
+  blatt.replaceChildren(h('div', { class: 'block' }, h('h3', {}, 'Wie lange höchstens?'), h('p', { class: 'hinweis' }, 'Du kannst jederzeit früher beenden.'), wahl(60, (m) => { min = m; })),
+    h('div', { class: 'block' }, h('h3', {}, 'Was sollen die anderen lesen?'), h('p'), text, h('label', { class: 'schalter', style: 'margin-top:14px' }, ich, 'Dieser PC bleibt offen')),
+    knopf, h('p', { class: 'hinweis', style: 'margin-top:12px' }, 'Alle bekommen eine Minute vorher Bescheid. Was offen ist, bleibt erhalten.'));
+}
+
+const TOKEN_LINK = 'https://github.com/settings/personal-access-tokens/new?name=TransOil+Terminal+Dev&description=Zugang+f%C3%BCr+das+Terminal+Dev&target_name=Nonoglobal&expires_in=366&contents=write&pull_requests=write&actions=read';
+function verbindung(blatt) {
+  const v = (S && S.verbunden) || {}, schritt = (nr, ok, titel, ...k) => h('div', { class: 'block schritt' + (ok ? ' ok' : '') }, h('i', {}, ok ? '✓' : nr), h('div', {}, h('h3', {}, titel), k));
+  const feld = h('input', { class: 'feld', type: 'password', placeholder: 'github_pat_…', autocomplete: 'off', spellcheck: false });
+  const wartet = vorgaenge.some((x) => /Schlüssel des Terminal Dev/.test(x.titel));
+  fuellen(blatt,
+    schritt(1, v.token, 'Mit GitHub verbinden', v.token ? [h('p', { class: 'hinweis' }, 'Verbunden. Der Zugang liegt verschlüsselt auf diesem PC.'), h('button', { class: 'knopf leise klein', type: 'button', onclick: async () => { if (await ruf(() => dev.trennen())) { S.verbunden.token = false; verbindung(blatt); } } }, 'Trennen')] : [
+      h('p', { class: 'hinweis' }, 'Damit kannst du Code übertragen, Pausen setzen und die PCs sehen.'), h('button', { class: 'knopf', type: 'button', onclick: () => ruf(() => dev.link(TOKEN_LINK)) }, 'GitHub öffnen'),
+      h('ul', {}, h('li', {}, 'Bei „Repository access“ ', h('b', {}, 'Only select repositories'), ' wählen'), h('li', {}, h('b', {}, 'ATLAS'), ' und ', h('b', {}, 'TransOil-Speicher'), ' auswählen'), h('li', {}, 'Ganz unten ', h('b', {}, 'Generate token'), ' drücken und kopieren')),
+      h('form', { class: 'reihe', style: 'margin-top:14px;flex-wrap:nowrap', onsubmit: async (e) => { e.preventDefault(); const x = await ruf(() => dev.verbinden(feld.value), e.submitter); if (x) { feld.value = ''; S.verbunden = x.verbunden; melden('Verbunden.'); verbindung(blatt); } } }, feld, h('button', { class: 'knopf', type: 'submit' }, 'Verbinden'))]),
+    schritt(2, v.aktiv, 'Schlüssel hinterlegen', h('p', { class: 'hinweis' }, v.aktiv ? 'Fertig. Pause und Update-Pflicht nehmen die PCs nur von diesem PC an.' : wartet ? 'Der Schlüssel ist unterwegs. Links unter „Deine Änderungen“ freigeben, sobald er geprüft ist.' : 'Der geheime Schlüssel entsteht hier und verlässt diesen PC nie. Ins Hauptprogramm kommt nur das Gegenstück zum Prüfen.'),
+      !v.aktiv && !wartet && h('button', { class: 'knopf', type: 'button', disabled: !v.token, onclick: async (e) => { const x = await ruf(() => dev.schluessel(), e.currentTarget); if (!x) return; S.verbunden.schluessel = true; melden(x.schonDa ? 'Der Schlüssel ist schon hinterlegt.' : 'Wird geprüft. Danach links einmal freigeben.'); await vorgaengeLaden(); if (auf === 'verbindung') verbindung(blatt); } }, 'Schlüssel erstellen')),
+    h('p', { class: 'hinweis', style: 'padding:4px 6px' }, 'Terminal Dev ' + ((S && S.version && document.documentElement.dataset.v) || '1.0')));
+}
+
+// Läuft gerade eine Pause? Beim Start und dann alle zwei Minuten nachsehen
+setInterval(async () => { if (!mm.an || !S || !S.verbunden || !S.verbunden.token || !S.verbunden.schluessel || auf) return; const r = await dev.pcs(); if (r.ok) befehleSetzen(r.befehle); }, 120e3);
+window.__karte = mm;

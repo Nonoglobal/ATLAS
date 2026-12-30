@@ -13,6 +13,7 @@ const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
 const { setupKalk } = require('./lib/kalk-abgleich');
 const { setupThg } = require('./lib/thg');
+const { setupSteuerung } = require('./lib/steuerung');
 const { Fenster, center, atPoint, displayOf, settle } = require('./lib/fenster');
 const { startUpdateRestart, waitForFile, giveUp } = require('./lib/restart');
 
@@ -64,6 +65,8 @@ function start() {
   let sess = null;        // Sitzung mit privatem Schlüssel des Nutzers (nur im Arbeitsspeicher)
   let waiting = null;     // Sitzung, deren Login an diesem PC noch freigeschaltet werden muss
   let softLocked = false; // gesperrt, Fenster nur versteckt (Pause), damit nichts Offenes verloren geht
+  let lockedAt = 0;       // seit wann gesperrt
+  let lockedByPause = false;
   let hiddenWins = [];
   let pendingLegacy = false;
   const ready = () => !!(currentUser && data && data.isOpen() && !pendingLegacy);
@@ -595,11 +598,48 @@ function start() {
     e.returnValue = m;
   });
 
+  // ---------- Pause und Update-Pflicht aus dem Terminal Dev (lib/steuerung.js) ----------
+  const PAUSE_FRIST = (!app.isPackaged && Number(process.env.TRANSOIL_PAUSE_FRIST)) || 60000; // so lange darf man bei einer Pause noch fertig tippen
+  let pauseTimer = null;
+  const steuerung = setupSteuerung({
+    keys: (!app.isPackaged && process.env.TRANSOIL_STEUER_PUB && JSON.parse(process.env.TRANSOIL_STEUER_PUB)) || require('./steuerung.json'),
+    dir: app.getPath('userData'), version: app.getVersion(), getStore: () => store,
+    updateDa: async () => (updater && updater.configured() ? (await checkUpdates()).latest : null),
+    onChange: steuerungNeu,
+  });
+
+  /** Was sperrt gerade die Anmeldung? Pause geht vor Update-Pflicht. */
+  function sperre() {
+    const s = steuerung.status();
+    if (s.pause) return { art: 'pause', bis: s.pause.bis, text: s.pause.text };
+    // Nach einer kurzen Pausen-Sperre erst weiterarbeiten lassen (offene Rechnungen in der Ablage gingen sonst verloren)
+    if (s.pflicht && (!softLocked || lockedByPause || Date.now() - lockedAt > 4 * 3600e3)) return { art: 'pflicht', version: s.pflicht.version, size: s.pflicht.size, date: s.pflicht.date };
+    return null;
+  }
+
+  function frei() {
+    const s = sperre();
+    if (s) throw new Error(s.art === 'pause' ? 'TransOil ist gerade in Pause.' : 'Bitte zuerst das Update installieren.');
+  }
+
+  function steuerungNeu(s) {
+    if (loginWin && !loginWin.isDestroyed()) loginWin.webContents.send('auth:sperre');
+    if (!s.pause) { clearTimeout(pauseTimer); pauseTimer = null; return; }
+    if (softLocked) lockedByPause = true;
+    if (!active() || pauseTimer) return;
+    const sek = Math.round(PAUSE_FRIST / 1000);
+    meldung = { ok: true, pause: true, titel: 'TransOil geht in ' + sek + ' Sekunden in Pause', text: (s.pause.text ? s.pause.text + ' ' : '') + 'Offenes bleibt erhalten.' };
+    if (isRunning(mainWin)) mainWin.webContents.send('meldung');
+    pauseTimer = setTimeout(() => { pauseTimer = null; if (steuerung.status().pause) softLock(); }, PAUSE_FRIST);
+  }
+
   // ---------- Sperren ----------
   /** Pause: Fenster nur verstecken und nach Passwort oder Windows Hello fragen. Offene Arbeit bleibt erhalten. */
   function softLock() {
     if (!active() || locking || installing) return;
     softLocked = true;
+    lockedAt = Date.now();
+    lockedByPause = !!steuerung.status().pause;
     dragStop();
     fenster.flush();
     try { data.flush(); } catch (e) { if (data.onError) data.onError(e); }
@@ -781,6 +821,7 @@ function start() {
   ipcMain.on('user:get', (e) => { e.returnValue = fromContent(e) && ready() ? { name: currentUser.name, fullName: currentUser.fullName } : null; });
 
   // ---------- Anmeldung ----------
+  let ersteBefehle = Promise.resolve();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const str = (v) => (typeof v === 'string' ? v : '');
 
@@ -841,6 +882,7 @@ function start() {
 
   /** Nach geprüftem Passwort: Daten öffnen und Programm zeigen. */
   async function finishLogin(e, s, secretsToTry) {
+    frei(); // eine Pause kann auch während der Anmeldung begonnen haben
     if (softLocked) {
       if (currentUser && s.user.key === currentUser.key) { sess = { ...sess, ...s }; currentUser = s.user; afterUnlock(e, s); return { ok: true }; }
       const r = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender), {
@@ -863,6 +905,7 @@ function start() {
     waiting = null;
     sess = s;
     currentUser = s.user;
+    steuerung.pcMelden(s.user.name);
     if (!s.offline) data.remember(s.record);
     writeJson(LAST_FILE, { user: s.user.name });
     dropOldHello();
@@ -904,6 +947,8 @@ function start() {
   }
 
   handle('status', async () => {
+    // Beim Start kurz auf die Befehle aus dem Terminal Dev warten, ohne Internet geht es gleich weiter
+    await Promise.race([ersteBefehle, sleep(4000)]);
     const h = data.hello();
     const last = readJson(LAST_FILE);
     return {
@@ -911,6 +956,7 @@ function start() {
       configured: store.configured(),
       lastUser: softLocked ? currentUser.name : (last && last.user ? last.user : ''),
       paused: softLocked,
+      sperre: active() ? null : sperre(),
       loggedIn: active(),
       user: active() ? currentUser.name : '',
       fullName: active() ? currentUser.fullName : '',
@@ -930,6 +976,7 @@ function start() {
   };
 
   handle('login', async (e, name, pw) => {
+    frei();
     const s = await wrongCounts(() => withOffline(str(name), () => store.login(str(name), str(pw)), (rec) => offlineLogin(rec, str(pw))));
     return finishLogin(e, s, [str(pw)]);
   });
@@ -942,6 +989,7 @@ function start() {
   });
 
   handle('recover', async (e, name, fallback, newPw) => {
+    frei();
     checkNewPassword(str(newPw));
     const s = await wrongCounts(() => store.recover(str(name), str(fallback), str(newPw)));
     return finishLogin(e, s, [str(fallback)]);
@@ -950,6 +998,7 @@ function start() {
   // Neuer Login an einem PC, der schon Daten hat: einmal mit dem Notfall-Passwort oder einem Login freischalten,
   // der hier schon Zugang hat.
   handle('grant', async (e, name, secret) => {
+    frei();
     if (!waiting) throw new Error('Nicht erlaubt.');
     const w = waiting;
     if (w.offline) throw new Error('Zum Freischalten ist Internet nötig.');
@@ -966,6 +1015,7 @@ function start() {
 
   // Daten auf diesem PC nicht lesbar: leer neu anfangen. Die unlesbaren Dateien bleiben in einem eigenen Ordner liegen.
   handle('startEmpty', async (e) => {
+    frei();
     if (!waiting) throw new Error('Nicht erlaubt.');
     if (waiting.offline) throw new Error('Dafür ist Internet nötig.');
     const r = await dialog.showMessageBox(BrowserWindow.fromWebContents(e.sender), {
@@ -1003,6 +1053,7 @@ function start() {
   });
 
   handle('legacyImport', async (e, secret) => {
+    frei();
     if (!currentUser || !pendingLegacy) throw new Error('Nicht erlaubt.');
     await throttle();
     if (!(await tryLegacy([str(secret)]))) { failed++; throw new Error('Passwort passt nicht zu den alten Daten.'); }
@@ -1013,6 +1064,7 @@ function start() {
   });
 
   handle('legacySkip', async (e) => {
+    frei();
     if (!currentUser || !pendingLegacy) throw new Error('Nicht erlaubt.');
     pendingLegacy = false;
     enterApp(e);
@@ -1030,6 +1082,7 @@ function start() {
   });
 
   handle('helloLogin', async (e) => {
+    frei();
     const h = data.hello();
     if (!h) throw new Error('Windows Hello ist nicht eingerichtet.');
     let priv;
@@ -1076,7 +1129,9 @@ function start() {
   });
 
   handle('updateInstall', async (e) => {
-    if (!active()) throw new Error('Gesperrt.');
+    // Auch vor der Anmeldung erlaubt, wenn das Terminal Dev das Update für diesen PC verlangt
+    const verlangt = sperre();
+    if (!active() && !(verlangt && verlangt.art === 'pflicht')) throw new Error('Gesperrt.');
     if (installing) throw new Error('Das Update läuft bereits.');
     const r = await checkUpdates();
     if (!r.latest) throw new Error('Es gibt kein neueres Update.');
@@ -1160,6 +1215,8 @@ function start() {
       }),
     });
     updater.cleanup();
+    ersteBefehle = steuerung.holen().then(() => { steuerung.pcMelden(''); }).catch(() => {});
+    steuerung.start((!app.isPackaged && Number(process.env.TRANSOIL_STEUER_SEKUNDEN)) || config.steuerung.syncSeconds);
     registerProtocol(ses);
     ses.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
     Menu.setApplicationMenu(null);

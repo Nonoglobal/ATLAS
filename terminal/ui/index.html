@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TransOil Terminal Dev</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="zu">
+<canvas id="karte" aria-label="Mindmap von TransOil"></canvas>
+
+<header id="kopf">
+  <div class="marke"><b>TransOil</b><span>Terminal Dev</span></div>
+  <button id="status" type="button" title="Jetzt neu laden"><i></i><span>Lädt …</span></button>
+  <label id="suche"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.6 3.6"/></svg><input id="such" type="text" placeholder="Funktion suchen" autocomplete="off" spellcheck="false"><kbd>Strg K</kbd></label>
+  <nav>
+    <button type="button" data-tafel="pcs">PCs</button>
+    <button type="button" data-tafel="pause">Pause</button>
+    <button type="button" data-tafel="verbindung">Verbindung</button>
+  </nav>
+</header>
+<ul id="treffer" hidden></ul>
+
+<aside id="links">
+  <section id="vorgaenge" hidden></section>
+  <section id="zeit"><h2>Zuletzt geändert</h2><ol></ol></section>
+</aside>
+
+<div id="filter" role="group" aria-label="Anzeigen">
+  <i class="gleiter"></i>
+  <button type="button" data-f="alles">Alles</button>
+  <button type="button" data-f="geaendert">Geändert</button>
+  <button type="button" data-f="arbeit">In Arbeit</button>
+  <button type="button" data-f="ideen">Ideen</button>
+</div>
+<div id="lupe"><button type="button" data-z="1.4" aria-label="Größer">+</button><button type="button" data-z="0.7" aria-label="Kleiner">−</button><button type="button" data-z="0" aria-label="Ganze Mindmap zeigen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button></div>
+
+<aside id="tafel" aria-hidden="true"><div class="zieher"></div><button class="zu-knopf" type="button" aria-label="Schließen"><svg viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13"/></svg></button><div class="inhalt"></div></aside>
+
+<div id="meldung" role="status"></div>
+
+<div id="schloss">
+  <form autocomplete="off">
+    <div class="kugeln"><b></b><b></b><b></b></div>
+    <input id="pw" type="password" maxlength="24" aria-label="Passwort" autocomplete="off">
+    <p>Passwort eingeben</p>
+  </form>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

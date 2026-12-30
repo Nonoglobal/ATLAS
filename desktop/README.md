@@ -155,3 +155,7 @@ nach dem Zusammenführen in `main` automatisch als Update.
 Nach jedem Update zeigt das Programm beim ersten Start ein Fenster mit den Änderungen. Die Texte stehen in
 `desktop/aenderungen.json`: für jede neue Version einen Eintrag mit der nächsten `nr` anhängen. Jeder PC merkt
 sich (in `daten/neuigkeiten.json`), welche Einträge er schon gezeigt hat.
+
+## Terminal Dev
+
+Das Entwickler-Programm liegt in `terminal/` (eigenes README). Neue oder umbenannte Funktionen bitte in `terminal/karte.json` eintragen, damit sie in der Mindmap richtig erscheinen. Pause und Update-Pflicht nimmt das Hauptprogramm nur mit gültiger Unterschrift an (`lib/steuerung.js`, öffentlicher Schlüssel in `steuerung.json`).
