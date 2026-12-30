@@ -39,7 +39,7 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   für die Bereiche, Strg+Umschalt+H Startseite, Strg+Umschalt+A Ablage, Strg+L Sperren, Strg+P Drucken,
   F11 Vollbild, Strg+Plus/Minus/0 Zoom.
 - **Ablage als zweites Fenster**: öffnet sich beim ersten Mal auf dem zweiten Bildschirm, wenn einer angeschlossen ist.
-- **Mehrere Bildschirme** (`lib/fenster.js`): Programm, Ablage, Liefernotiz und DEV-Bereich gehen dort auf, wo sie zuletzt
+- **Mehrere Bildschirme** (`lib/fenster.js`): Programm, Ablage und Liefernotiz gehen dort auf, wo sie zuletzt
   waren. Die Anmeldung erscheint auf dem Bildschirm des Programms, Konto- und Update-Fenster dort, wo geklickt wurde. Die
   Koordinaten liegen in `fenster.json` neben den Daten. Fehlt der Bildschirm, geht das Fenster auf einem vorhandenen auf.
 - **Reiter herausziehen**: Im Heizöl-Lager einen Reiter (z. B. Einkauf) mit der Maus aus dem Fenster ziehen und loslassen:
@@ -59,10 +59,13 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   Kunden gesagt, Häkchen-Kästchen), unten die Gesamtliter. Keine Rechnung, nur eine Notiz. Drucken oder als PDF.
 - **Windows Hello** (Fingerabdruck, Gesicht, Windows-PIN): wird angeboten, wenn der PC das unterstützt.
   Einschalten/Ausschalten über das Konto-Symbol oben rechts.
-- **DEV-Bereich**: Knopf „DEV“ auf der Startseite. Nur der Nutzer aus `config.js` (`dev.user`) kommt mit seinem
-  TransOil-Passwort hinein. Dort stehen alle Fixwerte und Formeln der Kalkulationen in Tabellen wie in Excel.
-  Gespeicherte Änderungen gelten auf allen PCs, jede Rechnung lässt sich auf die Anfangswerte zurücksetzen.
-  Auf der Webseite gibt es den DEV-Bereich nicht, dort gelten immer die Anfangswerte.
+- **Ausdrucke** (`druck.js`, `druck.css` im Hauptordner): Alle Blätter haben denselben Bogen mit „TRANS-OIL“ rechts oben, den gelben
+  Balken über dem Titel und den Balken mit Linie unten. Die Seiten drucken ohne Seitenrand (`@page margin:0`), damit der Bogen bis an
+  die Kante geht. Das Blatt „Heizölberechnung“ mit den Verkaufspreisen druckt der Knopf in der Übersicht und unter
+  „Einstellungen & Daten“: EP Lagerware = Mischpreis brutto, auf volle Cent aufgerundet, Aufschlag = Verkaufspreis minus EP.
+  Das Liefergebiet auf der Karte steht fest in `druck.js`.
+- **Gespeicherte Kalkulationswerte**: Früher am Programm geänderte Fixwerte und Formeln gelten auf allen PCs weiter. Ändern lassen sie
+  sich im Programm nicht mehr. Auf der Webseite gelten immer die Anfangswerte aus `kalk.js`.
 
 ## Schutz der Daten
 
@@ -98,14 +101,14 @@ Kundennamen) an die Kartendienste.
 - Die EXE ist mit Electron-Fuses gehärtet (nicht als Node startbar, lädt nur das geprüfte `app.asar`).
 - Kalkulationen: Alle Anfangswerte und Formeln stehen in `kalk.js` im Hauptordner (eine Tabelle je Rechnung), die Seiten
   rechnen nur noch damit. Formeln zerlegt und rechnet `kalk.js` selbst, es wird kein `eval` benutzt.
-- DEV-Bereich: `lib/dev.js` (Zugang, Ablage) und `ui/dev.*` (Tabelle). Gespeichert werden nur die Abweichungen von den
+- Gespeicherte Kalkulationswerte: `lib/kalk-abgleich.js` holt sie nur ab. In der Datei stehen nur die Abweichungen von den
   Anfangswerten, in `logins/kalkulation.enc`: `{"v":1,"box":…}`, `box` aus `seal()` in `lib/vault.js` mit dem Schlüssel der
-  Login-Datei und dem Zusatz `transoil:kalkulation`. Jeder PC holt sich den Stand beim Anmelden, alle 30 Sekunden (`dev.syncSeconds`)
+  Login-Datei und dem Zusatz `transoil:kalkulation`. Jeder PC holt sich den Stand beim Anmelden, alle 30 Sekunden (`kalk.syncSeconds`)
   und sobald ein Programmfenster nach vorne kommt. Offene Kalkulationen übernehmen ihn sofort.
 - Neue Rechnung aufnehmen: in `kalk.js` eine weitere `sheet({…})` in `SHEETS` eintragen und in der Seite mit
-  `TransoilKalk.calc(…)` rechnen. Die Tabelle im DEV-Bereich entsteht daraus von selbst.
+  `TransoilKalk.calc(…)` rechnen.
 - Pausiert: Die Benzin Kalkulation ist fertig, aber vorerst ausgeblendet. Die Seite liegt in `desktop/_pausiert/benzin.html`
-  (kommt weder auf die Webseite noch ins Programm), die Tabelle in `kalk.js` hat `pause: true` und fehlt im DEV-Bereich.
+  (kommt weder auf die Webseite noch ins Programm), die Tabelle in `kalk.js` hat `pause: true`.
   Wieder einschalten: Seite zurück in den Hauptordner, `pause` entfernen, Kachel in `index.html` und Strg+5 in `main.js`
   wieder eintragen (steht alles im Commit „Benzin Kalkulation vorerst ausblenden“).
 

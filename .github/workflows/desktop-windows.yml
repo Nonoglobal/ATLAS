@@ -10,6 +10,7 @@ on:
       - '*.jpg'
       - 'bilder/**'
       - '*.js'
+      - '*.css'
       - 'vendor/**'
       - 'schrift/**'
       - '.github/workflows/desktop-windows.yml'

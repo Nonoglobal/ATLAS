@@ -30,7 +30,7 @@ test('MÖSt und THG-Ziel wechseln mit dem Jahr', () => {
   near(r(2035).num('p_ziel.' + first), 0.13, 'nach 2030 gilt der letzte Wert');
 });
 
-test('Werte lassen sich im DEV-Bereich ändern', () => {
+test('Gespeicherte Werte ersetzen die Anfangswerte', () => {
   const o = K.clean({ v: 1, sheets: { benzin: { cells: { ['p_marge.' + first]: 0.03 } } } });
   for (const c of s.cols) near(K.calc('benzin', {}, o).num('marge.' + c.id), 0.03, c.id);
   assert.deepStrictEqual(K.check('benzin', o), []);
