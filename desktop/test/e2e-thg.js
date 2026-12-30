@@ -1,0 +1,138 @@
+'use strict';
+// Ende-zu-Ende-Test „kWh eintragen“ im echten Programm: zwei PCs mit verschiedenen Nutzern und einem Online-Speicher.
+// Eintragen, am anderen PC sehen, bearbeiten, löschen, ohne Internet ansehen.
+const { _electron: electron } = require('playwright-core');
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { fakeGitHub } = require('./fake-github');
+const { LoginStore } = require('../lib/logins');
+const { fileKeyFrom } = require('../lib/secrets');
+const config = require('../config');
+
+const APP = path.join(__dirname, '..');
+const TOKEN = 'testtoken', KEY = 'test-datei-schluessel-123', PW = 'Nur-fuer-den-Test-1';
+const SHOTS = process.env.E2E_SHOTS;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failures = 0;
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+function check(name, ok, info) {
+  console.log((ok ? 'OK    ' : 'FEHLER') + '  ' + name + (info !== undefined ? '  (' + info + ')' : ''));
+  if (!ok) failures++;
+}
+
+(async () => {
+  const gh = fakeGitHub(TOKEN);
+  let offline = false;
+  const srv = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', async () => {
+      if (offline) { req.socket.destroy(); return; }
+      const r = await gh.fetch('http://x' + req.url, { method: req.method, headers: { Authorization: req.headers.authorization }, body: body || undefined });
+      res.writeHead(r.status, { 'content-type': 'application/json' }); res.end(JSON.stringify(await r.json()));
+    });
+  });
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  const api = 'http://127.0.0.1:' + srv.address().port;
+  const store = new LoginStore({ ...config.logins, recoveryPub: config.recovery.publicKey, token: TOKEN, fileKey: fileKeyFrom(KEY), fetch: gh.fetch, apiBase: api });
+  await store.addUser('anna', 'Anna Test', PW);
+  await store.addUser('bert', 'Bert Test', PW);
+
+  const dirs = [], errors = [];
+  const launch = async (user) => {
+    const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-thg-')); dirs.push(ud);
+    const env = { ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: KEY, TRANSOIL_LOGIN_API: api, TRANSOIL_UPDATE_CHANNEL: 'desktop-test' };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env });
+    app.on('window', (p) => { p.on('pageerror', (e) => errors.push(p.url() + ': ' + e.message)); p.on('console', (c) => { if (c.type() === 'error' && /Content Security|Refused/.test(c.text())) errors.push(p.url() + ': ' + c.text()); }); });
+    const w = await app.firstWindow();
+    await w.waitForSelector('#pw');
+    await w.fill('#user', user); await w.fill('#pw', PW); await w.click('button[type=submit]');
+    let m = null;
+    for (let i = 0; i < 100 && !m; i++) { m = app.windows().find((x) => /index\.html/.test(x.url())); await sleep(150); }
+    await sleep(1500);
+    const n = app.windows().find((x) => /#neu/.test(x.url()));
+    if (n) await n.click('text=Alles klar', { noWaitAfter: true }).catch(() => {});
+    await m.goto('app://transoil/thg.html');
+    await m.waitForSelector('#load.hide', { state: 'attached', timeout: 15000 });
+    await sleep(2800);
+    return { app, m };
+  };
+  const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n) }); };
+  // Tausender-Trennzeichen je nach System verschieden, darum nur die Ziffern vergleichen
+  const total = async (m) => (await m.textContent('#total')).replace(/\D/g, '');
+  const waitTotal = (m, t, ms = 8000) => m.waitForFunction((x) => document.getElementById('total').textContent.replace(/\D/g, '') === x, t, { timeout: ms }).then(() => true, () => false);
+
+  const { app, m } = await launch('anna');
+  check('Button da, ohne Einträge Beispieldaten', await m.isVisible('#neu') && /Noch keine kWh/.test(await m.textContent('#demoTxt')), await m.textContent('#demoTxt'));
+  await shot(m, 'thg-start.png');
+
+  await m.click('#neu');
+  await m.click('#fOk');
+  check('Ohne Namen wird nicht gespeichert', /von wem/.test(await m.textContent('#fErr')));
+  await m.fill('#fWer', 'Hotel Seeblick'); await m.fill('#fKwh', 'abc'); await m.click('#fOk');
+  check('Ohne Zahl wird nicht gespeichert', /Zahl/.test(await m.textContent('#fErr')) && gh.files.get(config.thg.path) === undefined);
+  await m.fill('#fKwh', '12.500'); await m.check('#fArt input[value=halb]', { force: true }); await m.fill('#fOrt', 'villach');
+  await sleep(300); await shot(m, 'thg-eintragen.png');
+  await m.click('#fOk');
+  await m.waitForFunction(() => !document.getElementById('dlg').open, null, { timeout: 15000 });
+  check('Eintrag zählt statt der Beispieldaten', await waitTotal(m, '12500') && await m.locator('#tbl tr').count() === 1, await m.textContent('#demoTxt'));
+  const row = await m.textContent('#tbl tr');
+  check('Liste: Name, Ort, Bezirk, wer eingetragen hat', /Hotel Seeblick/.test(row) && /Villach Stadt/.test(row) && /Anna Test/.test(row), row);
+  const raw = gh.files.get(config.thg.path);
+  check('Online verschlüsselt abgelegt', !!raw && !/Seeblick|Anna|12500/.test(raw.content.toString('utf8')));
+
+  // Zweiter PC, anderer Nutzer
+  const p2 = await launch('bert');
+  check('Anderer Nutzer am anderen PC sieht den Eintrag', await waitTotal(p2.m, '12500'), await total(p2.m));
+  await p2.m.click('#neu'); await p2.m.fill('#fWer', 'E-Autos Firma'); await p2.m.fill('#fKwh', '3000'); await p2.m.check('#fArt input[value=fahrzeug]', { force: true });
+  await p2.m.fill('#fOrt', 'Villach'); await p2.m.click('#fOk');
+  await waitTotal(p2.m, '15500');
+  const t0 = Date.now();
+  check('Neuer Eintrag erscheint am ersten PC von selbst', await waitTotal(m, '15500', 40000), Math.round((Date.now() - t0) / 1000) + ' s');
+  check('Prämie rechnet mit', /^1\D674/.test(await m.textContent('#eur')), await m.textContent('#eur'));
+  await sleep(800); await shot(m, 'thg-eintraege.png');
+  if (SHOTS) await m.screenshot({ path: path.join(SHOTS, 'thg-ganz.png'), fullPage: true });
+
+  // Bearbeiten und löschen
+  const edit = (p, name) => p.locator('#tbl tr', { hasText: name }).locator('.edit').click();
+  await edit(p2.m, 'Seeblick');
+  check('Bearbeiten: Felder ausgefüllt', await p2.m.inputValue('#fKwh') === '12.500' && await p2.m.inputValue('#fOrt') === 'Villach' && await p2.m.isChecked('#fArt input[value=halb]'));
+  await p2.m.fill('#fKwh', '13.000,5'); await p2.m.click('#fOk');
+  check('Geändert', await waitTotal(p2.m, '16001'), await total(p2.m));
+  await edit(p2.m, 'E-Autos'); await p2.m.click('#fDel');
+  check('Löschen fragt nach', await p2.m.textContent('#fDel') === 'Wirklich löschen?' && await total(p2.m) === '16001');
+  await shot(p2.m, 'thg-bearbeiten.png');
+  await p2.m.click('#fDel');
+  check('Gelöscht', await waitTotal(p2.m, '13001'), await total(p2.m));
+  check('Auch am ersten PC', await waitTotal(m, '13001', 40000));
+
+  // Ohne Internet: letzter Stand bleibt sichtbar, Speichern meldet den Fehler und behält die Eingabe
+  offline = true;
+  await m.reload(); await m.waitForSelector('#load.hide', { state: 'attached', timeout: 15000 });
+  check('Ohne Internet letzter Stand', await waitTotal(m, '13001') && /Angezeigt wird der Stand/.test(await m.textContent('#demoTxt')), await m.textContent('#demoTxt'));
+  await m.click('#neu'); await m.fill('#fWer', 'Test <i>x</i>'); await m.fill('#fKwh', '100'); await m.click('#fOk');
+  await m.waitForSelector('#fErr:not([hidden])', { timeout: 15000 });
+  check('Ohne Internet nicht gespeichert, Eingabe bleibt', await m.inputValue('#fKwh') === '100', await m.textContent('#fErr'));
+  offline = false;
+  await m.click('#fOk');
+  check('Mit Internet klappt es dann', await waitTotal(m, '13101'));
+  check('Namen werden nie als HTML gelesen', /Test <i>x<\/i>/.test(await m.textContent('#tbl')) && /Test <i>x<\/i>/.test(await m.textContent('#top')));
+
+  // Nur das THG-Portal darf an die Einträge
+  await m.goto('app://transoil/index.html'); await sleep(500);
+  const fremd = await m.evaluate(() => transoilDesktop.thg.load());
+  check('Andere Seiten bekommen keine Einträge', fremd.ok === false, fremd.error);
+
+  check('Keine Fehler in den Seiten', !errors.length, errors.join(' | ') || undefined);
+  for (const a of [app, p2.app]) {
+    await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((x) => x.destroy())).catch(() => {});
+    await a.close().catch(() => {});
+  }
+  srv.close();
+  for (const d of dirs) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* egal */ }
+  console.log(failures ? failures + ' Fehler' : 'Alles OK');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error('ABBRUCH', e); process.exit(1); });

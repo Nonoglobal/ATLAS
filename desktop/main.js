@@ -12,6 +12,7 @@ const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
 const { setupKalk } = require('./lib/kalk-abgleich');
+const { setupThg } = require('./lib/thg');
 const { Fenster, center, atPoint, displayOf, settle } = require('./lib/fenster');
 const { startUpdateRestart, waitForFile, giveUp } = require('./lib/restart');
 
@@ -576,6 +577,9 @@ function start() {
     config, ready, kalkFile: path.join(WEB_DIR, 'kalk.js'),
     getStore: () => store, getData: () => data, contentWindows: () => contentWindows,
   });
+
+  // ---------- THG-Portal: kWh eintragen, für alle gespeichert (lib/thg.js) ----------
+  setupThg({ config, ipcMain, origin: ORIGIN, active, getStore: () => store, getData: () => data, user: () => currentUser });
 
   // ---------- Sperren ----------
   /** Pause: Fenster nur verstecken und nach Passwort oder Windows Hello fragen. Offene Arbeit bleibt erhalten. */

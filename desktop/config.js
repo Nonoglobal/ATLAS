@@ -14,6 +14,8 @@ module.exports = {
   updates: { channel: 'desktop-update', checkMinutes: 30 },
   // Gespeicherte Kalkulationswerte: liegen verschlüsselt neben der Login-Datei und gelten für alle PCs
   kalk: { path: 'logins/kalkulation.enc', syncSeconds: 30 },
+  // THG-Portal: eingetragene kWh aller Nutzer, verschlüsselt neben der Login-Datei.
+  thg: { path: 'logins/thg.enc' },
   // Mindestlänge für neue Passwörter
   minPasswordLength: 12,
   // Automatische Sperre nach so vielen Minuten ohne Maus und Tastatur
