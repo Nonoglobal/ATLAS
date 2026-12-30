@@ -93,6 +93,8 @@ function check(name, ok, info) {
 
   check('Karte: Punkt in Kärnten mit Namen, keine anderen Länder', await punkte(m, '#mapsvg') === 1 && await m.textContent('#mapsvg .ptl') === 'Hotel Seeblick' && await m.isHidden('#laender') && await m.isHidden('#ohne'));
 
+  check('Ring gefüllt, wenn es nur eine Art gibt', await m.locator('#ring circle').count() === 2);
+
   // Zweiter PC, anderer Nutzer
   const p2 = await launch('gustl');
   const aktuell = () => { try { return fs.readFileSync(path.join(p2.bak, 'THG-kWh aktuell.csv'), 'utf8'); } catch (e) { return ''; } };
@@ -106,7 +108,7 @@ function check(name, ok, info) {
   check('Ort aus der Liste', await p2.m.inputValue('#fOrt') === '80331 München (DE)' && /Bayern · Deutschland/.test(await p2.m.textContent('#fOrtInfo')), await p2.m.textContent('#fOrtInfo'));
   await p2.m.click('#fOk');
   await waitTotal(p2.m, '15500');
-  check('Deutschland taucht mit Punkt auf', await punkte(p2.m, '[data-land=DE]') === 1 && await p2.m.locator('.land').count() === 1 && await punkte(p2.m, '#mapsvg') === 1);
+  check('Deutschland taucht mit Punkt auf', await p2.m.locator('[data-land=DE] .pt.a-fahrzeug').count() === 1 && await p2.m.locator('.land').count() === 1 && await punkte(p2.m, '#mapsvg') === 1);
   check('Backup auch nach dem Eintragen, Verlauf wächst', /E-Autos Firma/.test(aktuell()) && fs.readdirSync(path.join(p2.bak, 'Verlauf')).length >= 1);
   await p2.m.waitForSelector('.to-meldung.on', { timeout: 5000 }).catch(() => {});
   check('Meldung nach dem Speichern', /THG-Backup gespeichert/.test(await p2.m.textContent('#to-meldungen').catch(() => '')) && /2 Einträge/.test(await p2.m.textContent('#to-meldungen').catch(() => '')), await p2.m.textContent('#to-meldungen').catch(() => ''));

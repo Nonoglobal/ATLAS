@@ -41,7 +41,7 @@
     // Fehlende Angabe
     + '.to-fehlt{border-color:#b3261e!important;box-shadow:0 0 0 3px rgba(179,38,30,.14)!important}'
     // Platzhalter
-    + '.to-sk{display:inline-block;height:.78em;min-width:2em;border-radius:6px;background:#e3e5eb;vertical-align:-.04em;animation:toPuls 1.6s ease-in-out infinite}'
+    + '.to-sk{display:inline-block;max-width:100%;height:.78em;line-height:.78em;overflow:hidden;color:transparent;border-radius:6px;background:#e3e5eb;vertical-align:-.04em;animation:toPuls 1.6s ease-in-out infinite}'
     + '@keyframes toPuls{50%{opacity:.5}}'
     + '.to-da{animation:toDa .45s ease both}'
     + '@keyframes toDa{from{opacity:0}to{opacity:1}}'
@@ -123,7 +123,7 @@
   // Pflichtfelder, die der Browser selbst prüft (er setzt dann auch den Cursor ins Feld)
   document.addEventListener('invalid', function (e) { window.toWackeln(e.target, { fokus: false }); }, true);
   ['input', 'change'].forEach(function (t) {
-    document.addEventListener(t, function (e) { if (e.target.classList && e.target.classList.contains('to-fehlt')) ok(e.target); }, true);
+    document.addEventListener(t, function (e) { var f = e.target.closest && e.target.closest('.to-fehlt'); if (f) ok(f); }, true);
   });
   // Jeder Knopfdruck prüft neu, alte Markierungen verschwinden vorher
   document.addEventListener('click', function (e) {
