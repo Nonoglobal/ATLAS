@@ -13,7 +13,7 @@ const blobSha = (t) => sha1(Buffer.concat([Buffer.from('blob ' + Buffer.byteLeng
 
 /** @param {object} o { token, basis: Commit für main, extra: Dateien, die auf main dazukommen } */
 function fakeGithub({ token = 'test_abcdef', basis = 'HEAD', extra = {}, langsam = 0 } = {}) {
-  const S = { token, commits: new Map(), blobs: new Map(), refs: {}, pulls: [], laeufe: [], speicher: new Map(), anfragen: [], baeume: new Map() };
+  const S = { token, commits: new Map(), blobs: new Map(), refs: {}, pulls: [], laeufe: [], speicher: new Map(), assets: [], anfragen: [], baeume: new Map() };
   const baumVon = (sha) => {
     if (S.commits.has(sha)) return S.commits.get(sha).baum;
     if (!S.baeume.has(sha)) S.baeume.set(sha, Object.fromEntries(git('ls-tree', '-r', '-z', sha).split('\0').filter(Boolean).map((z) => { const [m, p] = z.split('\t'); return [p, m.split(' ')[2]]; })));
@@ -41,6 +41,8 @@ function fakeGithub({ token = 'test_abcdef', basis = 'HEAD', extra = {}, langsam
   lauf(kopf);
   const prJson = (p) => ({ number: p.number, title: p.title, state: p.state, merged: !!p.merged, html_url: 'https://github.com/Nonoglobal/ATLAS/pull/' + p.number, created_at: p.created_at, body: p.body, head: { ref: p.ref, sha: p.sha, repo: { full_name: 'Nonoglobal/ATLAS' } } });
   Object.assign(S, { neuerCommit, lauf, dateiVon: (sha, p) => inhalt(baumVon(sha)[p]),
+    /** Fertig gebaute Version im Speicher: art 'sig' (veröffentlicht) oder 'wartet' */
+    version(v, programm, art) { for (const n of ['TransOil-Seiten-' + v + '-' + programm + '.gz', 'TransOil-Setup-' + v + '.exe']) for (const e of ['', '.' + (n.endsWith('.gz') ? 'wartet' : art)]) S.assets.push({ id: S.assets.length + 1, name: n + e, size: e ? 300 : n.endsWith('.gz') ? 3.4e6 : 98e6, created_at: new Date().toISOString() }); },
     pull(title, ref, dateien) { const sha = neuerCommit(S.refs.main, dateien, title); S.refs[ref] = sha; const p = { number: 200 + S.pulls.length, title, ref, sha, state: 'open', created_at: new Date().toISOString() }; S.pulls.push(p); return p; } });
 
   function antwort(m, p, q, b) {
@@ -49,6 +51,8 @@ function fakeGithub({ token = 'test_abcdef', basis = 'HEAD', extra = {}, langsam
     p = p.replace(/^\/repos\/Nonoglobal\/(ATLAS|TransOil-Speicher)/, '');
     if (p === '') return [200, { full_name: 'x', permissions: { push: true } }];
     if (speicher) {
+      if (p === '/releases') return [200, [{ tag_name: 'desktop-update', assets: S.assets }]];
+      if ((x = /^\/releases\/assets\/(\d+)$/.exec(p)) && m === 'PATCH') { const a = S.assets.find((y) => y.id === Number(x[1])); if (!a) return [404, { message: 'Not Found' }]; a.name = b.name; return [200, a]; }
       const f = p.replace('/contents/', '');
       if (m === 'PUT') { const alt = S.speicher.get(f); if ((alt && alt.sha) !== b.sha) return [409, { message: 'conflict' }]; S.speicher.set(f, { content: b.content, sha: sha1(b.content + Math.random()) }); return [200, {}]; }
       if (S.speicher.has(f)) return [200, { path: f, ...S.speicher.get(f) }];

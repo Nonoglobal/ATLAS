@@ -1,7 +1,7 @@
 // Mindmap auf einer Zeichenfläche: Blasen an Federn (d3-force), sanftes Schweben, weiche Kamera.
 import { forceSimulation, forceLink, forceManyBody, forceCollide, forceX, forceY } from 'd3-force';
 
-const GELB = '#F7F635', TAU = Math.PI * 2;
+const FARBE = '#3B9DFF', TAU = Math.PI * 2;
 const RADIUS = [78, 54, 25, 19, 15], IDEE = 8;
 const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 const weich = (t) => t * t * (3 - 2 * t);
@@ -38,7 +38,7 @@ export class Mindmap {
     this.knoten = new Map(); this.kanten = []; this.ringe = []; this.punkte = [];
     this.kam = { x: 0, y: 0, z: .5 }; this.ziel = { x: 0, y: 0, z: .5 }; this.rand = { l: 0, r: 0, t: 0, b: 0 }; this.randJetzt = { l: 0, r: 0, t: 0, b: 0 };
     this.wahl = null; this.maus = null; this.nur = null; this.an = false; this.ideen = false;
-    this.gelb = fleck('247,246,53'); this.weiss = fleck('190,196,214');
+    this.farbe = fleck('59,157,255'); this.weiss = fleck('190,196,214');
     this.ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
     this.sim = forceSimulation([]).alphaDecay(.018).velocityDecay(.42).stop()
       .force('feder', forceLink([]).id((d) => d.id).distance((l) => l.source.r + l.target.r + (l.target.idee ? 30 : [0, 120, 84, 56, 36][l.target.tiefe] || 40)).strength((l) => l.target.idee ? .9 : l.target.tiefe > 2 ? .14 : .26))
@@ -230,14 +230,14 @@ export class Mindmap {
       e.cx = (a.sx + b.sx) / 2 - dy * .1; e.cy = (a.sy + b.sy) / 2 + dx * .1; e.l = l;
       const hellK = hell && hell.has(a.id) && hell.has(b.id) && (this.maus || this.wahl);
       g.globalAlpha = al * (b.idee ? .9 : 1); g.lineWidth = b.idee ? 1 : [0, 3.2, 2.2, 1.6, 1.4][b.tiefe] + (hellK ? .8 : 0);
-      g.strokeStyle = b.arbeit || hellK ? 'rgba(247,246,53,.62)' : 'rgba(157,162,179,.3)';
+      g.strokeStyle = b.arbeit || hellK ? 'rgba(59,157,255,.62)' : 'rgba(157,162,179,.3)';
       g.setLineDash(b.idee || b.geist || b.stand !== 'aktiv' ? [4, 7] : []);
       if (b.arbeit && !this.ruhig) { g.setLineDash([9, 8]); g.lineDashOffset = -t / 34; }
       g.beginPath(); g.moveTo(a.sx, a.sy); g.quadraticCurveTo(e.cx, e.cy, b.sx, b.sy); g.stroke(); g.lineDashOffset = 0;
       // Lichtpunkte wandern von der Mitte nach außen
       if (!this.ruhig && !b.idee && b.g > .95) {
         e.lauf += s * (b.arbeit ? 95 : 34) / l * (hellK ? 2 : 1); if (e.lauf > 1) e.lauf -= 1 + Math.random() * (b.arbeit || hellK ? 0 : 1.6);
-        if (e.lauf > 0) { const u = e.lauf, v = 1 - u, px = v * v * a.sx + 2 * v * u * e.cx + u * u * b.sx, py = v * v * a.sy + 2 * v * u * e.cy + u * u * b.sy, gr = b.arbeit || hellK ? 9 : 6; g.globalAlpha = al * Math.sin(u * Math.PI) * (b.arbeit || hellK ? 1 : .7); g.drawImage(b.arbeit || hellK || b.glut > .3 ? this.gelb : this.weiss, px - gr, py - gr, gr * 2, gr * 2); }
+        if (e.lauf > 0) { const u = e.lauf, v = 1 - u, px = v * v * a.sx + 2 * v * u * e.cx + u * u * b.sx, py = v * v * a.sy + 2 * v * u * e.cy + u * u * b.sy, gr = b.arbeit || hellK ? 9 : 6; g.globalAlpha = al * Math.sin(u * Math.PI) * (b.arbeit || hellK ? 1 : .7); g.drawImage(b.arbeit || hellK || b.glut > .3 ? this.farbe : this.weiss, px - gr, py - gr, gr * 2, gr * 2); }
       }
     }
     g.setLineDash([]);
@@ -248,7 +248,7 @@ export class Mindmap {
 
     // Wellen, wenn etwas neu ist oder sich gerade geändert hat
     this.ringe = this.ringe.filter((r) => t - r.start < 1500 && !r.k.weg);
-    for (const { k, start } of this.ringe) { const p = (t - start) / 1500; if (p < 0) continue; g.globalAlpha = (1 - p) ** 2; g.strokeStyle = GELB; g.lineWidth = 3 * (1 - p) + .4; g.beginPath(); g.arc(k.sx, k.sy, k.r + weich(p) * 130, 0, TAU); g.stroke(); }
+    for (const { k, start } of this.ringe) { const p = (t - start) / 1500; if (p < 0) continue; g.globalAlpha = (1 - p) ** 2; g.strokeStyle = FARBE; g.lineWidth = 3 * (1 - p) + .4; g.beginPath(); g.arc(k.sx, k.sy, k.r + weich(p) * 130, 0, TAU); g.stroke(); }
     g.globalAlpha = 1;
   }
 
@@ -263,26 +263,26 @@ export class Mindmap {
     if (r < .3) return;
     const puls = this.ruhig ? .5 : .5 + .5 * Math.sin(t / 420 + k.phase);
     const licht = Math.max(k.glutJ * .95, k.arbeit ? .4 + .5 * puls : 0, k.h * .7, wurzel ? .75 : 0);
-    if (licht > .02) { const q = r * (2.1 + (k.arbeit ? puls * .3 : 0)) + 8; g.globalAlpha = licht * k.a * .8; g.drawImage(this.gelb, x - q, y - q, q * 2, q * 2); }
+    if (licht > .02) { const q = r * (2.1 + (k.arbeit ? puls * .3 : 0)) + 8; g.globalAlpha = licht * k.a * .8; g.drawImage(this.farbe, x - q, y - q, q * 2, q * 2); }
     g.globalAlpha = k.a;
     const still = k.stand !== 'aktiv' || k.geist;
     if (k.idee) {
-      g.fillStyle = k.h > .3 ? 'rgba(247,246,53,.3)' : '#101014'; g.strokeStyle = k.eigen ? GELB : '#9DA2B3'; g.lineWidth = 1.2; g.setLineDash([2.5, 2.8]);
+      g.fillStyle = k.h > .3 ? 'rgba(59,157,255,.3)' : '#101014'; g.strokeStyle = k.eigen ? FARBE : '#9DA2B3'; g.lineWidth = 1.2; g.setLineDash([2.5, 2.8]);
       g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke(); g.setLineDash([]);
-      g.fillStyle = k.eigen ? GELB : '#9DA2B3'; g.beginPath(); g.arc(x, y, 2, 0, TAU); g.fill();
+      g.fillStyle = k.eigen ? FARBE : '#9DA2B3'; g.beginPath(); g.arc(x, y, 2, 0, TAU); g.fill();
     } else {
       // Kugel mit Licht von links oben
       const f = g.createRadialGradient(x - r * .35, y - r * .45, r * .08, x, y, r);
-      if (wurzel) { f.addColorStop(0, '#ffffc4'); f.addColorStop(.45, GELB); f.addColorStop(1, '#dedc10'); } else if (still) { f.addColorStop(0, '#1d1e23'); f.addColorStop(1, '#0c0c0f'); } else { f.addColorStop(0, k.tiefe === 1 ? '#4a4d58' : '#383a43'); f.addColorStop(.6, k.tiefe === 1 ? '#25262c' : '#1b1c21'); f.addColorStop(1, '#101013'); }
+      if (wurzel) { f.addColorStop(0, '#b9dcff'); f.addColorStop(.45, FARBE); f.addColorStop(1, '#1f7fe0'); } else if (still) { f.addColorStop(0, '#1d1e23'); f.addColorStop(1, '#0c0c0f'); } else { f.addColorStop(0, k.tiefe === 1 ? '#4a4d58' : '#383a43'); f.addColorStop(.6, k.tiefe === 1 ? '#25262c' : '#1b1c21'); f.addColorStop(1, '#101013'); }
       g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
       if (!wurzel) {
         const gl = Math.max(k.glutJ, k.h, k.arbeit ? .9 : 0);
         g.lineWidth = 1.4 + gl * 1.4; g.setLineDash(still ? [5, 5] : []);
         g.strokeStyle = 'rgba(157,162,179,' + (still ? .6 : .5) + ')'; g.stroke();
-        if (gl > .02) { g.globalAlpha = k.a * gl; g.strokeStyle = GELB; g.stroke(); g.globalAlpha = k.a; }
+        if (gl > .02) { g.globalAlpha = k.a * gl; g.strokeStyle = FARBE; g.stroke(); g.globalAlpha = k.a; }
         g.setLineDash([]);
         // In Arbeit: ein Bogen läuft um die Blase
-        if (k.arbeit && !this.ruhig) { const w = t / 620; g.strokeStyle = GELB; g.lineWidth = 2.4; g.beginPath(); g.arc(x, y, r + 6, w, w + 1.5); g.stroke(); g.beginPath(); g.arc(x, y, r + 6, w + Math.PI, w + Math.PI + .7); g.stroke(); }
+        if (k.arbeit && !this.ruhig) { const w = t / 620; g.strokeStyle = FARBE; g.lineWidth = 2.4; g.beginPath(); g.arc(x, y, r + 6, w, w + 1.5); g.stroke(); g.beginPath(); g.arc(x, y, r + 6, w + Math.PI, w + Math.PI + .7); g.stroke(); }
       }
     }
     // Beschriftung: große Blasen innen, kleine darunter. Kleine Namen erscheinen erst, wenn sie lesbar sind.
@@ -295,7 +295,7 @@ export class Mindmap {
       g.fillStyle = wurzel ? '#0a0a0a' : '#fff';
       const z2 = zeilen(g, k.name, r * 1.75); z2.forEach((w, i) => g.fillText(w, x, y + (i - (z2.length - 1) / 2) * gr * 1.12 + 1));
     } else {
-      const z2 = zeilen(g, k.name, k.idee ? 190 * gr / px : 128 * gr / px); g.lineJoin = 'round'; g.lineWidth = gr * .34; g.strokeStyle = 'rgba(8,8,10,.86)'; g.fillStyle = k.h > .3 || k.glutJ > .5 || k.arbeit ? '#fff' : still || k.idee ? '#a3a8b8' : '#d6d9e2';
+      const z2 = zeilen(g, k.name, k.idee ? 190 * gr / px : 128 * gr / px); g.lineJoin = 'round'; g.lineWidth = gr * .34; g.strokeStyle = 'rgba(0,0,0,.86)'; g.fillStyle = k.h > .3 || k.glutJ > .5 || k.arbeit ? '#fff' : still || k.idee ? '#a3a8b8' : '#d6d9e2';
       // Ideen stehen neben ihrem Punkt, vom Mutterknoten weg
       const e = k.idee && this.knoten.get(k.in), seite = e ? (k.sx >= e.sx ? 1 : -1) : 0;
       if (seite) g.textAlign = seite > 0 ? 'left' : 'right';

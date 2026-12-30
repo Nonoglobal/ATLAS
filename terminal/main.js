@@ -9,12 +9,13 @@ const { Quelle } = require('./lib/quelle');
 const { Steuern, rueckstand } = require('./lib/steuern');
 const U = require('./lib/uebertragen');
 const S = require('./gemeinsam/steuerung');
+const F = require('./gemeinsam/freigabe');
 const { scrypt } = require('./gemeinsam/vault');
-const { Updater } = require('./gemeinsam/updater');
+const { Updater, compareVersions } = require('./gemeinsam/updater');
 const { startUpdateRestart, waitForFile, giveUp } = require('./gemeinsam/restart');
 
 const DEV = !app.isPackaged;
-const HAUPT = { owner: 'Nonoglobal', repo: 'ATLAS', branch: 'main', speicher: 'TransOil-Speicher' };
+const HAUPT = { owner: 'Nonoglobal', repo: 'ATLAS', branch: 'main', speicher: 'TransOil-Speicher', kanal: 'desktop-update' };
 const ORIGIN = 'app://terminal';
 const FERTIG = path.join(__dirname, 'fertig');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
@@ -54,7 +55,7 @@ function start() {
   const quelle = new Quelle({ ...HAUPT, dir: datei('speicher'), token: () => tresor().token || '',
     ...(DEV && process.env.TERMINAL_API ? { apiBase: process.env.TERMINAL_API, rawBase: process.env.TERMINAL_API + '/raw' } : {}),
     fetch: (url, o) => session.defaultSession.fetch(url, { ...o, cache: 'no-store', credentials: 'omit' }) });
-  const steuern = new Steuern({ quelle, speicher: HAUPT.speicher, geheim: () => tresor().schluessel || null });
+  const steuern = new Steuern({ quelle, speicher: HAUPT.speicher, kanal: HAUPT.kanal, geheim: () => tresor().schluessel || null });
   const senden = (k, ...a) => { if (win && !win.isDestroyed() && offen) win.webContents.send(k, ...a); };
 
   // ---------- Stand laden und von selbst aktuell halten ----------
@@ -65,6 +66,17 @@ function start() {
       try {
         const neu = await quelle.laden(karte, (t) => senden('laden', t));
         fehler = '';
+        // Mit Verbindung zählt, was wirklich veröffentlicht ist, nicht nur, was fertig gebaut wurde
+        neu.warten = [];
+        if (tresor().token) {
+          try {
+            const l = await steuern.warteliste(), frei = F.freigegeben(l), nach = new Map(neu.verlauf.map((v) => [v.version, v]));
+            if (frei) {
+              neu.warten = l.map((v) => { const x = nach.get(v.version); return { version: v.version, setup: v.setup, seiten: v.seiten, klein: F.gehtKlein(v, l), am: v.am, groesse: v.groesse, paket: v.klein || 0, titel: x ? x.titel : '', blasen: x ? [...x.neu, ...x.geaendert] : [], neuer: compareVersions(v.version, frei.version) > 0 }; }).slice(0, 30);
+              neu.version = frei.version; neu.versionen = l.filter((v) => v.setup === 'sig').map((v) => v.version);
+            }
+          } catch (e) { neu.wartenFehler = e.message; }
+        }
         stand = neu;
         senden('stand', fuerFenster());
       } catch (e) { fehler = e.message; senden('stand', fuerFenster()); } finally { laeuft = null; planen(); }
@@ -164,6 +176,14 @@ function start() {
     return { vorgang: r };
   });
 
+  handle('veroeffentlichen', async (version, art) => {
+    brauchtToken();
+    if (!['klein', 'normal', 'zurueck'].includes(art)) throw new Error('Unbekannt.');
+    await steuern.veroeffentlichen(String(version), art);
+    await laden();
+    return {};
+  });
+
   // ---------- PCs, Pause, Update-Pflicht ----------
   handle('pcs', async () => {
     brauchtToken();
@@ -215,7 +235,7 @@ function start() {
   function fenster() {
     const alt = lesen('fenster.json', null), flaeche = alt && screen.getDisplayMatching(alt).workArea;
     const passt = flaeche && alt.x < flaeche.x + flaeche.width - 100 && alt.y >= flaeche.y - 10 && alt.y < flaeche.y + flaeche.height - 60 && alt.x + alt.width > flaeche.x + 100;
-    win = new BrowserWindow({ width: 1440, height: 900, ...(passt ? { x: alt.x, y: alt.y, width: alt.width, height: alt.height } : {}), minWidth: 980, minHeight: 620, show: false, title: 'TransOil Terminal Dev', backgroundColor: '#08080a',
+    win = new BrowserWindow({ width: 1440, height: 900, ...(passt ? { x: alt.x, y: alt.y, width: alt.width, height: alt.height } : {}), minWidth: 980, minHeight: 620, show: false, title: 'TransOil Terminal Dev', backgroundColor: '#000000',
       icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#9DA2B3', height: 44 },
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: DEV } });
     win.once('ready-to-show', () => { if (alt && alt.max) win.maximize(); win.show(); });

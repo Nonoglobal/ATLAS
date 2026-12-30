@@ -9,7 +9,7 @@ const neu = (d) => { fs.rmSync(path.join(ROOT, d), { recursive: true, force: tru
 
 neu('gemeinsam');
 // Unterschrift und Aufbau der Befehle dürfen sich nie unterscheiden, darum dieselben Dateien wie im Hauptprogramm
-for (const f of ['steuerung.js', 'keys.js', 'vault.js', 'updater.js', 'signing.js', 'restart.js', 'update-neustart.ps1']) fs.copyFileSync(path.join(HAUPT, 'desktop', 'lib', f), path.join(ROOT, 'gemeinsam', f));
+for (const f of ['steuerung.js', 'keys.js', 'vault.js', 'updater.js', 'signing.js', 'seiten.js', 'freigabe.js', 'restart.js', 'update-neustart.ps1']) fs.copyFileSync(path.join(HAUPT, 'desktop', 'lib', f), path.join(ROOT, 'gemeinsam', f));
 
 neu('fertig');
 esbuild.buildSync({ entryPoints: [path.join(ROOT, 'ui', 'app.js')], bundle: true, minify: true, format: 'iife', target: 'chrome140', outfile: path.join(ROOT, 'fertig', 'app.js'), legalComments: 'none' });
