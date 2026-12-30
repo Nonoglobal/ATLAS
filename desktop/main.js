@@ -579,7 +579,21 @@ function start() {
   });
 
   // ---------- THG-Portal: kWh eintragen, für alle gespeichert (lib/thg.js) ----------
-  setupThg({ config, ipcMain, origin: ORIGIN, active, getStore: () => store, getData: () => data, user: () => currentUser });
+  const thg = setupThg({
+    config, ipcMain, origin: ORIGIN, active, getStore: () => store, getData: () => data, user: () => currentUser,
+    backupDir, melden: (m) => { meldung = m; if (isRunning(mainWin)) mainWin.webContents.send('meldung'); },
+  });
+
+  // Kleine Meldung unten rechts im Hauptfenster (ui/shim.js). Bleibt liegen, bis eine Seite sie abholt.
+  let meldung = null;
+  function backupDir() {
+    return (!app.isPackaged && process.env.TRANSOIL_BACKUP_DIR) || path.join(app.getPath('documents'), 'TransOil', 'THG-Backup');
+  }
+  ipcMain.on('meldung:holen', (e) => {
+    const m = fromContent(e) && active() && isRunning(mainWin) && e.sender === mainWin.webContents ? meldung : null;
+    if (m) meldung = null;
+    e.returnValue = m;
+  });
 
   // ---------- Sperren ----------
   /** Pause: Fenster nur verstecken und nach Passwort oder Windows Hello fragen. Offene Arbeit bleibt erhalten. */
@@ -677,6 +691,7 @@ function start() {
       case 'liefernotiz': return openNote();
       case 'sicherheit': return openKonto('sicherheit', win);
       case 'lock': return lock();
+      case 'thg-backup': if (currentUser && currentUser.key === config.thg.backup.user) shell.openPath(backupDir()); return undefined;
       case 'about': return about();
       case 'home': return go('index.html');
       case 'print': if (win && !win.isDestroyed()) win.webContents.print(); return undefined;
@@ -789,6 +804,7 @@ function start() {
     openMain();
     scheduleUpdateChecks();
     kalk.start();
+    thg.start();
     maybeShowNews();
     // Bis Nr. 24 gab es eine tägliche Sicherung: ihre Einstellungen samt Schlüssel nicht weiter aufheben
     if (data.intern.backup) data.setIntern('backup', undefined);

@@ -4,8 +4,11 @@
 //  - Lesen und ändern kann jeder, der im Programm angemeldet ist. Wer etwas eingetragen hat, setzt das Programm selbst.
 //  - Tragen zwei PCs gleichzeitig ein, wird neu geladen und die eigene Änderung auf den neuen Stand gesetzt.
 //  - Jeder PC merkt sich den letzten Stand in seinen verschlüsselten Programmdaten, zum Ansehen ohne Internet.
+//  - Backup: Ist der Nutzer aus config.thg.backup angemeldet, liegt die Liste auf diesem PC auch als CSV-Datei.
+const fs = require('fs');
+const path = require('path');
 const { seal, open: unseal } = require('./vault');
-const { LoginError } = require('./logins');
+const { LoginError, nameKey } = require('./logins');
 
 const AAD = 'transoil:thg';
 const ARTEN = ['fahrzeug', 'halb', 'oeff'];
@@ -16,6 +19,8 @@ const MAX_JSON = 600 * 1024;
 const txt = (v, max) => String(v === undefined || v === null ? '' : v).normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, max);
 /** Stand eines Eintrags: ändert sich mit jeder Änderung */
 const stand = (x) => x.geaendertAm || x.am;
+/** Prämienjahr. Einträge bis Version 2.2.93 haben keines, für sie gilt das Jahr, in dem sie eingetragen wurden. */
+const mitJahr = (x) => (x.jahr ? x : { ...x, jahr: Math.max(2026, Number(String(x.am).slice(0, 4)) || 0) });
 
 /** Prüft eine Eingabe aus der Seite. */
 function check(e) {
@@ -25,7 +30,8 @@ function check(e) {
   if (wer.length < 2) throw new LoginError('Bitte eintragen, von wem die kWh sind.', 'input');
   if (!(kwh > 0 && kwh <= MAX_KWH)) throw new LoginError('Bitte die kWh als Zahl über 0 eintragen.', 'input');
   if (!ARTEN.includes(e.art)) throw new LoginError('Bitte die Art auswählen.', 'input');
-  return { id: String(e.id), wer, kwh, art: e.art, ort: txt(e.ort, 60) };
+  if (!Number.isInteger(e.jahr) || e.jahr < 2026 || e.jahr > 2100) throw new LoginError('Bitte auswählen, für welches Jahr die Prämie gilt.', 'input');
+  return { id: String(e.id), wer, kwh, art: e.art, ort: txt(e.ort, 60), jahr: e.jahr };
 }
 
 class ThgStore {
@@ -38,7 +44,7 @@ class ThgStore {
     try { d = JSON.parse(unseal(this.store.fileKey, JSON.parse(f.content.toString('utf8')).box, AAD).toString('utf8')); } catch (e) { /* unten */ }
     // Nie mit leerer Liste weitermachen: sonst würde das nächste Speichern alles überschreiben
     if (!d || !Array.isArray(d.entries)) throw new LoginError('Die gespeicherten kWh können nicht gelesen werden.', 'data');
-    return { entries: d.entries, sha: f.sha };
+    return { entries: d.entries.map(mitJahr), sha: f.sha };
   }
 
   /** Ändert die Liste mit fn(entries) -> neue Liste (oder null: nichts zu tun). */
@@ -87,17 +93,86 @@ class ThgStore {
   }
 }
 
+// ---------- Backup als CSV (öffnet sich in Excel, passt auch zu „CSV laden“ im Portal) ----------
+const ART = { fahrzeug: 'fahrzeug', halb: 'halböffentlich', oeff: 'öffentlich' };
+const zwei = (n) => String(n).padStart(2, '0');
+const datum = (t) => { const d = new Date(t); return isNaN(d) ? '' : zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()); };
+function csv(entries) {
+  // Beginnt ein Name wie eine Formel, stellt ein Hochkomma sicher, dass Excel ihn als Text liest
+  const cell = (v) => { v = String(v === undefined || v === null ? '' : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const rows = entries.map((x) => [x.wer, ART[x.art] || x.art, x.ort, x.jahr, String(x.kwh).replace('.', ','), x.von, datum(x.am), x.geaendertVon, x.geaendertAm ? datum(x.geaendertAm) : ''].map(cell).join(';'));
+  return '\ufeff' + ['name;art;ort;jahr;kwh;eingetragen von;eingetragen am;geändert von;geändert am', ...rows].join('\r\n') + '\r\n';
+}
+
+/**
+ * Legt die Liste im Ordner ab: „THG-kWh aktuell.csv“ immer, dazu bei jeder Änderung eine Datei mit Datum und Uhrzeit
+ * im Ordner „Verlauf“, damit auch gelöschte Einträge auffindbar bleiben. Ohne Änderung wird nur mit immer geschrieben.
+ * Rückgabe: null = nichts Neues, offen = die aktuelle Datei ist gerade in Excel geöffnet und wurde nicht erneuert.
+ */
+function writeBackup(dir, entries, { immer = false, verlauf = true, now = new Date() } = {}) {
+  const text = csv(entries), main = path.join(dir, 'THG-kWh aktuell.csv'), alt = path.join(dir, 'Verlauf');
+  let old = null;
+  try { old = fs.readFileSync(main, 'utf8'); } catch (e) { /* noch keines */ }
+  if (old === text && !immer) return null;
+  fs.mkdirSync(alt, { recursive: true });
+  if (old !== text && verlauf) {
+    const tag = now.getFullYear() + '-' + zwei(now.getMonth() + 1) + '-' + zwei(now.getDate()) + ' ' + zwei(now.getHours()) + '-' + zwei(now.getMinutes()) + '-' + zwei(now.getSeconds());
+    fs.writeFileSync(path.join(alt, 'THG-kWh ' + tag + '.csv'), text);
+  }
+  try { fs.writeFileSync(main, text); } catch (e) {
+    if (!['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e;
+    return { offen: true };
+  }
+  return { offen: false };
+}
+
 /** Verbindet die Seite thg.html mit dem Speicher (Aufrufe aus preload.js). */
 function setupThg(o) {
   const thg = () => new ThgStore(o.getStore(), o.config.thg.path);
   const allowed = (e) => { try { return o.active() && e.senderFrame.url.split(/[?#]/)[0] === o.origin + '/thg.html'; } catch (err) { return false; } };
   const cached = () => { const c = o.getData().intern && o.getData().intern.thg; return c && Array.isArray(c.entries) ? c : null; };
 
-  function remember(r) {
+  let gespeichert = 0; // zählt mit, damit eine ältere Antwort nicht über ein neueres Backup geschrieben wird
+  function remember(r, neu = true) {
     const c = cached(), at = new Date().toISOString();
     // Nur bei neuem Inhalt auf die Platte schreiben. Klappt das nicht, sind die Daten trotzdem online.
     try { if (o.active() && (!c || !r.sha || c.sha !== r.sha)) o.getData().setIntern('thg', { entries: r.entries, sha: r.sha, at }); } catch (e) { /* egal */ }
+    if (neu) backup(r);
     return { ok: true, online: true, at, entries: r.entries };
+  }
+
+  // ---------- Backup auf diesem PC, nur für einen Nutzer ----------
+  const cfg = o.config.thg.backup;
+  let timer = null, erst = false, fehler = false, offen = '', busy = false; // erst: seit der Anmeldung noch nicht gesichert
+  const mine = () => o.active() && !!o.user() && o.user().key === nameKey(cfg.user);
+
+  function backup(r) {
+    if (!mine() || !r.sha) return; // noch nie etwas eingetragen
+    try {
+      const w = writeBackup(o.backupDir(), r.entries, { immer: erst, verlauf: offen !== r.sha });
+      const gemeldet = !w || (w.offen && offen === r.sha);
+      erst = fehler = false; offen = w && w.offen ? r.sha : '';
+      if (gemeldet) return;
+      const n = r.entries.length + (r.entries.length === 1 ? ' Eintrag' : ' Einträge');
+      o.melden({ ok: true, titel: 'THG-Backup gespeichert', text: w.offen ? n + '. „THG-kWh aktuell.csv“ ist gerade geöffnet, das Backup liegt im Ordner „Verlauf“.' : n + ' auf diesem PC gesichert.' });
+    } catch (e) {
+      if (!fehler) o.melden({ ok: false, titel: 'THG-Backup nicht gespeichert', text: String((e && e.message) || e) });
+      fehler = true;
+    }
+  }
+
+  async function sync() {
+    if (busy || !mine()) return;
+    busy = true;
+    // Ohne Internet still bleiben, der nächste Versuch kommt von selbst
+    try { const g = gespeichert, r = await thg().load(); if (g === gespeichert) backup(r); } catch (e) { /* später */ } finally { busy = false; }
+  }
+
+  /** Nach jeder Anmeldung: einmal sichern, danach nur noch bei Änderungen. */
+  function start() {
+    erst = true; fehler = false; offen = '';
+    setTimeout(sync, 2500);
+    if (!timer) timer = setInterval(sync, Math.max(1, Number(cfg.minutes) || 2) * 60000);
   }
 
   function handle(name, fn) {
@@ -108,13 +183,16 @@ function setupThg(o) {
   }
 
   handle('load', async () => {
-    try { return remember(await thg().load()); } catch (err) {
+    try { const g = gespeichert, r = await thg().load(); return remember(r, g === gespeichert); } catch (err) {
       const c = cached();
-      return { ok: true, online: false, error: err.message, at: c ? c.at : '', entries: c ? c.entries : [] };
+      return { ok: true, online: false, error: err.message, at: c ? c.at : '', entries: c ? c.entries.map(mitJahr) : [] };
     }
   });
-  handle('save', async (entry, alt) => remember(await thg().save(entry, String(alt || ''), o.user().fullName)));
-  handle('remove', async (id, alt) => remember(await thg().remove(String(id), String(alt || ''))));
+  const danach = (r) => { gespeichert++; return remember(r); };
+  handle('save', async (entry, alt) => danach(await thg().save(entry, String(alt || ''), o.user().fullName)));
+  handle('remove', async (id, alt) => danach(await thg().remove(String(id), String(alt || ''))));
+
+  return { start };
 }
 
-module.exports = { setupThg, ThgStore, AAD };
+module.exports = { setupThg, ThgStore, writeBackup, csv, AAD };

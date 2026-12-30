@@ -15,7 +15,8 @@ module.exports = {
   // Gespeicherte Kalkulationswerte: liegen verschlüsselt neben der Login-Datei und gelten für alle PCs
   kalk: { path: 'logins/kalkulation.enc', syncSeconds: 30 },
   // THG-Portal: eingetragene kWh aller Nutzer, verschlüsselt neben der Login-Datei.
-  thg: { path: 'logins/thg.enc' },
+  // backup: Ist dieser Nutzer angemeldet, liegt die Liste zusätzlich als CSV-Datei unter Dokumente\TransOil\THG-Backup.
+  thg: { path: 'logins/thg.enc', backup: { user: 'gustl', minutes: 2 } },
   // Mindestlänge für neue Passwörter
   minPasswordLength: 12,
   // Automatische Sperre nach so vielen Minuten ohne Maus und Tastatur

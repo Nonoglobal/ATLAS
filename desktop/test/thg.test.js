@@ -3,7 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('crypto');
 const { LoginStore } = require('../lib/logins');
-const { ThgStore } = require('../lib/thg');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { ThgStore, writeBackup, csv, setupThg } = require('../lib/thg');
 const { fakeGitHub } = require('./fake-github');
 
 const FILE = 'logins/thg.enc';
@@ -12,7 +15,7 @@ function setup() {
   const store = new LoginStore({ owner: 'o', repo: 'r', branch: 'main', path: 'logins/logins.enc', token: 'tok', fileKey: crypto.randomBytes(32), fetch: gh.fetch, apiBase: 'https://example.test' });
   return { gh, store, a: new ThgStore(store, FILE), b: new ThgStore(store, FILE) };
 }
-const entry = (o) => ({ id: crypto.randomUUID(), wer: 'Hotel Test', kwh: 1200, art: 'halb', ort: 'Villach', ...o });
+const entry = (o) => ({ id: crypto.randomUUID(), wer: 'Hotel Test', kwh: 1200, art: 'halb', ort: 'Villach', jahr: 2026, ...o });
 
 test('Eintragen, auf dem anderen PC lesen, verschlüsselt', async () => {
   const { gh, a, b } = setup();
@@ -54,7 +57,7 @@ test('Ändern und löschen nur auf dem aktuellen Stand', async () => {
 
 test('Falsche Eingaben werden abgelehnt', async () => {
   const { gh, a } = setup();
-  for (const o of [{ wer: ' ' }, { kwh: 0 }, { kwh: -5 }, { kwh: NaN }, { kwh: '12' }, { kwh: 1e12 }, { art: 'x' }, { id: '../x' }]) {
+  for (const o of [{ wer: ' ' }, { kwh: 0 }, { kwh: -5 }, { kwh: NaN }, { kwh: '12' }, { kwh: 1e12 }, { art: 'x' }, { id: '../x' }, { jahr: undefined }, { jahr: 2025 }, { jahr: '2026' }]) {
     await assert.rejects(async () => a.save(entry(o), '', 'A'), (x) => x.code === 'input', JSON.stringify(o));
   }
   assert.strictEqual(gh.files.size, 0);
@@ -68,4 +71,52 @@ test('Unlesbare Datei: Fehler, nichts wird überschrieben', async () => {
   await assert.rejects(other.load(), /nicht gelesen/);
   await assert.rejects(other.save(entry(), '', 'B'), /nicht gelesen/);
   assert.strictEqual(gh.files.get(FILE).sha, before);
+});
+
+test('Einträge aus älteren Versionen ohne Jahr: Jahr des Eintragens', async () => {
+  const { store, a } = setup();
+  const { seal } = require('../lib/vault');
+  const e = { ...entry(), von: 'Anna', am: '2027-02-01T10:00:00.000Z' }; delete e.jahr;
+  await store.putFile(FILE, Buffer.from(JSON.stringify({ v: 1, box: seal(store.fileKey, Buffer.from(JSON.stringify({ v: 1, entries: [e] })), 'transoil:thg') })), null, 'alt');
+  assert.strictEqual((await a.load()).entries[0].jahr, 2027);
+});
+
+const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'thg-backup-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+const verlauf = (d) => fs.readdirSync(path.join(d, 'Verlauf')).length;
+
+test('Backup: Excel-taugliche CSV, Verlauf nur bei Änderung', (t) => {
+  const d = tmp(t), e = { ...entry({ wer: 'Hotel "A"; B', kwh: 12.5 }), von: '=1+1', am: '2026-12-30T10:00:00.000Z' };
+  assert.deepStrictEqual(writeBackup(d, [e], { now: new Date(2026, 11, 30, 11, 0, 0) }), { offen: false });
+  const text = fs.readFileSync(path.join(d, 'THG-kWh aktuell.csv'), 'utf8');
+  assert.match(text, /^\ufeffname;art;ort;jahr;kwh;/);
+  assert.match(text, /"Hotel ""A""; B";halböffentlich;Villach;2026;12,5;'=1\+1;30\.12\.2026/);
+  assert.deepStrictEqual(fs.readdirSync(path.join(d, 'Verlauf')), ['THG-kWh 2026-12-30 11-00-00.csv']);
+  assert.strictEqual(writeBackup(d, [e]), null);
+  assert.deepStrictEqual(writeBackup(d, [e], { immer: true }), { offen: false });
+  assert.strictEqual(verlauf(d), 1);
+  assert.deepStrictEqual(writeBackup(d, []), { offen: false });
+  assert.strictEqual(verlauf(d), 2);
+  assert.strictEqual(csv([]).split('\r\n').length, 2);
+});
+
+test('Backup nur für gustl, eine Meldung je Speichern', async (t) => {
+  const { a, store } = setup(), d = tmp(t), h = {}, msgs = [];
+  let user = { key: 'anna', fullName: 'Anna' };
+  setupThg({
+    config: { thg: { path: FILE, backup: { user: 'gustl', minutes: 2 } } }, origin: 'app://x', active: () => true, getStore: () => store, user: () => user,
+    getData: () => ({ intern: {}, setIntern() {} }), ipcMain: { handle: (n, f) => { h[n] = f; } }, backupDir: () => path.join(d, 'b'), melden: (m) => msgs.push(m),
+  });
+  const ev = { senderFrame: { url: 'app://x/thg.html' } }, e = entry();
+  assert.strictEqual((await h['thg:save'](ev, e, '')).ok, true);
+  assert.ok(!fs.existsSync(path.join(d, 'b')) && !msgs.length);
+  user = { key: 'gustl', fullName: 'Gustl' };
+  await h['thg:load'](ev); await h['thg:load'](ev);
+  assert.deepStrictEqual(msgs.map((m) => m.text), ['1 Eintrag auf diesem PC gesichert.']);
+  await h['thg:save'](ev, entry(), '');
+  assert.strictEqual(msgs.length, 2);
+  // Ordner nicht beschreibbar: genau eine Fehlermeldung
+  fs.rmSync(path.join(d, 'b'), { recursive: true }); fs.writeFileSync(path.join(d, 'b'), 'x');
+  await h['thg:load'](ev); await h['thg:load'](ev);
+  assert.deepStrictEqual(msgs.slice(2).map((m) => m.ok), [false]);
+  assert.strictEqual((await a.load()).entries.length, 2);
 });

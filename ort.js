@@ -89,6 +89,7 @@
       input.dispatchEvent(new Event('change', { bubbles: true }));
       if (opt && opt.onPick) try { opt.onPick(it); } catch (e) { /* Merken ist nur eine Hilfe */ }
     }
+    const suche = (opt && opt.suche) || suggest; // eigene Suche, z. B. THG-Portal mit mitgelieferten Orten
     async function run() {
       const q = input.value.trim();
       if (q.length < 2) { items = []; close(); return; }
@@ -97,10 +98,10 @@
       if (ctrl) ctrl.abort();
       ctrl = new AbortController();
       try {
-        const res = await suggest(q, ctrl.signal);
+        const res = await suche(q, ctrl.signal);
         if (input.value.trim() !== q || document.activeElement !== input) return;
         items = res; active = -1;
-        draw(res.length ? '' : 'Kein Ort in Kärnten gefunden – Eingabe bleibt wie getippt.');
+        draw(res.length ? '' : (opt && opt.leer) || 'Kein Ort in Kärnten gefunden – Eingabe bleibt wie getippt.');
       } catch (e) {
         if (e && e.name === 'AbortError') return;
         items = []; close();

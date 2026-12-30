@@ -450,8 +450,11 @@
       kopf('k_test', 'Testwerte', ['Wert']),
       { id: 'kwh', label: 'Geladene kWh', unit: 'kWh', art: 'ein', v: 10000, dec: 0, note: 'Kommt im Portal aus der Liste. Hier nur zum Ausprobieren.' },
       { id: 'autos', label: 'E-Autos (Pauschale)', unit: 'Stück', art: 'ein', v: 10, dec: 0, note: 'Kommt im Portal aus der Liste. Hier nur zum Ausprobieren.' },
+      { id: 'satz', label: 'Nettovergütung', unit: 'ct/kWh', art: 'ein', v: 10, dec: 2, note: 'Kommt im Portal vom Jahr des Eintrags. Hier nur zum Ausprobieren.' },
       kopf('k_fix', 'Fixwerte'),
-      { id: 'satz', label: 'Vergütung', unit: 'ct/kWh', art: 'fix', v: 10.8, dec: 2, note: 'Vorgabe im Feld Vergütung' },
+      // Je Jahr eine Zeile netto26, netto27, … Das Portal bietet genau diese Jahre zur Auswahl an.
+      { id: 'netto26', label: 'Nettovergütung 2026', unit: 'ct/kWh', art: 'fix', v: 10, dec: 2, note: 'Gilt für Einträge aus dem Jahr 2026' },
+      { id: 'netto27', label: 'Nettovergütung 2027', unit: 'ct/kWh', art: 'fix', v: 12, dec: 2, note: 'Gilt für Einträge aus dem Jahr 2027' },
       { id: 'pausch', label: 'Pauschale je E-Auto', unit: 'kWh', art: 'fix', v: 1500, dec: 0 },
       { id: 'ziel', label: 'Ziel', unit: 'kWh', art: 'fix', v: 250000, dec: 0, note: 'Vorgabe im Feld Ziel' },
       kopf('k_calc', 'Rechnung'),
