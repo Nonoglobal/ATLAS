@@ -293,5 +293,13 @@
     "punkte": [
       "Heizöl-Lager › Verkauf: Das Feld „Kunde / Belegnummer“ heißt jetzt „Kundenname“. Gespeicherte Einträge bleiben unverändert."
     ]
+  },
+  {
+    "nr": 30,
+    "datum": "2026-12-30",
+    "titel": "Ladeanimation schärfer",
+    "punkte": [
+      "Die TransOil-Animation beim Laden ist auf großen Bildschirmen etwas kleiner und gestochen scharf."
+    ]
   }
 ]
