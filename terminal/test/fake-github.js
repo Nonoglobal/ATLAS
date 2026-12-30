@@ -72,7 +72,8 @@ function fakeGithub({ token = 'test_abcdef', basis = 'HEAD', extra = {}, langsam
     if ((x = /^\/compare\/main\.\.\.(\w+)$/.exec(p))) return [200, { merge_base_commit: { sha: S.commits.get(x[1]).parents[0].sha } }];
     if (/\/runs$/.test(p)) return [200, { workflow_runs: q.get('head_sha') ? S.laeufe.filter((l) => l.head_sha === q.get('head_sha')) : S.laeufe }];
     if (p === '/git/ref/heads/main') return [200, { object: { sha: S.refs.main } }];
-    if (p === '/git/trees') { const d = {}; for (const t of b.tree) d[t.path] = t.content; const id = sha1(JSON.stringify(b)); S.baeume.set(id, { von: b.base_tree, d }); return [201, { sha: id }]; }
+    if (p === '/git/blobs') { const roh = Buffer.from(b.content, b.encoding), id = blobSha(roh); S.blobs.set(id, roh); return [201, { sha: id }]; }
+    if (p === '/git/trees') { const d = {}; for (const t of b.tree) d[t.path] = t.sha ? S.blobs.get(t.sha) : t.content; const id = sha1(JSON.stringify(b)); S.baeume.set(id, { von: b.base_tree, d }); return [201, { sha: id }]; }
     if (p === '/git/commits') return [201, { sha: neuerCommit(b.parents[0], S.baeume.get(b.tree).d, b.message) }];
     if (p === '/git/refs') { S.refs[b.ref.replace('refs/heads/', '')] = b.sha; return [201, {}]; }
     if ((x = /^\/git\/refs\/heads\/(.+)$/.exec(p)) && m === 'DELETE') { delete S.refs[x[1]]; return [204]; }
