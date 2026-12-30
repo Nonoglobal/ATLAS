@@ -16,6 +16,8 @@ const { setupKalk } = require('./lib/kalk-abgleich');
 const { setupThg } = require('./lib/thg');
 const { setupSteuerung } = require('./lib/steuerung');
 const { Fenster, center, atPoint, displayOf, settle } = require('./lib/fenster');
+const { netz } = require('./lib/netz');
+const hintergrund = require('./lib/hintergrund');
 const { startUpdateRestart, waitForFile, giveUp } = require('./lib/restart');
 
 const ORIGIN = 'app://transoil';
@@ -48,10 +50,46 @@ app.commandLine.appendSwitch('lang', 'de-AT'); // Datumsfelder usw. auf Deutsch
 // Nur beim Entwickeln und Testen
 if (process.env.TRANSOIL_USER_DATA && !app.isPackaged) app.setPath('userData', process.env.TRANSOIL_USER_DATA);
 
-if (!app.requestSingleInstanceLock()) {
+if (process.argv.includes('--hintergrund')) {
+  imHintergrund();
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   start();
+}
+
+function steuerKeys() { return (!app.isPackaged && process.env.TRANSOIL_STEUER_PUB && JSON.parse(process.env.TRANSOIL_STEUER_PUB)) || require('./steuerung.json'); }
+function loginStore(sec, n) {
+  return new LoginStore({
+    ...config.logins, token: sec.token, fileKey: sec.fileKey, apiBase: sec.apiBase,
+    recoveryPub: (!app.isPackaged && process.env.TRANSOIL_RECOVERY_PUB) || config.recovery.publicKey, fetch: n.fetch,
+  });
+}
+function programmUpdater(sec, n, ordner) {
+  return new Updater({
+    owner: config.logins.owner, repo: config.logins.repo, token: sec.token, apiBase: sec.apiBase,
+    publicKey: sec.updateKey, channels: [sec.channel, config.updates.channel], current: app.getVersion(),
+    dir: path.join(app.getPath('temp'), ordner), ...n,
+  });
+}
+
+/** Aufruf aus der Aufgabenplanung: ohne Fenster nachsehen, still installieren, beenden (lib/hintergrund.js) */
+function imHintergrund() {
+  const dir = app.getPath('userData');
+  // Eigenes Profil: so kommt sich nichts in die Quere, wenn jemand TransOil währenddessen öffnet
+  app.setPath('userData', path.join(app.getPath('temp'), 'TransOil-Hintergrund-Profil'));
+  app.disableHardwareAcceleration();
+  setTimeout(() => app.exit(1), 50 * 60e3);
+  app.whenReady().then(async () => {
+    const sec = secrets.load(!app.isPackaged), n = netz(net, session.fromPartition(PARTITION)), dry = !app.isPackaged && process.env.TRANSOIL_UPDATE_DRYRUN;
+    const r = await hintergrund.einmal({
+      keys: steuerKeys(), dir, version: app.getVersion(), programmDir: path.dirname(process.execPath),
+      store: loginStore(sec, n), updater: programmUpdater(sec, n, 'TransOil-Hintergrund'),
+      offen: () => hintergrund.offen(process.execPath, () => [process.pid, ...app.getAppMetrics().map((m) => m.pid)]),
+      installieren: dry ? (file) => fs.writeFileSync(dry, JSON.stringify({ file, args: ['--updated', '/S'] })) : hintergrund.installieren,
+    });
+    console.log('Hintergrund: ' + r);
+  }).catch((e) => { console.log('Hintergrund: ' + e.message); }).finally(() => app.exit(0));
 }
 
 function start() {
@@ -622,11 +660,13 @@ function start() {
   const PAUSE_FRIST = (!app.isPackaged && Number(process.env.TRANSOIL_PAUSE_FRIST)) || 60000; // so lange darf man bei einer Pause noch fertig tippen
   let pauseTimer = null;
   const steuerung = setupSteuerung({
-    keys: (!app.isPackaged && process.env.TRANSOIL_STEUER_PUB && JSON.parse(process.env.TRANSOIL_STEUER_PUB)) || require('./steuerung.json'),
+    keys: steuerKeys(),
     dir: app.getPath('userData'), version, getStore: () => store,
     onSchau: () => { checkUpdates().catch(() => {}); },
     updateDa: async () => (updater && updater.configured() ? (await checkUpdates()).latest : null),
     onChange: steuerungNeu,
+    // Nur das installierte Programm trägt sich in die Aufgabenplanung ein
+    onStill: (an) => { if (app.isPackaged && process.platform === 'win32') (an ? hintergrund.aufgabeAn(process.execPath) : hintergrund.aufgabeAus()).catch(() => {}); },
   });
 
   /** Was sperrt gerade die Anmeldung? Pause geht vor Update-Pflicht. */
@@ -1213,28 +1253,9 @@ function start() {
     };
     const sec = secrets.load(!app.isPackaged);
     const ses = session.fromPartition(PARTITION);
-    store = new LoginStore({
-      ...config.logins, token: sec.token, fileKey: sec.fileKey, apiBase: sec.apiBase,
-      recoveryPub: (!app.isPackaged && process.env.TRANSOIL_RECOVERY_PUB) || config.recovery.publicKey,
-      fetch: (url, opts) => ses.fetch(url, { ...opts, cache: 'no-store', bypassCustomProtocolHandlers: true }),
-    });
-    updater = new Updater({
-      owner: config.logins.owner, repo: config.logins.repo, token: sec.token, apiBase: sec.apiBase,
-      publicKey: sec.updateKey, channels: [sec.channel, config.updates.channel], current: app.getVersion(),
-      dir: path.join(app.getPath('temp'), 'TransOil-Update'),
-      fetch: (url, opts) => ses.fetch(url, { ...opts, cache: 'no-store', bypassCustomProtocolHandlers: true }),
-      // Weiterleitung nur ermitteln, nicht folgen (sonst ginge der Zugang mit)
-      locate: (url, headers) => new Promise((resolve, reject) => {
-        const req = net.request({ url, session: ses, redirect: 'manual', useSessionCookies: false });
-        for (const [k, v] of Object.entries(headers)) req.setHeader(k, v);
-        let done = false;
-        req.on('redirect', (status, method, redirectUrl) => { done = true; resolve(redirectUrl); req.abort(); });
-        req.on('response', (res) => { if (!done) { done = true; resolve(null); } res.on('data', () => {}); res.on('error', () => {}); });
-        req.on('error', (err) => { if (!done) { done = true; reject(err); } });
-        req.on('abort', () => { if (!done) { done = true; resolve(null); } });
-        req.end();
-      }),
-    });
+    const n = netz(net, ses);
+    store = loginStore(sec, n);
+    updater = programmUpdater(sec, n, 'TransOil-Update');
     let bau = {};
     try { bau = JSON.parse(fs.readFileSync(path.join(__dirname, 'bau.json'), 'utf8')); } catch (e) { /* beim Entwickeln */ }
     seiten = new Seiten({

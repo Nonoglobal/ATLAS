@@ -56,7 +56,7 @@ function pruefen(pub, datei) {
     }
     const pflicht = {};
     for (const [id, p] of Object.entries(d.pflicht || {})) if ((id === '*' || ID_RE.test(id)) && p && /^\d+\.\d+\.\d+$/.test(p.mindest)) pflicht[id] = { mindest: p.mindest, am: String(p.am || '') };
-    return { v: 1, nr: d.nr, am: String(d.am || ''), schau: String(d.schau || '').slice(0, 40), pause, pflicht };
+    return { v: 1, nr: d.nr, am: String(d.am || ''), schau: String(d.schau || '').slice(0, 40), still: d.still === true, pause, pflicht };
   } catch (e) { return null; }
 }
 
@@ -71,6 +71,23 @@ function pflichtFuer(b, id, version) {
   return alle.sort(compareVersions).pop() || '';
 }
 
+/** Legt die Meldung eines PCs versiegelt in den Speicher. */
+async function pcSchreiben(store, box, info) {
+  const p = PC_ORDNER + '/' + info.id + '.json';
+  for (let i = 0; i < 4; i++) {
+    try {
+      const alt = await store.getFile(p);
+      const inhalt = JSON.stringify({ v: 1, box: keys.sealTo(box, Buffer.from(JSON.stringify(info), 'utf8'), INFO_PC) });
+      await store.putFile(p, Buffer.from(inhalt, 'utf8'), alt && alt.sha, 'TransOil: PC gemeldet');
+      return true;
+    } catch (e) {
+      if (e.code !== 'conflict') throw e;
+      await new Promise((r) => setTimeout(r, 300 + Math.random() * 700));
+    }
+  }
+  return false;
+}
+
 // ---------- Im Hauptprogramm ----------
 /**
  * @param {object} o
@@ -80,6 +97,7 @@ function pflichtFuer(b, id, version) {
  * @param {Function} o.getStore Login-Speicher (getFile/putFile)
  * @param {Function} o.updateDa () => Promise<{version,size,date}|null> sucht ein neueres Update
  * @param {Function} o.onSchau  im Terminal Dev wurde etwas veröffentlicht: gleich nach Updates sehen
+ * @param {Function} o.onStill  (an) => stille Updates bei geschlossenem Programm ein- oder ausschalten (beim Start und bei jeder Änderung)
  * @param {Function} o.onChange wird gerufen, wenn sich die Sperre ändert
  */
 function setupSteuerung(o) {
@@ -110,6 +128,13 @@ function setupSteuerung(o) {
     o.onChange(s);
   }
 
+  let still = null;
+  function stillMelden() {
+    const neu = !!(befehle && befehle.still);
+    if (neu === still || !o.onStill) return;
+    still = neu; o.onStill(neu);
+  }
+
   async function holen() {
     if (!an) return;
     const store = o.getStore();
@@ -125,6 +150,7 @@ function setupSteuerung(o) {
         if (schau && o.onSchau) o.onSchau();
       }
     } catch (e) { /* kein Internet: der gemerkte Stand gilt weiter, eine Pause höchstens bis zu ihrem Ende */ }
+    stillMelden();
     await pflichtPruefen();
     melden();
   }
@@ -146,21 +172,10 @@ function setupSteuerung(o) {
     const kennung = (mem.user || '') + '|' + o.version();
     if (gemeldet === kennung) return;
     gemeldet = kennung;
-    const info = { v: 1, id: mem.id, name: os.hostname().slice(0, 80), user: String(mem.user || '').slice(0, 80), version: o.version(), start: new Date().toISOString() };
-    const p = PC_ORDNER + '/' + mem.id + '.json';
+    mem.start = new Date().toISOString();
+    const info = { v: 1, id: mem.id, name: os.hostname().slice(0, 80), user: String(mem.user || '').slice(0, 80), version: o.version(), start: mem.start, still: !!(befehle && befehle.still) };
     merken();
-    for (let i = 0; i < 4; i++) {
-      try {
-        const alt = await store.getFile(p);
-        const inhalt = JSON.stringify({ v: 1, box: keys.sealTo(o.keys.box, Buffer.from(JSON.stringify(info), 'utf8'), INFO_PC) });
-        await store.putFile(p, Buffer.from(inhalt, 'utf8'), alt && alt.sha, 'TransOil: PC gemeldet');
-        return;
-      } catch (e) {
-        if (e.code !== 'conflict') { gemeldet = ''; return; }
-        await new Promise((r) => setTimeout(r, 300 + Math.random() * 700));
-      }
-    }
-    gemeldet = '';
+    if (!await pcSchreiben(store, o.keys.box, info).catch(() => false)) gemeldet = '';
   }
 
   function start(sekunden) {
@@ -179,4 +194,4 @@ function pcLesen(geheim, datei) {
   try { return JSON.parse(keys.openSealed(unb64(geheim.box), datei.box, INFO_PC).toString('utf8')); } catch (e) { return null; }
 }
 
-module.exports = { setupSteuerung, neueSchluessel, oeffentlich, unterschreiben, pruefen, pauseFuer, pflichtFuer, pcLesen, BEFEHLE, PC_ORDNER, MAX_PAUSE };
+module.exports = { setupSteuerung, neueSchluessel, oeffentlich, unterschreiben, pruefen, pauseFuer, pflichtFuer, pcLesen, pcSchreiben, BEFEHLE, PC_ORDNER, MAX_PAUSE };
