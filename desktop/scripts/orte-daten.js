@@ -43,13 +43,18 @@ function grenze(id) {
 
 // ---------- Orte: je Land und Region eine Zeile „Name;PLZ;Breite;Länge“ ----------
 function orte(cc) {
-  const out = {}, seen = new Set();
+  const out = {}, seen = new Set(), gem = {};
+  const dazu = (reg, name, plz, lat, lon) => { (out[reg] = out[reg] || []).push([name, plz, +lat.toFixed(3), +lon.toFixed(3)].join(';')); };
   for (const line of fs.readFileSync(path.join(dir, cc + '.txt'), 'utf8').split('\n')) {
     const c = line.split('\t'), plz = c[1], name = (c[2] || '').replace(/[;\n`\\$]/g, ' ').trim(), lat = +c[9], lon = +c[10];
     if (c[0] !== cc || !name || !lat || !lon || seen.has(plz + name)) continue;
     seen.add(plz + name);
-    (out[c[3] || ''] = out[c[3] || ''] || []).push([name, plz, +lat.toFixed(3), +lon.toFixed(3)].join(';'));
+    dazu(c[3] || '', name, plz, lat, lon);
+    const gn = c[3] === 'Wien' ? 'Wien' : c[7];
+    if (cc === 'AT' && gn) { const g = (gem[c[3] + '|' + gn] = gem[c[3] + '|' + gn] || { reg: c[3], name: gn, da: false, l: [] }); g.l.push([plz, lat, lon]); if (name === gn) g.da = true; }
   }
+  // Städte wie Graz oder Wien stehen nur mit ihren Stadtteilen in der Liste: die Gemeinde selbst ergänzen
+  for (const g of Object.values(gem)) if (!g.da) dazu(g.reg, g.name.replace(/[;\n`\\$]/g, ' ').trim(), g.l.map((x) => x[0]).sort()[0], g.l.reduce((s, x) => s + x[1], 0) / g.l.length, g.l.reduce((s, x) => s + x[2], 0) / g.l.length);
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.sort().join('\n')]));
 }
 

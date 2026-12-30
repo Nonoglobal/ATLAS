@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xt43hdLYJcLWIjqzKVKh85inNiaHrEdC7mpTQSC/wwg='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nui1gHfDYdqV6UO9uXYpP3fC4lbjeyDrhPkKwVePwmk='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -365,12 +365,15 @@ function ortFind(text){
  const land=(m[4]||({a:'AT',d:'DE',i:'IT',at:'AT',de:'DE',it:'IT',si:'SI',ch:'CH',li:'LI',cz:'CZ',sk:'SK',hu:'HU',hr:'HR'})[m[1]]||'').toUpperCase(),plz=m[2]||'',name=plz||m[4]?m[3]:q;
  let c=orte().filter(o=>(!land||o.land===land)&&(plz?o.plz===plz&&(!name||o.k===name||o.k.startsWith(name)):o.k===name));
  if(!c.length&&plz&&land)c=orte().filter(o=>o.land===land&&o.plz===plz); // Name anders geschrieben, die Postleitzahl reicht
- const b=Math.min(...c.map(o=>o.p));c=c.filter(o=>o.p===b);
+ // Österreich vor Deutschland vor dem Rest. Kärnten hat hier keinen Vorrang: Linz und Leoben gibt es auch als Dorf in Kärnten
+ const rang=o=>Math.max(1,o.p),b=Math.min(...c.map(rang));c=c.filter(o=>rang(o)===b);
  const ex=c.filter(o=>o.k===name);if(ex.length)c=ex;
+ // Großstadt oder gleichnamiges Dorf (Berlin): die Region mit fast allen Treffern gewinnt
+ const nr={};c.forEach(o=>{nr[o.land+o.reg]=(nr[o.land+o.reg]||0)+1});c=(g=>g.length?g:c)(c.filter(o=>c.length>5&&nr[o.land+o.reg]>=c.length*.8));
  let r=null;
  if(c.length){const x={lat:c.reduce((s,o)=>s+o.lat,0)/c.length,lon:c.reduce((s,o)=>s+o.lon,0)/c.length,land:c[0].land,reg:c[0].reg,
    t:c.length===1?ortText(c[0]):(c[0].n+(c[0].land==='AT'?'':` (${c[0].land})`)).slice(0,60)};
-  r=c.some(o=>o.land!==x.land||weit(o,x)>(b<2?6:25))?{mehrere:true}:x}
+  r=c.some(o=>o.land!==x.land||weit(o,x)>(b<2?6:35))?{mehrere:true}:x}
  gefunden.set(q,r);return r}
 function ortSuche(text){const q=nrm(text);if(!q)return[];const out=[],da=new Set();
  const c=orte().filter(o=>o.k.startsWith(q)||o.plz.startsWith(q)||(o.plz+' '+o.k).startsWith(q)).sort((a,b)=>a.p-b.p||(b.k===q)-(a.k===q)||a.k.length-b.k.length||a.k.localeCompare(b.k)||a.plz.localeCompare(b.plz));
@@ -415,7 +418,7 @@ function punkte(z,pos,u,kmax,namen){
  const n={},erste={};let s='',t='';
  z.sort((a,b)=>b.r.kwh-a.r.kwh).forEach(({r,i})=>{
   // Mehrere Einträge am selben Ort etwas auseinanderrücken
-  const o=r.lat.toFixed(3)+'|'+r.lon.toFixed(3),k=n[o]=(n[o]||0)+1;let[x,y]=pos(r);const rad=(6+Math.sqrt(r.kwh/kmax)*22)*u;
+  const o=r.lat.toFixed(3)+'|'+r.lon.toFixed(3),k=n[o]=(n[o]||0)+1;let[x,y]=pos(r);const rad=(5+Math.sqrt(r.kwh/kmax)*15)*u;
   if(k>1){const w=k*2.4,d=9*u*Math.sqrt(k-1);x+=d*Math.cos(w);y-=d*Math.sin(w)}else erste[o]={x,y:y-rad-5*u,r};
   s+=`<circle class="pt${dotsIn?' in':''}" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${ART[r.art].c}" fill-opacity="${r.art==='fahrzeug'?1:.85}" style="--d:${i};--u:${u.toFixed(3)}"/>`});
  if(namen)Object.entries(erste).forEach(([o,{x,y,r}])=>{const nm=r.name.length>24?r.name.slice(0,23)+'…':r.name;t+=`<text class="ptl" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" style="font-size:${(13*u).toFixed(1)}px;stroke-width:${(4*u).toFixed(1)}px">${esc(nm)}${n[o]>1?' +'+(n[o]-1):''}</text>`});
@@ -543,6 +546,7 @@ if(API){
  holen();setInterval(holen,30000);window.addEventListener('focus',holen);
 }
 // CSV laden (bleibt im Browser)
+const koord=s=>parseFloat(String(s||'').replace(',','.'))||0; // 46.613 sind Grad, keine Tausender
 function parseCSV(t){const lines=t.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)throw new Error('Die Datei hat keine Datenzeilen.');
  const sep=(lines[0].match(/;/g)||[]).length>=(lines[0].match(/,/g)||[]).length?';':',';
  const split=l=>{const o=[];let cur='',q=false;for(const ch of l){if(ch==='"'){q=!q}else if(ch===sep&&!q){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o.map(x=>x.trim())};
@@ -552,7 +556,7 @@ function parseCSV(t){const lines=t.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l
  const artOf=s=>{s=(s||'').toLowerCase();if(s.startsWith('fahr')||s.includes('pausch')||s.includes('nicht'))return'fahrzeug';if(s.startsWith('halb'))return'halb';if(s.startsWith('off')||s.startsWith('öff'))return'oeff';return null};
  const out=[];let skip=0;
  lines.slice(1).forEach(l=>{const c=split(l);const a=artOf(c[I.art]);if(!a){skip++;return}const anz=I.anz>=0?pnum(c[I.anz]):0;let k=I.kwh>=0?pnum(c[I.kwh]):0;if(!k&&a==='fahrzeug')k=(anz||1)*PAUSCH;
-  out.push({name:c[I.name]||'ohne Name',art:a,ort:I.ort>=0?c[I.ort]||'':'',lat:I.lat>=0?pnum(c[I.lat]):0,lon:I.lon>=0?pnum(c[I.lon]):0,kwh:k,anzahl:anz,jahr:I.jahr>=0&&pnum(c[I.jahr])>=2026?Math.round(pnum(c[I.jahr])):2026})});
+  out.push({name:c[I.name]||'ohne Name',art:a,ort:I.ort>=0?c[I.ort]||'':'',lat:I.lat>=0?koord(c[I.lat]):0,lon:I.lon>=0?koord(c[I.lon]):0,kwh:k,anzahl:anz,jahr:I.jahr>=0&&pnum(c[I.jahr])>=2026?Math.round(pnum(c[I.jahr])):2026})});
  if(!out.length)throw new Error('Keine gültigen Zeilen gefunden.');return{out,skip}}
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=async()=>{try{const{out,skip}=parseCSV(String(fr.result));await orteLaden();prep(out);src='csv';data=out;$('demo').classList.add('real');$('demoTxt').textContent=`${f.name}: ${out.length} Zeilen geladen${skip?`, ${skip} übersprungen (Art unbekannt)`:''}. Die Daten bleiben nur in diesem Fenster.`;$('reset').hidden=false;$('reset').textContent=online&&online.length?'Eingetragene kWh zeigen':'Beispieldaten zeigen';draw()}catch(err){$('demoTxt').textContent='Fehler: '+err.message}};fr.readAsText(f,'utf-8');e.target.value=''});
 $('reset').addEventListener('click',()=>{$('reset').hidden=true;src='demo';zeigen()});
