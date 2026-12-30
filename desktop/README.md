@@ -68,6 +68,12 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   sich im Programm nicht mehr. Auf der Webseite gelten immer die Anfangswerte aus `kalk.js`.
 - **THG-Portal, „kWh eintragen“**: wer wie viele kWh gebracht hat, online für alle angemeldeten Nutzer. Jeder darf eintragen,
   ändern und löschen. Auf der Webseite gibt es den Knopf nicht, dort stehen Beispieldaten oder eine geladene CSV-Datei.
+  Jeder Eintrag gehört zu einem Jahr mit eigener Nettovergütung (`netto26`, `netto27`, … in `kalk.js`). Für ein neues Jahr dort eine
+  Zeile ergänzen, die Auswahl erscheint dann von selbst. Die Karte zeigt Kärnten, andere Länder nur, wenn es dort Kunden gibt. Orte und
+  Ländergrenzen liegen in `vendor/orte.js` (erzeugt mit `scripts/orte-daten.js`), Kundenorte gehen an keinen Kartendienst.
+- **THG-Backup**: Ist der Nutzer aus `thg.backup.user` (gustl) angemeldet, legt das Programm die Einträge bei jeder Anmeldung und jeder
+  Änderung unter `Dokumente\TransOil\THG-Backup` ab: `THG-kWh aktuell.csv` und bei jeder Änderung eine Datei mit Datum in `Verlauf`.
+  Die Dateien sind **unverschlüsselt**, damit sie sich in Excel öffnen lassen. Nach jedem Speichern erscheint eine Meldung.
 
 ## Schutz der Daten
 

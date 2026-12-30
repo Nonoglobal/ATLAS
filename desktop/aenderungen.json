@@ -303,6 +303,18 @@
     ]
   },
   {
+    "nr": 31,
+    "datum": "2026-12-30",
+    "titel": "THG-Prämie: Netto je Jahr, Kunden auf der Karte, Backup",
+    "punkte": [
+      "Beim Eintragen wählst du „Netto 2026“ (10 ct) oder „Netto 2027“ (12 ct). Die Prämie wird mit dem Satz des gewählten Jahres gerechnet.",
+      "Die Karte zeigt jeden Kunden mit Namen an dem Ort, der eingetragen ist. Beim Ort reicht der Anfang des Namens oder die Postleitzahl.",
+      "Normal siehst du nur Kärnten. Kommt ein Kunde zum Beispiel aus Deutschland, erscheint darunter die Karte von Deutschland mit seinem Punkt.",
+      "Einträge ohne Ort stehen unter der Karte. Antippen und Ort ergänzen.",
+      "Ist gustl angemeldet, werden die Einträge bei jeder Anmeldung und jeder Änderung auf dem PC gesichert: Dokumente › TransOil › THG-Backup. Nach jedem Speichern erscheint eine kleine Meldung."
+    ]
+  },
+  {
     "nr": 32,
     "datum": "2026-12-30",
     "titel": "Kleine Rückmeldungen beim Arbeiten",
