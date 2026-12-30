@@ -15,6 +15,8 @@ module.exports = {
   // DEV-Bereich (Kalkulationen wie in Excel ändern): nur dieser Nutzername darf hinein, geprüft wird mit seinem
   // normalen TransOil-Passwort. Die geänderten Werte liegen verschlüsselt neben der Login-Datei und gelten für alle PCs.
   dev: { user: 'gustl', path: 'logins/kalkulation.enc', syncSeconds: 30 },
+  // THG-Portal: eingetragene kWh aller Nutzer, verschlüsselt neben der Login-Datei.
+  thg: { path: 'logins/thg.enc' },
   // Mindestlänge für neue Passwörter
   minPasswordLength: 12,
   // Automatische Sperre nach so vielen Minuten ohne Maus und Tastatur

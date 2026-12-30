@@ -63,6 +63,8 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   TransOil-Passwort hinein. Dort stehen alle Fixwerte und Formeln der Kalkulationen in Tabellen wie in Excel.
   Gespeicherte Änderungen gelten auf allen PCs, jede Rechnung lässt sich auf die Anfangswerte zurücksetzen.
   Auf der Webseite gibt es den DEV-Bereich nicht, dort gelten immer die Anfangswerte.
+- **THG-Portal, „kWh eintragen“**: wer wie viele kWh gebracht hat, online für alle angemeldeten Nutzer. Jeder darf eintragen,
+  ändern und löschen. Auf der Webseite gibt es den Knopf nicht, dort stehen Beispieldaten oder eine geladene CSV-Datei.
 
 ## Schutz der Daten
 
@@ -102,6 +104,8 @@ Kundennamen) an die Kartendienste.
   Anfangswerten, in `logins/kalkulation.enc`: `{"v":1,"box":…}`, `box` aus `seal()` in `lib/vault.js` mit dem Schlüssel der
   Login-Datei und dem Zusatz `transoil:kalkulation`. Jeder PC holt sich den Stand beim Anmelden, alle 30 Sekunden (`dev.syncSeconds`)
   und sobald ein Programmfenster nach vorne kommt. Offene Kalkulationen übernehmen ihn sofort.
+- Eingetragene kWh: `lib/thg.js`, gespeichert in `logins/thg.enc` (gleiches Format, Zusatz `transoil:thg`). Tragen zwei PCs gleichzeitig
+  ein, wird neu geladen und beides bleibt erhalten. Frühere Stände stehen im Verlauf des Speicher-Repos, ebenfalls verschlüsselt.
 - Neue Rechnung aufnehmen: in `kalk.js` eine weitere `sheet({…})` in `SHEETS` eintragen und in der Seite mit
   `TransoilKalk.calc(…)` rechnen. Die Tabelle im DEV-Bereich entsteht daraus von selbst.
 - Pausiert: Die Benzin Kalkulation ist fertig, aber vorerst ausgeblendet. Die Seite liegt in `desktop/_pausiert/benzin.html`

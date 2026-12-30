@@ -264,5 +264,16 @@
       "Hält Windows oder der Virenscanner die geladene Update-Datei kurz fest, bricht das Update nicht mehr mit „EPERM“ ab. TransOil wartet und versucht es von selbst weiter.",
       "Reste eines früheren Update-Versuchs stören nicht mehr."
     ]
+  },
+  {
+    "nr": 28,
+    "datum": "2026-12-30",
+    "titel": "THG-Portal: kWh eintragen",
+    "punkte": [
+      "Im THG-Portal gibt es oben den neuen Button „kWh eintragen“. Dort gibst du ein, von wem die kWh sind und wie viele es sind, dazu die Art und auf Wunsch den Ort.",
+      "Die Einträge werden online gespeichert. Alle, die in TransOil angemeldet sind, sehen sie an jedem PC, und neue Einträge erscheinen von selbst.",
+      "Ring, Diagramme, Karte und Prämie rechnen mit den eingetragenen kWh. Die Beispieldaten verschwinden mit dem ersten Eintrag.",
+      "In der Liste unten steht, wer etwas wann eingetragen hat. Mit „Bearbeiten“ kannst du einen Eintrag ändern oder löschen."
+    ]
   }
 ]

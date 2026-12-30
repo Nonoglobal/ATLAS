@@ -64,6 +64,14 @@ if (isNotePage) {
       onNotice: (cb) => { ipcRenderer.on('update:notice', (_e, n) => cb(String((n && n.version) || ''))); },
       noticeSeen: (v) => ipcRenderer.send('update:notice-seen', String(v || '')),
     },
+    // Nur für thg.html, geprüft im Hauptprozess
+    thg: {
+      load: () => ipcRenderer.invoke('thg:load'),
+      save: (entry, stand) => ipcRenderer.invoke('thg:save', {
+        id: String(entry.id), wer: String(entry.wer), kwh: Number(entry.kwh), art: String(entry.art), ort: String(entry.ort || ''),
+      }, String(stand || '')),
+      remove: (id, stand) => ipcRenderer.invoke('thg:remove', String(id), String(stand || '')),
+    },
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),
       set: (k, v) => ipcRenderer.send('store:set', String(k), String(v)),
