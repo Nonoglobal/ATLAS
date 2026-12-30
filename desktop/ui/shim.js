@@ -176,6 +176,14 @@
     if (b.update && b.update.pendingNotice) {
       try { showNotice(b.update.pendingNotice()); b.update.onNotice(showNotice); } catch (e) {}
     }
+    // Meldung des Programms, z. B. „THG-Backup gespeichert“. Angezeigt wird sie von effekte.js.
+    function showMsg() {
+      if (typeof window.toMeldung !== 'function') return; // bleibt liegen, bis eine Seite sie zeigen kann
+      var m = null;
+      try { m = b.meldung.holen(); } catch (e) {}
+      if (m) window.toMeldung(m.titel, { art: m.ok ? 'ok' : 'fehler', unter: m.text, dauer: 7000, knopf: { text: 'Ordner öffnen', klick: function () { if (b.ui) b.ui.action('thg-backup'); } } });
+    }
+    if (b.meldung && !isAblage && !isExtra) { showMsg(); b.meldung.onNeu(showMsg); }
     var upd = function () {
       var se = document.scrollingElement || document.documentElement;
       bar.classList.toggle('scrolled', !isAblage && se.scrollTop > 6);

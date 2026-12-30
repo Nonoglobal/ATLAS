@@ -54,11 +54,13 @@ if (isNotePage) {
       onNotice: (cb) => { ipcRenderer.on('update:notice', (_e, n) => cb(String((n && n.version) || ''))); },
       noticeSeen: (v) => ipcRenderer.send('update:notice-seen', String(v || '')),
     },
+    // Kleine Meldung des Programms (z. B. Backup gespeichert)
+    meldung: { holen: () => ipcRenderer.sendSync('meldung:holen'), onNeu: (cb) => { ipcRenderer.on('meldung', () => cb()); } },
     // Nur für thg.html, geprüft im Hauptprozess
     thg: {
       load: () => ipcRenderer.invoke('thg:load'),
       save: (entry, stand) => ipcRenderer.invoke('thg:save', {
-        id: String(entry.id), wer: String(entry.wer), kwh: Number(entry.kwh), art: String(entry.art), ort: String(entry.ort || ''),
+        id: String(entry.id), wer: String(entry.wer), kwh: Number(entry.kwh), art: String(entry.art), ort: String(entry.ort || ''), jahr: Number(entry.jahr),
       }, String(stand || '')),
       remove: (id, stand) => ipcRenderer.invoke('thg:remove', String(id), String(stand || '')),
     },
