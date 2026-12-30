@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { fakeGitHub } = require('./fake-github');
+const wach = require('./wach');
 const { LoginStore } = require('../lib/logins');
 const { fileKeyFrom } = require('../lib/secrets');
 const config = require('../config');
@@ -57,6 +58,7 @@ function check(name, ok, info) {
   };
   const start = async () => {
     const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env });
+    await wach(app);
     app.on('window', watch);
     return { app, w: await app.firstWindow() };
   };
