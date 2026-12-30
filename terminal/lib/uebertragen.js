@@ -103,17 +103,26 @@ async function vorbereiten(q, aenderungen, { titel = '', zeigen = false, jetzt =
   return { kopf, dateien };
 }
 
-/** Legt Zweig, Commit und Pull Request an. */
-async function uebertragen(q, aenderungen, { titel, zeigen = false, text = '' }) {
+function titelPruefen(titel) {
   titel = String(titel || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').slice(0, 120);
   if (titel.length < 4) throw FEHLT('Bitte kurz dazuschreiben, was du geändert hast.');
-  const { kopf, dateien } = await vorbereiten(q, aenderungen, { titel, zeigen });
-  const baum = await q.api('/git/trees', { method: 'POST', body: { base_tree: kopf, tree: Object.entries(dateien).map(([p, content]) => ({ path: p, mode: '100644', type: 'blob', content })) } });
+  return titel;
+}
+
+/** Legt Zweig, Commit und Pull Request an. @param {Array<{path, content}|{path, sha}>} eintraege */
+async function absenden(q, kopf, eintraege, titel, text) {
+  const baum = await q.api('/git/trees', { method: 'POST', body: { base_tree: kopf, tree: eintraege.map((e) => ({ mode: '100644', type: 'blob', ...e })) } });
   const commit = await q.api('/git/commits', { method: 'POST', body: { message: titel, tree: baum.sha, parents: [kopf] } });
   const zweig = 'dev/' + kurz(titel) + '-' + Date.now().toString(36);
   await q.api('/git/refs', { method: 'POST', body: { ref: 'refs/heads/' + zweig, sha: commit.sha } });
-  const pr = await q.api('/pulls', { method: 'POST', body: { title: titel, head: zweig, base: q.branch, body: (text || 'Kleine Änderung aus dem TransOil Terminal Dev.') + '\n\nDateien: ' + Object.keys(dateien).join(', ') } });
+  const pr = await q.api('/pulls', { method: 'POST', body: { title: titel, head: zweig, base: q.branch, body: text + '\n\nDateien: ' + eintraege.map((e) => e.path).join(', ') } });
   return { pr: pr.number, link: pr.html_url, sha: commit.sha, zweig, titel };
+}
+
+async function uebertragen(q, aenderungen, { titel, zeigen = false, text = '' }) {
+  titel = titelPruefen(titel);
+  const { kopf, dateien } = await vorbereiten(q, aenderungen, { titel, zeigen });
+  return absenden(q, kopf, Object.entries(dateien).map(([p, content]) => ({ path: p, content })), titel, text || 'Kleine Änderung aus dem TransOil Terminal Dev.');
 }
 
 /** Führt zusammen, aber nur genau den geprüften Stand und nur mit grüner Prüfung. */
@@ -136,4 +145,4 @@ async function verwerfen(q, nr) {
   return { ok: true };
 }
 
-module.exports = { uebertragen, vorbereiten, freigeben, verwerfen, einsetzen, pruefsummen, syntax, nurLesen, neuigkeit, karteNachziehen };
+module.exports = { uebertragen, absenden, titelPruefen, vorbereiten, freigeben, verwerfen, einsetzen, pruefsummen, syntax, nurLesen, neuigkeit, karteNachziehen };
