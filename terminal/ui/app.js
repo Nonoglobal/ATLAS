@@ -457,7 +457,7 @@ function pauseBlatt(blatt, r) {
     knopf, h('p', { class: 'hinweis', style: 'margin-top:12px' }, 'Alle bekommen eine Minute vorher Bescheid. Was offen ist, bleibt erhalten.'));
 }
 
-const TOKEN_LINK = 'https://github.com/settings/personal-access-tokens/new?name=TransOil+Terminal+Dev&description=Zugang+f%C3%BCr+das+Terminal+Dev&target_name=Nonoglobal&expires_in=366&contents=write&pull_requests=write&actions=read';
+const TOKEN_LINK = 'https://github.com/settings/personal-access-tokens/new?name=TransOil+Terminal+Dev&description=Zugang+f%C3%BCr+das+Terminal+Dev&target_name=Nonoglobal&expires_in=365&contents=write&pull_requests=write&actions=read';
 function verbindung(blatt) {
   const v = (S && S.verbunden) || {}, schritt = (nr, ok, titel, ...k) => h('div', { class: 'block schritt' + (ok ? ' ok' : '') }, h('i', {}, ok ? '✓' : nr), h('div', {}, h('h3', {}, titel), k));
   const feld = h('input', { class: 'feld', type: 'password', placeholder: 'github_pat_…', autocomplete: 'off', spellcheck: false });
