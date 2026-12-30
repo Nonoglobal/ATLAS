@@ -18,9 +18,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: terminal-${{ github.ref }}
+
 jobs:
   windows:
     runs-on: windows-latest
+    # Schreiben nur für das Ablegen des fertigen Setups als Entwurf (sieht nur, wer am Repo mitarbeitet)
+    permissions:
+      contents: write
+    env:
+      EIGEN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      KANAL: ${{ github.ref == 'refs/heads/main' && 'terminal-dev' || 'terminal-dev-test' }}
     defaults:
       run:
         working-directory: terminal
@@ -61,6 +70,13 @@ jobs:
         shell: bash
         run: npm pkg set version="1.0.${{ github.run_number }}"
 
+      # Nur der öffentliche Teil der Unterschrift kommt ins Programm
+      - name: Schlüssel für eigene Updates einsetzen
+        if: env.EIGEN == 'true'
+        run: node scripts/ablegen.js schluessel
+        env:
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
+
       - name: Setup bauen
         run: npm run dist:win
         env:
@@ -86,3 +102,11 @@ jobs:
           name: TransOil-Terminal-Dev-Setup
           path: terminal/dist/TransOil-Terminal-Dev-Setup-*.exe
           retention-days: 30
+
+      - name: Setup mit Unterschrift als Entwurf ablegen
+        if: env.EIGEN == 'true'
+        shell: bash
+        run: node scripts/ablegen.js dist/TransOil-Terminal-Dev-Setup-*.exe "$KANAL"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}

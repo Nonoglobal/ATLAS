@@ -1,6 +1,6 @@
 'use strict';
 // TransOil Terminal Dev – Hauptprozess. Eigenes Programm nur für den Entwickler-PC.
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, safeStorage, clipboard, powerMonitor, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, safeStorage, clipboard, powerMonitor, screen, net } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -10,6 +10,8 @@ const { Steuern, rueckstand } = require('./lib/steuern');
 const U = require('./lib/uebertragen');
 const S = require('./gemeinsam/steuerung');
 const { scrypt } = require('./gemeinsam/vault');
+const { Updater } = require('./gemeinsam/updater');
+const { startUpdateRestart, waitForFile, giveUp } = require('./gemeinsam/restart');
 
 const DEV = !app.isPackaged;
 const HAUPT = { owner: 'Nonoglobal', repo: 'ATLAS', branch: 'main', speicher: 'TransOil-Speicher' };
@@ -78,7 +80,7 @@ function start() {
   const verbunden = () => ({ token: !!tresor().token, schluessel: !!tresor().schluessel, wer: tresor().wer || '',
     aktiv: !!(tresor().schluessel && stand && stand.steuerung && stand.steuerung.sign === S.oeffentlich(tresor().schluessel).sign) });
   function fuerFenster() {
-    const basis = { fehler, verbunden: verbunden(), pc: os.hostname(), version: app.getVersion() };
+    const basis = { fehler, verbunden: verbunden(), pc: os.hostname(), fassung: app.getVersion() };
     if (!stand) return { ...basis, leer: true };
     // Der Code selbst kommt erst beim Öffnen einer Blase
     return { ...basis, ...stand, blasen: stand.blasen.map(({ stellen, ...b }) => ({ ...b, zeilen: stellen.reduce((s, x) => s + x.ende - x.start, 0), dateien: [...new Set(stellen.map((x) => x.datei))] })) };
@@ -96,7 +98,7 @@ function start() {
     const h = await scrypt(String(pw || ''), Buffer.from(SPERRE.salt), { N: 1 << 15, r: 8, p: 1 });
     if (!crypto.timingSafeEqual(h, Buffer.from((DEV && process.env.TERMINAL_HASH) || SPERRE.hash, 'base64'))) { falsch++; throw new Error('Falsches Passwort.'); }
     falsch = 0; offen = true;
-    laden();
+    laden(); fassungSuchen();
     return {};
   }, true);
   handle('sperren', async () => { offen = false; return {}; });
@@ -144,7 +146,7 @@ function start() {
       if (!r.permissions || !r.permissions.push) throw new Error('Für ' + repo + ' fehlt das Recht „Contents: Read and write“.');
     }
     tresorSetzen({ token, wer: HAUPT.owner });
-    laden();
+    laden(); fassungSuchen();
     return { verbunden: verbunden() };
   });
   handle('trennen', async () => { tresorSetzen({ token: '', wer: '' }); return { verbunden: verbunden() }; });
@@ -176,6 +178,39 @@ function start() {
     return { befehle: await steuern.pflicht(String(id), an ? stand.version : '') };
   });
 
+  // ---------- Neue Fassung vom Terminal Dev selbst (nur mit gültiger Unterschrift) ----------
+  let updater = null, neueFassung = null, installiert = false;
+  function updaterStarten() {
+    let pub = '';
+    try { pub = JSON.parse(fs.readFileSync(path.join(__dirname, 'update.json'), 'utf8')).schluessel; } catch (e) { return; } // beim Entwickeln gibt es keine
+    const o = { owner: HAUPT.owner, repo: HAUPT.repo, publicKey: pub, name: 'TransOil-Terminal-Dev-Setup', channels: ['terminal-dev'], current: app.getVersion(), dir: path.join(app.getPath('temp'), 'TransOil-Terminal-Update'), fetch: quelle.fetch, apiBase: quelle.apiBase,
+      // Weiterleitung nur ermitteln, sonst ginge der Zugang an den Download-Server mit
+      locate: (url, headers) => new Promise((ja, nein) => {
+        const req = net.request({ url, redirect: 'manual', useSessionCookies: false }); let da = false;
+        for (const [k, v] of Object.entries(headers)) req.setHeader(k, v);
+        req.on('redirect', (st, m, ziel) => { da = true; ja(ziel); req.abort(); });
+        req.on('response', (r) => { if (!da) { da = true; ja(null); } r.on('data', () => {}); r.on('error', () => {}); });
+        req.on('error', (e) => { if (!da) { da = true; nein(e); } }); req.on('abort', () => { if (!da) { da = true; ja(null); } });
+        req.end();
+      }) };
+    updater = () => new Updater({ ...o, token: tresor().token });
+    updater().cleanup();
+  }
+  async function fassungSuchen() {
+    if (!updater || !tresor().token || installiert) return;
+    try { neueFassung = (await updater().check()).latest; if (neueFassung) senden('fassung', neueFassung.version); } catch (e) { /* nächstes Mal */ }
+  }
+  handle('fassung', async () => {
+    if (!updater || !neueFassung || installiert) throw new Error('Es gibt gerade keine neuere Fassung.');
+    installiert = true;
+    try {
+      const f = await updater().download(neueFassung, (n, g) => senden('fassungLaden', Math.round(n / g * 100)));
+      const r = startUpdateRestart({ dir: path.dirname(f), setup: f, app: process.execPath, logo: null, version: neueFassung.version });
+      waitForFile(r.ready, 6000).then((ok) => { if (!ok) giveUp(r, f); app.quit(); });
+      return {};
+    } catch (e) { installiert = false; throw e; }
+  });
+
   // ---------- Fenster ----------
   function fenster() {
     const alt = lesen('fenster.json', null), flaeche = alt && screen.getDisplayMatching(alt).workArea;
@@ -203,6 +238,7 @@ function start() {
     session.defaultSession.setPermissionRequestHandler((wc, p, cb) => cb(false));
     Menu.setApplicationMenu(null);
     powerMonitor.on('lock-screen', sperren);
+    updaterStarten(); setInterval(fassungSuchen, 30 * 60e3);
     fenster();
   });
 }

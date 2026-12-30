@@ -26,6 +26,7 @@ h1,h2,h3,p{margin:0}
 #status i::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:welle 2.6s var(--weich) infinite}
 #status.laedt i{background:var(--y)}#status.fehler i{background:var(--err)}
 @keyframes welle{to{transform:scale(3.6);opacity:0}}
+#fassung{height:28px;padding:0 13px;border-radius:99px;background:var(--y);color:#000;font-weight:600;font-size:13px;white-space:nowrap;animation:auf .6s var(--feder)}
 #suche{margin-left:auto;display:flex;align-items:center;gap:8px;height:30px;width:230px;padding:0 8px 0 10px;border-radius:9px;background:rgba(28,29,34,.8);color:var(--g);transition:width .45s var(--weich),background .2s;cursor:text}
 #suche:focus-within{width:320px;background:var(--f2);color:#fff}
 #suche input{flex:1;border:0;background:none;outline:0;user-select:text}#suche input::placeholder{color:var(--g)}

@@ -367,8 +367,13 @@ function verbindung(blatt) {
       h('form', { class: 'reihe', style: 'margin-top:14px;flex-wrap:nowrap', onsubmit: async (e) => { e.preventDefault(); const x = await ruf(() => dev.verbinden(feld.value), e.submitter); if (x) { feld.value = ''; S.verbunden = x.verbunden; melden('Verbunden.'); verbindung(blatt); } } }, feld, h('button', { class: 'knopf', type: 'submit' }, 'Verbinden'))]),
     schritt(2, v.aktiv, 'Schlüssel hinterlegen', h('p', { class: 'hinweis' }, v.aktiv ? 'Fertig. Pause und Update-Pflicht nehmen die PCs nur von diesem PC an.' : wartet ? 'Der Schlüssel ist unterwegs. Links unter „Deine Änderungen“ freigeben, sobald er geprüft ist.' : 'Der geheime Schlüssel entsteht hier und verlässt diesen PC nie. Ins Hauptprogramm kommt nur das Gegenstück zum Prüfen.'),
       !v.aktiv && !wartet && h('button', { class: 'knopf', type: 'button', disabled: !v.token, onclick: async (e) => { const x = await ruf(() => dev.schluessel(), e.currentTarget); if (!x) return; S.verbunden.schluessel = true; melden(x.schonDa ? 'Der Schlüssel ist schon hinterlegt.' : 'Wird geprüft. Danach links einmal freigeben.'); await vorgaengeLaden(); if (auf === 'verbindung') verbindung(blatt); } }, 'Schlüssel erstellen')),
-    h('p', { class: 'hinweis', style: 'padding:4px 6px' }, 'Terminal Dev ' + ((S && S.version && document.documentElement.dataset.v) || '1.0')));
+    h('p', { class: 'hinweis', style: 'padding:4px 6px' }, 'Terminal Dev ' + ((S && S.fassung) || '')));
 }
+
+const fassung = $('#fassung');
+dev.beiFassung((v) => { fassung.hidden = false; fassung.title = 'Terminal Dev ' + v; });
+dev.beiFassungLaden((p) => { fassung.textContent = p < 100 ? 'Wird geladen, ' + p + ' %' : 'Startet gleich neu …'; });
+fassung.addEventListener('click', () => ruf(() => dev.fassung(), fassung));
 
 // Läuft gerade eine Pause? Beim Start und dann alle zwei Minuten nachsehen
 setInterval(async () => { if (!mm.an || !S || !S.verbunden || !S.verbunden.token || !S.verbunden.schluessel || auf) return; const r = await dev.pcs(); if (r.ok) befehleSetzen(r.befehle); }, 120e3);

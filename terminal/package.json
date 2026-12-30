@@ -38,7 +38,7 @@
     "copyright": "Trans-Oil",
     "npmRebuild": false,
     "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "lib/**", "gemeinsam/**", "fertig/**", "build/icon.ico", "build/icon.png", "package.json"],
+    "files": ["main.js", "preload.js", "lib/**", "gemeinsam/**", "fertig/**", "build/icon.ico", "build/icon.png", "package.json", "update.json"],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
       "icon": "build/icon.ico",
