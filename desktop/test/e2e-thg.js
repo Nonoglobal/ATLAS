@@ -1,6 +1,7 @@
 'use strict';
 // Ende-zu-Ende-Test „kWh eintragen“ im echten Programm: zwei PCs mit verschiedenen Nutzern und einem Online-Speicher.
-// Eintragen, am anderen PC sehen, bearbeiten, löschen, ohne Internet ansehen.
+// Eintragen, am anderen PC sehen, bearbeiten, löschen, ohne Internet ansehen. Dazu Nettovergütung je Jahr, Punkte auf
+// der Karte (Kärnten und andere Länder) und das Backup auf dem PC von gustl.
 const { _electron: electron } = require('playwright-core');
 const http = require('http');
 const fs = require('fs');
@@ -39,12 +40,13 @@ function check(name, ok, info) {
   const api = 'http://127.0.0.1:' + srv.address().port;
   const store = new LoginStore({ ...config.logins, recoveryPub: config.recovery.publicKey, token: TOKEN, fileKey: fileKeyFrom(KEY), fetch: gh.fetch, apiBase: api });
   await store.addUser('anna', 'Anna Test', PW);
-  await store.addUser('bert', 'Bert Test', PW);
+  await store.addUser('gustl', 'Gustl Test', PW);
 
   const dirs = [], errors = [];
   const launch = async (user) => {
     const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'transoil-thg-')); dirs.push(ud);
-    const env = { ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: KEY, TRANSOIL_LOGIN_API: api, TRANSOIL_UPDATE_CHANNEL: 'desktop-test' };
+    const bak = path.join(ud, 'dokumente', 'THG-Backup');
+    const env = { ...process.env, TRANSOIL_BACKUP_DIR: bak, TRANSOIL_USER_DATA: ud, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: KEY, TRANSOIL_LOGIN_API: api, TRANSOIL_UPDATE_CHANNEL: 'desktop-test' };
     delete env.ELECTRON_RUN_AS_NODE;
     const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env });
     await wach(app);
@@ -60,14 +62,15 @@ function check(name, ok, info) {
     await m.goto('app://transoil/thg.html');
     await m.waitForSelector('#load.hide', { state: 'attached', timeout: 15000 });
     await sleep(2800);
-    return { app, m };
+    return { app, m, bak };
   };
   const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n) }); };
   // Tausender-Trennzeichen je nach System verschieden, darum nur die Ziffern vergleichen
   const total = async (m) => (await m.textContent('#total')).replace(/\D/g, '');
   const waitTotal = (m, t, ms = 8000) => m.waitForFunction((x) => document.getElementById('total').textContent.replace(/\D/g, '') === x, t, { timeout: ms }).then(() => true, () => false);
 
-  const { app, m } = await launch('anna');
+  const punkte = (p, sel) => p.locator(sel + ' .pt').count();
+  const { app, m, bak: bakAnna } = await launch('anna');
   check('Button da, ohne Einträge Beispieldaten', await m.isVisible('#neu') && /Noch keine kWh/.test(await m.textContent('#demoTxt')), await m.textContent('#demoTxt'));
   await shot(m, 'thg-start.png');
 
@@ -75,6 +78,8 @@ function check(name, ok, info) {
   await m.click('#fOk');
   check('Ohne Namen wird nicht gespeichert', /von wem/.test(await m.textContent('#fErr')));
   await m.fill('#fWer', 'Hotel Seeblick'); await m.fill('#fKwh', 'abc'); await m.click('#fOk');
+  check('Jahr muss ausgewählt werden', /welches Jahr/.test(await m.textContent('#fErr')) && /10 ct.*12 ct/.test(await m.textContent('#fJahr')), await m.textContent('#fJahr'));
+  await m.check('#fJahr input[value="2026"]', { force: true }); await m.click('#fOk');
   check('Ohne Zahl wird nicht gespeichert', /Zahl/.test(await m.textContent('#fErr')) && gh.files.get(config.thg.path) === undefined);
   await m.fill('#fKwh', '12.500'); await m.check('#fArt input[value=halb]', { force: true }); await m.fill('#fOrt', 'villach');
   await sleep(300); await shot(m, 'thg-eintragen.png');
@@ -86,16 +91,36 @@ function check(name, ok, info) {
   const raw = gh.files.get(config.thg.path);
   check('Online verschlüsselt abgelegt', !!raw && !/Seeblick|Anna|12500/.test(raw.content.toString('utf8')));
 
+  check('Karte: Punkt in Kärnten mit Namen, keine anderen Länder', await punkte(m, '#mapsvg') === 1 && await m.textContent('#mapsvg .ptl') === 'Hotel Seeblick' && await m.isHidden('#laender') && await m.isHidden('#ohne'));
+
+  check('Ring gefüllt, wenn es nur eine Art gibt', await m.locator('#ring circle').count() === 2);
+
   // Zweiter PC, anderer Nutzer
-  const p2 = await launch('bert');
+  const p2 = await launch('gustl');
+  const aktuell = () => { try { return fs.readFileSync(path.join(p2.bak, 'THG-kWh aktuell.csv'), 'utf8'); } catch (e) { return ''; } };
+  check('Backup bei gustl nach der Anmeldung', /Hotel Seeblick;halböffentlich;Villach;2026;12500;Anna Test/.test(aktuell()), aktuell());
   check('Anderer Nutzer am anderen PC sieht den Eintrag', await waitTotal(p2.m, '12500'), await total(p2.m));
   await p2.m.click('#neu'); await p2.m.fill('#fWer', 'E-Autos Firma'); await p2.m.fill('#fKwh', '3000'); await p2.m.check('#fArt input[value=fahrzeug]', { force: true });
-  await p2.m.fill('#fOrt', 'Villach'); await p2.m.click('#fOk');
+  await p2.m.check('#fJahr input[value="2027"]', { force: true });
+  await p2.m.locator('#fOrt').pressSequentially('80331'); await p2.m.waitForSelector('.ort-list li[data-i]');
+  await sleep(300); await shot(p2.m, 'thg-ort-auswaehlen.png');
+  await p2.m.click('.ort-list li[data-i="0"]');
+  check('Ort aus der Liste', await p2.m.inputValue('#fOrt') === '80331 München (DE)' && /Bayern · Deutschland/.test(await p2.m.textContent('#fOrtInfo')), await p2.m.textContent('#fOrtInfo'));
+  await p2.m.click('#fOk');
   await waitTotal(p2.m, '15500');
+  check('Deutschland taucht mit Punkt auf', await p2.m.locator('[data-land=DE] .pt.a-fahrzeug').count() === 1 && await p2.m.locator('.land').count() === 1 && await punkte(p2.m, '#mapsvg') === 1);
+  check('Backup auch nach dem Eintragen, Verlauf wächst', /E-Autos Firma/.test(aktuell()) && fs.readdirSync(path.join(p2.bak, 'Verlauf')).length >= 1);
+  await p2.m.waitForSelector('.to-meldung.on', { timeout: 5000 }).catch(() => {});
+  check('Meldung nach dem Speichern', /THG-Backup gespeichert/.test(await p2.m.textContent('#to-meldungen').catch(() => '')) && /2 Einträge/.test(await p2.m.textContent('#to-meldungen').catch(() => '')), await p2.m.textContent('#to-meldungen').catch(() => ''));
+  await shot(p2.m, 'thg-backup-meldung.png');
   const t0 = Date.now();
   check('Neuer Eintrag erscheint am ersten PC von selbst', await waitTotal(m, '15500', 40000), Math.round((Date.now() - t0) / 1000) + ' s');
-  check('Prämie rechnet mit', /^1\D674/.test(await m.textContent('#eur')), await m.textContent('#eur'));
+  check('Prämie rechnet mit', /^1\D610/.test(await m.textContent('#eur')), await m.textContent('#eur'));
   await sleep(800); await shot(m, 'thg-eintraege.png');
+  if (SHOTS) { await m.locator('.mapcard').screenshot({ path: path.join(SHOTS, 'thg-karte.png') }); }
+  await m.click('#jahre [data-j="2027"]');
+  check('Jahr 2027 gewählt: nur 2027', await waitTotal(m, '3000') && /^360/.test(await m.textContent('#eur')) && await punkte(m, '#mapsvg') === 0, await m.textContent('#eur'));
+  await m.click('#jahre [data-j="2027"]'); await waitTotal(m, '15500');
   if (SHOTS) await m.screenshot({ path: path.join(SHOTS, 'thg-ganz.png'), fullPage: true });
 
   // Bearbeiten und löschen
@@ -115,12 +140,17 @@ function check(name, ok, info) {
   offline = true;
   await m.reload(); await m.waitForSelector('#load.hide', { state: 'attached', timeout: 15000 });
   check('Ohne Internet letzter Stand', await waitTotal(m, '13001') && /Angezeigt wird der Stand/.test(await m.textContent('#demoTxt')), await m.textContent('#demoTxt'));
-  await m.click('#neu'); await m.fill('#fWer', 'Test <i>x</i>'); await m.fill('#fKwh', '100'); await m.click('#fOk');
+  await m.click('#neu'); await m.fill('#fWer', 'Test <i>x</i>'); await m.fill('#fKwh', '100'); await m.check('#fJahr input[value="2026"]', { force: true }); await m.click('#fOk');
+  check('Ohne Ort: Hinweis vor dem Speichern', /Ort eintragen/.test(await m.textContent('#fErr')));
+  await m.click('#fOk'); await m.waitForFunction(() => /nicht|Internet/.test(document.getElementById('fErr').textContent) && !/Ort/.test(document.getElementById('fErr').textContent), null, { timeout: 15000 }).catch(() => {});
   await m.waitForSelector('#fErr:not([hidden])', { timeout: 15000 });
   check('Ohne Internet nicht gespeichert, Eingabe bleibt', await m.inputValue('#fKwh') === '100', await m.textContent('#fErr'));
   offline = false;
   await m.click('#fOk');
   check('Mit Internet klappt es dann', await waitTotal(m, '13101'));
+  check('Eintrag ohne Ort ist erkennbar', /1 Eintrag fehlt.*kein Ort/.test(await m.textContent('#ohne')) && await m.locator('#tbl .fehlt').count() === 1, await m.textContent('#ohne'));
+  await m.locator('.mapcard').scrollIntoViewIfNeeded(); await shot(m, 'thg-ohne-ort.png');
+  check('Kein Backup bei anderen Nutzern', !fs.existsSync(bakAnna));
   check('Namen werden nie als HTML gelesen', /Test <i>x<\/i>/.test(await m.textContent('#tbl')) && /Test <i>x<\/i>/.test(await m.textContent('#top')));
 
   // Nur das THG-Portal darf an die Einträge

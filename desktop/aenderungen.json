@@ -301,5 +301,20 @@
     "punkte": [
       "Die TransOil-Animation beim Laden ist auf großen Bildschirmen etwas kleiner und gestochen scharf."
     ]
+  },
+  {
+    "nr": 31,
+    "datum": "2026-12-30",
+    "titel": "THG-Portal und kleine Rückmeldungen",
+    "punkte": [
+      "THG-Portal: Beim Eintragen wählst du „Netto 2026“ (10 ct) oder „Netto 2027“ (12 ct). Die Prämie wird mit dem Satz des gewählten Jahres gerechnet.",
+      "THG-Karte: Auf der Karte steht jeder Kunde mit einem kleinen Zeichen: Haus für privat, Gebäude für halböffentlich, Blitz für öffentlich. Die Spitze zeigt auf den eingetragenen Ort. Beim Ort reicht der Anfang des Namens oder die Postleitzahl.",
+      "Normal siehst du nur Kärnten. Kommt ein Kunde zum Beispiel aus Deutschland, erscheint darunter die Karte von Deutschland mit seinem Punkt.",
+      "Einträge ohne Ort stehen unter der Karte. Antippen und Ort ergänzen.",
+      "Ist gustl angemeldet, werden die Einträge bei jeder Anmeldung und jeder Änderung auf dem PC gesichert: Dokumente › TransOil › THG-Backup. Nach jedem Speichern erscheint eine kleine Meldung.",
+      "Gespeichert? Unten rechts erscheint kurz eine kleine Meldung, und im Knopf ist ein Haken zu sehen. Ein Klick auf die Meldung schließt sie sofort.",
+      "Fehlt eine Pflichtangabe, zum Beispiel der Kundenname, wackelt das Feld kurz und wird rot umrandet, bis du es ausfüllst.",
+      "THG-Portal und Disposition: Solange Daten aus dem Internet laden, stehen graue Platzhalter da, danach blenden die Werte sanft ein."
+    ]
   }
 ]

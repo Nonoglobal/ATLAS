@@ -374,13 +374,17 @@
     const res = route.key === p.key ? route.res : null;
     const total = p.stops.reduce((a, o) => a + o.qty, 0);
     const missing = p.stops.length - p.routed.length;
+    // Solange Adressen oder Route online geladen werden: graue Platzhalter (effekte.js), danach blendet der Wert ein
+    const laedt = !res && (!!p.key || p.stops.some((o) => pending.has(geoKey(o))));
+    const sk = (ch) => '<span class="to-sk" style="width:' + ch + 'ch" role="img" aria-label="wird geladen">…</span>';
+    const da = (html) => (warLeer && res ? '<span class="to-da">' + html + '</span>' : html);
 
     // Kennzahlen
     const card = (label, value, small, hi) => '<div class="card' + (hi ? ' highlight' : '') + '"><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="small">' + small + '</div></div>';
     $('dpCards').innerHTML = card('Stopps', String(p.stops.length), missing ? missing + ' ohne Kartenpunkt' : 'alle auf der Karte', false)
       + card('Liter gesamt', lit(total), 'aus dem Lager', true)
-      + card('Strecke', res ? km(res.d) : (p.key ? '…' : '—'), res ? (res.road ? 'Lager → alle Stopps → Lager' : 'Luftlinie, Route nicht erreichbar') : 'Lager → alle Stopps → Lager', false)
-      + card('Fahrzeit', res && res.t != null ? 'ca. ' + dur(res.t) : '—', 'reine Fahrzeit, ohne Abladen', false);
+      + card('Strecke', res ? da(km(res.d)) : (laedt ? sk(5) : '—'), res ? (res.road ? 'Lager → alle Stopps → Lager' : 'Luftlinie, Route nicht erreichbar') : 'Lager → alle Stopps → Lager', false)
+      + card('Fahrzeit', res && res.t != null ? da('ca. ' + dur(res.t)) : (laedt ? sk(6) : '—'), 'reine Fahrzeit, ohne Abladen', false);
 
     // Liste
     const leg = (l) => (l ? km(l.d) + (l.t != null ? ' · ' + dur(l.t) : '') : '');
@@ -395,13 +399,14 @@
         + '<div class="dp-place">' + (hasPlace(o) ? esc(o.place) : '<span class="small">kein Lieferort</span>') + '</div>'
         + (o.note ? '<div class="dp-note">' + esc(o.note) + '</div>' : '')
         + '<div class="dp-geo small">' + geoLine(o) + '</div></div>'
-        + '<div class="dp-leg" title="Anfahrt vom vorherigen Stopp">' + esc(leg(legFor(p, res, o))) + '</div>'
+        + '<div class="dp-leg" title="Anfahrt vom vorherigen Stopp">' + (laedt ? sk(9) : da(esc(leg(legFor(p, res, o))))) + '</div>'
         + '<div class="dp-qty">' + lit(o.qty) + '</div>'
         + '<div class="dp-tools"><button type="button" class="btn light mini" data-dp-up="' + o.id + '" aria-label="Nach oben"' + (i === 0 ? ' disabled' : '') + '>▲</button>'
         + '<button type="button" class="btn light mini" data-dp-down="' + o.id + '" aria-label="Nach unten"' + (i === p.stops.length - 1 ? ' disabled' : '') + '>▼</button></div></li>';
     });
-    html += '<li class="dp-stop dp-fixed"><span></span><span class="dp-pin dp-home">L</span><div class="dp-main"><b>' + LAGER.name + '</b><div class="small">Rückkehr · Ende der Tour</div></div><div class="dp-leg">' + esc(leg(back)) + '</div></li>';
+    html += '<li class="dp-stop dp-fixed"><span></span><span class="dp-pin dp-home">L</span><div class="dp-main"><b>' + LAGER.name + '</b><div class="small">Rückkehr · Ende der Tour</div></div><div class="dp-leg">' + (laedt ? sk(9) : da(esc(leg(back)))) + '</div></li>';
     $('dpList').innerHTML = html;
+    warLeer = laedt;
 
     // Karte
     ensureMap();
@@ -426,6 +431,7 @@
       fetchRoute(p.pts, other).then((r) => { if (!r.road) otherFailed.add(ok); }, () => otherFailed.add(ok)).finally(() => { otherBusy.delete(ok); schedule(); });
     }
   }
+  let warLeer = false; // zuletzt standen Platzhalter da
   const otherBusy = new Set(), otherFailed = new Set();
   function viaButtons(p, res) {
     const info = (v) => {
@@ -435,7 +441,7 @@
       if (!r.road) return 'nicht erreichbar';
       return km(r.d) + ' · ' + dur(r.t);
     };
-    return Object.keys(VIA).map((v) => '<button type="button" class="dp-viab' + (v === p.via ? ' on' : '') + '" data-dp-via="' + v + '" aria-pressed="' + (v === p.via) + '"><b>' + VIA[v] + '</b><span>' + esc(info(v)) + '</span></button>').join('');
+    return Object.keys(VIA).map((v) => '<button type="button" class="dp-viab' + (v === p.via ? ' on' : '') + '" data-dp-via="' + v + '" aria-pressed="' + (v === p.via) + '"><b>' + VIA[v] + '</b><span>' + (info(v) === '…' ? '<i class="to-sk" style="width:14ch">…</i>' : esc(info(v))) + '</span></button>').join('');
   }
 
   // Ein Knopf für die ganze Tour. Google Maps nimmt pro Route höchstens 10 Punkte:
