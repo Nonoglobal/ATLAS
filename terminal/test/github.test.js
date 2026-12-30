@@ -83,3 +83,29 @@ test('Alle Seiten: Prüfsummen neu rechnen ändert nichts am jetzigen Stand', ()
   for (const f of fs.readdirSync(HAUPT).filter((x) => x.endsWith('.html'))) { const t = lies(f); assert.strictEqual(U.pruefsummen(t), t, f); assert.doesNotThrow(() => U.syntax(f, t), f); }
   assert.deepStrictEqual(titel('Merge pull request #52 from a/b\n\nNeuer Titel'), { titel: 'Neuer Titel', pr: 52 });
 });
+
+test('Eigene Dateien hochladen: zuordnen, prüfen, Bilder mitnehmen', async () => {
+  const { g, q, ende } = await neu(), H = require('../lib/hochladen'), b64 = (t) => Buffer.from(t).toString('base64');
+  assert.deepStrictEqual(H.zuordnen('ort (1).js', ['ort.js', 'x/a.js']), { pfad: 'ort.js', neu: false, mehrere: null });
+  assert.strictEqual(H.zuordnen('INDEX - Kopie.html', ['index.html']).pfad, 'index.html');
+  assert.strictEqual(H.zuordnen('ATLAS/desktop/package.json', ['desktop/package.json', 'package.json']).pfad, 'desktop/package.json');
+  assert.deepStrictEqual(H.zuordnen('a.js', ['x/a.js', 'y/a.js']).mehrere, ['x/a.js', 'y/a.js']);
+  assert.deepStrictEqual(H.zuordnen('../../böse.png', []), { pfad: 'bilder/böse.png', neu: true, mehrere: null });
+
+  const alt = lies('ort.js'), bild = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 255, 254, 13]);
+  const plan = async (...d) => H.fuerAnzeige(await H.ansehen(q, d.map(([name, t]) => ({ name, daten: b64(t) }))));
+  let p = await plan(['ort.js', '\ufeff' + alt.replace(/\n/g, '\r\n')]);
+  assert.ok(p.liste[0].gleich && !p.bereit, 'nur Windows-Zeilenenden sind keine Änderung');
+  p = await plan(['ort.js', alt + '\n// neu\n'], ['neu.png', bild]);
+  assert.ok(p.bereit); assert.strictEqual(p.art, 'klein'); assert.strictEqual(p.liste[0].plus, 2); assert.strictEqual(p.liste[0].minus, 0); assert.ok(!('text' in p.liste[0]) && !('blob' in p.liste[1]));
+  assert.strictEqual((await plan(['config.js', lies('desktop/config.js') + '\n// x\n'])).art, 'gross');
+  assert.ok((await plan(['ort.js', alt.split('\n').slice(0, 5).join('\n')])).liste[0].fehler || (await plan(['ort.js', '// leer\n'])).liste[0].viel, 'alte oder abgeschnittene Fassung fällt auf');
+  for (const [name, t, re] of [['TransOil-Setup.exe', 'MZ', /Fertige Programme/], ['ort.js', 'const = 1;', /Tippfehler/], ['publish.js', 'x()', /steuert den Bau/], ['notiz.xyz', 'x', /Dateiart/], ['ort.js', Buffer.from([0xfc, 0x31]), /UTF-8/]]) { const r = await plan([name, t]); assert.match(r.liste[0].fehler, re); assert.ok(!r.bereit); }
+
+  const r = await H.hochladen(q, [{ name: 'ort.js', daten: b64(alt + '\n// neu\n') }, { name: 'neu.png', daten: bild.toString('base64') }], { titel: 'Ortssuche mit Bild' });
+  assert.match(r.zweig, /^dev\/ortssuche-mit-bild-/);
+  assert.strictEqual(g.dateiVon(r.sha, 'ort.js'), alt + '\n// neu\n');
+  assert.ok(Buffer.from(g.dateiVon(r.sha, 'bilder/neu.png')).equals(bild), 'Bild kommt unverändert an');
+  await assert.rejects(H.hochladen(q, [{ name: 'ort.js', daten: b64(alt) }], { titel: 'Ohne Änderung' }), /nichts geändert/);
+  ende();
+});

@@ -82,6 +82,15 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   const pr2 = await bis(() => g.pulls[1]);
   pruefe('Kleine Änderung wird als Pull Request übertragen', pr2 && pr2.title === 'Kommentar zur Probe' && Object.entries(g.commits.get(pr2.sha).baum).filter(([k, v]) => g.commits.get(g.commits.get(pr2.sha).parents[0].sha).baum[k] !== v).length === 1, pr2 && JSON.stringify([pr2.title, pr2.body]));
 
+  // Eigene Dateien hochladen
+  await w.click('[data-tafel=updates]'); await w.click('text=Eigene Dateien hochladen');
+  await w.setInputFiles('input[type=file]', [{ name: 'ort.js', mimeType: 'text/javascript', buffer: Buffer.from(g.dateiVon(g.refs.main, 'ort.js') + '\n// hochgeladen\n') }, { name: 'foto-neu.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71, 0, 255]) }, { name: 'Setup.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') }]);
+  pruefe('Hochladen zeigt, was sich ändert, und lehnt Programme ab', await bis(async () => (await w.locator('.datei').count()) === 3 && (await w.locator('.datei.schlecht').count()) === 1 && !(await w.locator('form.block').count())));
+  await w.click('.datei.schlecht >> text=Weg'); await w.waitForSelector('form.block'); await w.waitForTimeout(400); await bild('3-hochladen');
+  await w.fill('form.block input[type=text]', 'Neues Foto zur Probe'); await w.click('form.block button[type=submit]');
+  const pr3 = await bis(() => g.pulls[2]);
+  pruefe('Hochgeladene Dateien gehen in die Windows-Prüfung', pr3 && pr3.title === 'Neues Foto zur Probe' && g.dateiVon(pr3.sha, 'ort.js').endsWith('// hochgeladen\n') && Buffer.from(g.dateiVon(pr3.sha, 'bilder/foto-neu.png')).length === 6);
+
   // PCs, Pause, Pflicht
   const id = '11111111-2222-3333-4444-555555555555', keys = require('../gemeinsam/keys');
   pruefe('Schlüsselmodul da', !!keys);

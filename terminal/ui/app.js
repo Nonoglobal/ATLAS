@@ -171,7 +171,7 @@ addEventListener('resize', platzMachen); platzMachen();
 function tafelAuf(schmal) { T.classList.toggle('schmal', schmal); T.classList.add('an'); T.setAttribute('aria-hidden', 'false'); platzMachen(); }
 function zu(sofort) { T.classList.remove('an'); T.setAttribute('aria-hidden', 'true'); const war = offen; offen = null; auf = null; mm.wahl = null; navZeigen(); platzMachen(); if (war || !sofort) mm.alles(); setTimeout(() => { if (!T.classList.contains('an')) { raeumen(); I.replaceChildren(); } }, sofort === true ? 0 : 650); }
 T.querySelector('.zu-knopf').addEventListener('click', () => zu());
-const navZeigen = () => document.querySelectorAll('#kopf nav button').forEach((b) => b.classList.toggle('an', b.dataset.tafel === auf));
+const navZeigen = () => document.querySelectorAll('#kopf nav button').forEach((b) => b.classList.toggle('an', b.dataset.tafel === (auf === 'hochladen' ? 'updates' : auf)));
 document.querySelectorAll('#kopf nav button').forEach((b) => b.addEventListener('click', () => auf === b.dataset.tafel ? zu() : tafel(b.dataset.tafel)));
 T.querySelector('.zieher').addEventListener('pointerdown', (e) => {
   e.preventDefault(); const z = e.target; z.setPointerCapture(e.pointerId); T.style.transition = 'none';
@@ -308,6 +308,7 @@ function befehleSetzen(b) { befehle = b; document.body.classList.toggle('pausier
 async function tafel(name) {
   raeumen(); ++lauf; offen = null; mm.wahl = null; auf = name; navZeigen(); T.classList.toggle('breit', name === 'updates'); tafelAuf(true); mm.alles();
   const blatt = h('div', { class: 'blatt' }), kopf = (t, u) => h('div', { class: 'kopf', style: 'padding-bottom:8px' }, h('h1', {}, t), h('p', {}, u));
+  if (name === 'hochladen') { I.replaceChildren(kopf('Dateien hochladen', 'Geänderte Dateien von TransOil hier hineinziehen. Sie werden geprüft und warten dann bei „Updates“, bis du sie veröffentlichst.'), blatt); return hochladenBlatt(); }
   if (name === 'updates') { I.replaceChildren(kopf('Updates', 'Fertige Updates warten hier, bis du sie veröffentlichst.'), blatt); return updatesBlatt(); }
   if (name === 'verbindung') { I.replaceChildren(kopf('Verbindung', 'Einmal einrichten, dann bleibt alles auf diesem PC gespeichert.'), blatt); return verbindung(blatt); }
   I.replaceChildren(name === 'pcs' ? kopf('PCs', 'Hier stehen alle PCs, auf denen TransOil läuft.') : kopf('Pause', 'Hält TransOil auf allen PCs an, zum Beispiel für ein großes Update.'), blatt);
@@ -318,6 +319,63 @@ async function tafel(name) {
   befehleSetzen(r.befehle);
   if (name === 'pcs') pcsBlatt(blatt, r); else pauseBlatt(blatt, r);
 }
+
+// ---------- Eigene Dateien hochladen ----------
+let hoch = { dateien: [], plan: null, titel: '', zeigen: false, nr: 0 };
+const alsBase64 = (f) => new Promise((ok, nein) => { const l = new FileReader(); l.onload = () => ok(String(l.result).replace(/^[^,]*,/, '')); l.onerror = () => nein(l.error); l.readAsDataURL(f); });
+/** Gezogene Ordner auspacken, der Pfad hilft beim Zuordnen */
+async function ausZug(dt) {
+  const out = [], eintraege = [...dt.items].map((x) => x.webkitGetAsEntry && x.webkitGetAsEntry()).filter(Boolean);
+  const gehe = async (e, weg) => {
+    if (out.length > 60) return;
+    if (e.isFile) return void out.push({ name: weg + e.name, datei: await new Promise((ok, nein) => e.file(ok, nein)) });
+    if (/^(node_modules|\.git|dist)$/.test(e.name)) return;
+    const l = e.createReader();
+    for (;;) { const t = await new Promise((ok, nein) => l.readEntries(ok, nein)); if (!t.length) break; for (const x of t) await gehe(x, weg + e.name + '/'); }
+  };
+  for (const e of eintraege) await gehe(e, '');
+  return out;
+}
+async function hochNehmen(l) {
+  if (!l.length) return;
+  const nr = ++hoch.nr, gross = l.find((x) => x.datei.size > 15 * 1048576);
+  if (gross) return melden(gross.name + ' ist größer als 15 MB und gehört nicht zu TransOil.', true);
+  if (auf !== 'hochladen') tafel('hochladen');
+  hoch.laedt = true; hochladenBlatt();
+  try {
+    const neu = await Promise.all(l.map(async (x) => ({ name: x.name, daten: await alsBase64(x.datei) })));
+    const namen = new Set(neu.map((x) => x.name)), dateien = [...hoch.dateien.filter((x) => !namen.has(x.name)), ...neu], r = await ruf(() => dev.hochladenAnsehen(dateien));
+    if (nr !== hoch.nr) return;
+    if (r) { hoch.dateien = dateien; hoch.plan = r; }
+  } catch (e) { melden('Die Datei lässt sich nicht lesen.', true); } finally { if (nr === hoch.nr) { hoch.laedt = false; hochladenBlatt(); } }
+}
+async function hochWeg(name) {
+  hoch.dateien = hoch.dateien.filter((x) => x.name !== name); hoch.plan = hoch.dateien.length ? await ruf(() => dev.hochladenAnsehen(hoch.dateien)) : null; hochladenBlatt();
+}
+function hochladenBlatt() {
+  const blatt = auf === 'hochladen' && I.querySelector('.blatt'); if (!blatt) return;
+  const wahl = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => hochNehmen([...wahl.files].map((datei) => ({ name: datei.name, datei }))) }), p = hoch.plan;
+  const lage = (e) => e.fehler ? e.fehler : e.gleich ? 'Unverändert, wird ausgelassen' : (e.neu ? 'Neue Datei' : e.pfad) + (e.plus !== undefined ? (e.neu ? ', ' + anzahl(e.plus, 'Zeile', 'Zeilen') : ', ' + e.plus + ' Zeilen dazu, ' + e.minus + ' weg') : ', ' + e.kb + ' KB');
+  const titel = h('input', { class: 'feld', type: 'text', placeholder: 'Was ist neu? Zum Beispiel: Neues Foto auf der Startseite', maxLength: 120, value: hoch.titel, oninput: () => { hoch.titel = titel.value; } });
+  const zeigenAn = h('input', { type: 'checkbox', checked: hoch.zeigen, onchange: () => { hoch.zeigen = zeigenAn.checked; } });
+  fuellen(blatt,
+    h('button', { class: 'ablage', type: 'button', onclick: () => wahl.click() }, h('b', {}, hoch.laedt ? 'Wird angesehen …' : 'Dateien hierher ziehen'), h('span', { class: 'hinweis' }, 'oder klicken und auswählen')), wahl,
+    p && p.liste.map((e) => h('div', { class: 'version datei' + (e.fehler ? ' schlecht' : e.gleich ? ' gleich' : '') }, h('span', { class: 'art' + (e.fehler || e.gleich ? '' : ' klein') }, e.fehler ? 'Fehler' : e.gleich ? 'gleich' : e.neu ? 'neu' : 'anders'),
+      h('div', {}, h('b', {}, e.name.split('/').pop()), h('small', {}, lage(e)), e.mehrere && h('small', { class: 'warn' }, 'Gibt es mehrfach (' + e.mehrere.join(', ') + '). Ziehe den ganzen Ordner hinein, wenn eine andere gemeint ist.'), e.viel && h('small', { class: 'warn' }, 'Hier fällt viel weg. Ist das vielleicht eine ältere Fassung?')),
+      h('button', { class: 'knopf leise klein', type: 'button', onclick: () => hochWeg(e.name) }, 'Weg'))),
+    p && p.bereit && h('form', { class: 'block', style: 'margin-top:14px', onsubmit: async (ev) => {
+      ev.preventDefault(); const los = ev.currentTarget.querySelector('[type=submit]');
+      const x = await ruf(() => dev.hochladen(hoch.dateien, { titel: titel.value, zeigen: zeigenAn.checked }), los); if (!x) return;
+      hoch = { dateien: [], plan: null, titel: '', zeigen: false, nr: hoch.nr }; hochladenBlatt(); vorgaengeLaden(); melden('Hochgeladen. Die Änderung wird jetzt unter Windows geprüft.');
+    } }, h('p', { class: 'hinweis' }, p.art === 'klein' ? 'Das kann ein kleines Update ohne Neustart werden.' : 'Das ändert auch das Windows-Programm und wird ein normales Update mit Installation.'),
+      titel, h('div', { class: 'reihe' }, h('button', { class: 'knopf', type: 'submit' }, 'Hochladen'), h('label', { class: 'schalter' }, zeigenAn, 'In „Was ist neu“ anzeigen'))));
+}
+let zugTiefe = 0;
+const hatDateien = (e) => S && !document.body.classList.contains('zu') && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+addEventListener('dragenter', (e) => { if (hatDateien(e)) { zugTiefe++; document.body.classList.add('zieht'); } });
+addEventListener('dragleave', (e) => { if (hatDateien(e) && --zugTiefe <= 0) { zugTiefe = 0; document.body.classList.remove('zieht'); } });
+addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = hatDateien(e) ? 'copy' : 'none'; });
+addEventListener('drop', async (e) => { e.preventDefault(); zugTiefe = 0; document.body.classList.remove('zieht'); if (hatDateien(e)) hochNehmen(await ausZug(e.dataTransfer)); });
 
 /** Warteliste: was ist fertig, was davon geht klein (ohne Neustart), was ist draußen. */
 function updatesBlatt() {
@@ -345,6 +403,7 @@ function updatesBlatt() {
         h('div', {}, h('b', {}, 'Normales Update'), h('p', { class: 'hinweis' }, 'Mit Installation und Neustart. Jeder bekommt den Hinweis oben im Programm, ' + mb(spitze.groesse) + '.'), h('button', { class: 'knopf' + (spitze.klein ? ' leise' : ''), type: 'button', onclick: (e) => senden(spitze, 'normal', e.currentTarget, 'Veröffentlicht. Alle PCs bekommen den Hinweis.') }, wort(spitze, 'normal', 'Normal veröffentlichen'))))) : !S.baut && h('p', { class: 'leer' }, 'Alles Fertige ist veröffentlicht.'),
     neu.length > 0 && h('h3', { class: 'zwischen' }, 'Das ist drin'),
     neu.map((v) => h('button', { class: 'version', type: 'button', onclick: () => zeigen(v) }, h('span', { class: 'art' + (v.klein ? ' klein' : '') }, v.klein ? 'klein' : 'groß'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, namen(v))), h('small', {}, v.version))),
+    h('button', { class: 'ablage klein', type: 'button', onclick: () => tafel('hochladen') }, h('b', {}, 'Eigene Dateien hochladen'), h('span', { class: 'hinweis' }, 'auswählen oder einfach ins Fenster ziehen')),
     raus.length > 0 && h('h3', { class: 'zwischen' }, 'Schon veröffentlicht'),
     raus.slice(0, 6).map((v, i) => h('div', { class: 'version' }, h('span', { class: 'art' + (v.seiten === 'sig' ? ' klein' : '') }, v.seiten === 'sig' ? 'klein' : 'normal'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, v.version + (v.am ? ', gebaut ' + wann(v.am) : ''))),
       i === 0 && raus.length > 1 && h('button', { class: 'knopf leise klein', type: 'button', title: v.seiten === 'sig' ? 'Alle PCs kehren zur Fassung davor zurück' : 'Wer es noch nicht installiert hat, bekommt es nicht mehr angeboten', onclick: (e) => senden(v, 'zurueck', e.currentTarget, v.seiten === 'sig' ? 'Zurückgenommen. Die PCs kehren in etwa einer Minute zurück.' : 'Zurückgenommen. Wer es schon installiert hat, behält es bis zum nächsten Update.') }, wort(v, 'zurueck', 'Zurücknehmen')))));

@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { Quelle } = require('./lib/quelle');
 const { Steuern, rueckstand } = require('./lib/steuern');
 const U = require('./lib/uebertragen');
+const Hoch = require('./lib/hochladen');
 const S = require('./gemeinsam/steuerung');
 const F = require('./gemeinsam/freigabe');
 const { scrypt } = require('./gemeinsam/vault');
@@ -140,6 +141,8 @@ function start() {
     laden();
     return { vorgang: r };
   });
+  handle('hochladenAnsehen', async (dateien) => Hoch.fuerAnzeige(await Hoch.ansehen(quelle, dateien)));
+  handle('hochladen', async (dateien, opt) => { brauchtToken(); const r = await Hoch.hochladen(quelle, dateien, opt || {}); laden(); return { vorgang: r }; });
   handle('vorgaenge', async () => {
     const offenePrs = (stand ? stand.arbeiten : []).filter((a) => /^dev\//.test(a.branch));
     return { liste: await Promise.all(offenePrs.map(async (a) => ({ pr: a.pr, titel: a.titel, link: a.link, blasen: [...a.neu, ...a.geaendert], ...(await quelle.pruefung(a.sha).then((p) => ({ pruefung: p.stand, pruefLink: p.link }))) }))) };
