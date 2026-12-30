@@ -98,6 +98,54 @@
     if (note) setMsg(m, note, true);
   }
 
+  // ---------- Pause und „erst updaten, dann arbeiten“ (gesteuert vom TransOil Terminal Dev) ----------
+  let gesperrt = '';
+  function sperreView(s) {
+    const kenn = JSON.stringify(s);
+    if (kenn === gesperrt) return;
+    gesperrt = kenn;
+    if (s.art === 'pflicht') return pflichtView(s);
+    const bis = new Date(s.bis), heute = bis.toDateString() === new Date().toDateString();
+    render(
+      h('div', { class: 'ruhe', 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('i', {}), h('b', {})),
+      h('div', { class: 'mitte' },
+        h('h1', {}, 'TransOil macht kurz Pause'),
+        h('p', {}, s.text || 'Das Programm wird gerade aktualisiert.'),
+        h('p', { class: 'small' }, 'Voraussichtlich bis ' + (heute ? '' : bis.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' }) + ', ') + bis.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + ' Uhr. Es geht von selbst weiter.'),
+        st.paused ? h('p', { class: 'small' }, 'Alles, was offen war, ist noch da.') : null),
+    );
+  }
+
+  function pflichtView(s) {
+    const m = msgEl();
+    const bar = h('div', { class: 'bar' }, h('span', {}));
+    const prog = h('div', { class: 'prog hidden' }, bar, h('div', { class: 'small pct' }, ''));
+    const go = h('button', { class: 'btn', type: 'button' }, 'Jetzt aktualisieren');
+    go.addEventListener('click', async () => {
+      go.disabled = true; go.textContent = 'Wird heruntergeladen …';
+      prog.classList.remove('hidden');
+      setMsg(m, '');
+      const r = await api.updateInstall();
+      if (!r.ok) { go.disabled = false; go.textContent = 'Nochmal versuchen'; prog.classList.add('hidden'); return setMsg(m, r.error); }
+      go.textContent = 'Wird installiert …';
+      setMsg(m, 'TransOil schließt sich jetzt, installiert Version ' + r.version + ' und startet von selbst neu.', true);
+    });
+    api.onUpdateProgress((pct) => { bar.firstChild.style.width = pct + '%'; prog.querySelector('.pct').textContent = pct + ' %'; });
+    render(
+      h('h1', {}, 'Zuerst kurz aktualisieren'),
+      h('p', {}, 'Auf diesem PC fehlen wichtige Updates. Es ist nur ein Schritt: Die neueste Version bringt alle auf einmal mit.'),
+      h('div', { class: 'upd' }, h('b', {}, 'Version ' + s.version), ' statt ' + st.version + (s.size ? ' · ' + Math.round(s.size / 1048576) + ' MB' : '')),
+      h('p', { class: 'small' }, 'Deine Daten und Logins bleiben erhalten. Danach startet TransOil von selbst neu.' + (st.paused ? ' Rechnungen, die in der Ablage offen sind, gehen dabei verloren.' : '')),
+      go, prog, m);
+  }
+
+  api.onSperre(async () => {
+    if (konto || sicherheit || updatePage || newsPage) return;
+    st = await api.status();
+    if (st.sperre) sperreView(st.sperre);
+    else if (gesperrt) { gesperrt = ''; if (st.legacyPending) legacyView(); else loginView(); }
+  });
+
   // ---------- Login an diesem PC freischalten ----------
   function grantView() {
     const m = msgEl();
@@ -398,7 +446,8 @@
       if (st.loggedIn) kontoView(); else api.close();
       return;
     }
-    if (st.legacyPending) legacyView();
+    if (st.sperre) sperreView(st.sperre);
+    else if (st.legacyPending) legacyView();
     else loginView();
   }
 

@@ -60,3 +60,14 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:36px;-webkit-
 
 /* Sicherheit */
 .warn{color:var(--err);font-size:13px}
+
+/* Pause (gesteuert vom Terminal Dev): ruhige Wellen um einen Tropfen */
+.mitte{text-align:center}
+.ruhe{position:relative;width:180px;height:180px;margin:6px auto 26px}
+.ruhe i{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(247,246,53,.55);opacity:0;animation:welle 4.8s cubic-bezier(.2,.6,.3,1) infinite}
+.ruhe i:nth-child(2){animation-delay:1.6s}
+.ruhe i:nth-child(3){animation-delay:3.2s}
+.ruhe b{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;background:var(--y);border-radius:50% 50% 50% 0;transform:rotate(135deg);animation:tropfen 4.8s ease-in-out infinite}
+@keyframes welle{0%{transform:scale(.3);opacity:0}18%{opacity:1}100%{transform:scale(1);opacity:0}}
+@keyframes tropfen{0%,100%{transform:rotate(135deg) scale(1)}50%{transform:rotate(135deg) scale(.88)}}
+@media (prefers-reduced-motion:reduce){.ruhe i{animation:none;opacity:.35}.ruhe i:nth-child(2){transform:scale(.75)}.ruhe i:nth-child(3){transform:scale(.5)}.ruhe b{animation:none}}

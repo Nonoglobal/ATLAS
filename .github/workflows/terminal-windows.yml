@@ -1,0 +1,88 @@
+name: Terminal Dev bauen
+
+# Das TransOil Terminal Dev ist ein eigenes Programm nur für den Entwickler-PC. Darin stecken keine Zugänge.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'terminal/**'
+      - '.github/workflows/terminal-windows.yml'
+  pull_request:
+    paths:
+      - 'terminal/**'
+      - 'desktop/lib/steuerung.js'
+      - 'desktop/lib/updater.js'
+      - '.github/workflows/terminal-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: terminal
+    steps:
+      # Ganzer Verlauf: die Tests spielen damit ein GitHub nach
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: terminal/package-lock.json
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Programm unter Windows testen
+        run: npm run e2e
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/terminal-bilder
+
+      - name: Testbilder ablegen
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: terminal-bilder
+          path: ${{ runner.temp }}/terminal-bilder
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Versionsnummer setzen
+        shell: bash
+        run: npm pkg set version="1.0.${{ github.run_number }}"
+
+      - name: Setup bauen
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Fertiges Programm starten
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/win-unpacked/TransOil Terminal Dev.exe" -PassThru
+          $titel = ''
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            $titel = (Get-Process "TransOil Terminal Dev" -ErrorAction SilentlyContinue | ForEach-Object MainWindowTitle | Where-Object { $_ }) -join ' | '
+            if ($titel -like '*Terminal Dev*') { break }
+          }
+          Write-Host "Fenster: $titel, beendet: $($p.HasExited)"
+          Get-Process "TransOil Terminal Dev" -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($titel -notlike '*Terminal Dev*') { throw 'Das fertige Programm öffnet kein Fenster.' }
+
+      - name: Setup ablegen
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: TransOil-Terminal-Dev-Setup
+          path: terminal/dist/TransOil-Terminal-Dev-Setup-*.exe
+          retention-days: 30

@@ -1,0 +1,208 @@
+'use strict';
+// TransOil Terminal Dev – Hauptprozess. Eigenes Programm nur für den Entwickler-PC.
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, safeStorage, clipboard, powerMonitor, screen } = require('electron');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { Quelle } = require('./lib/quelle');
+const { Steuern, rueckstand } = require('./lib/steuern');
+const U = require('./lib/uebertragen');
+const S = require('./gemeinsam/steuerung');
+const { scrypt } = require('./gemeinsam/vault');
+
+const DEV = !app.isPackaged;
+const HAUPT = { owner: 'Nonoglobal', repo: 'ATLAS', branch: 'main', speicher: 'TransOil-Speicher' };
+const ORIGIN = 'app://terminal';
+const FERTIG = path.join(__dirname, 'fertig');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
+// Bildschirmsperre beim Öffnen. Was wirklich etwas auslöst (GitHub-Zugang, Schlüssel), schützt Windows (DPAPI) auf diesem PC.
+const SPERRE = { salt: 'transoil-terminal-dev', hash: 'MhjPpF8PtMYoumOvJcSMeka1bsPhsAtlOH551P5Y68k=' };
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+app.setAppUserModelId('at.transoil.terminaldev');
+app.commandLine.appendSwitch('lang', 'de-AT');
+if (DEV && process.env.TERMINAL_USER_DATA) app.setPath('userData', process.env.TERMINAL_USER_DATA);
+if (!app.requestSingleInstanceLock()) app.quit(); else start();
+
+function start() {
+  const DIR = path.join(app.getPath('userData'), 'terminal');
+  fs.mkdirSync(DIR, { recursive: true });
+  const datei = (n) => path.join(DIR, n);
+  const lesen = (n, ersatz) => { try { return JSON.parse(fs.readFileSync(datei(n), 'utf8')); } catch (e) { return ersatz; } };
+  const schreiben = (n, o) => { const f = datei(n); fs.writeFileSync(f + '.neu', JSON.stringify(o)); fs.renameSync(f + '.neu', f); };
+
+  // ---------- Geheimes (GitHub-Zugang, Schlüssel): nur verschlüsselt mit dem Windows-Konto ----------
+  let geheim = null;
+  const tresor = () => {
+    if (geheim) return geheim;
+    try { geheim = JSON.parse(safeStorage.decryptString(fs.readFileSync(datei('geheim.enc')))); } catch (e) { geheim = {}; }
+    return geheim;
+  };
+  function tresorSetzen(aenderung) {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Der Windows-Datenschutz ist nicht verfügbar. Es wurde nichts gespeichert.');
+    const neu = { ...tresor(), ...aenderung };
+    fs.writeFileSync(datei('geheim.enc.neu'), safeStorage.encryptString(JSON.stringify(neu)));
+    fs.renameSync(datei('geheim.enc.neu'), datei('geheim.enc'));
+    geheim = neu;
+  }
+
+  let win = null, offen = false, falsch = 0;
+  const karte = JSON.parse(fs.readFileSync(path.join(__dirname, 'fertig', 'karte.json'), 'utf8'));
+  const quelle = new Quelle({ ...HAUPT, dir: datei('speicher'), token: () => tresor().token || '',
+    ...(DEV && process.env.TERMINAL_API ? { apiBase: process.env.TERMINAL_API, rawBase: process.env.TERMINAL_API + '/raw' } : {}),
+    fetch: (url, o) => session.defaultSession.fetch(url, { ...o, cache: 'no-store', credentials: 'omit' }) });
+  const steuern = new Steuern({ quelle, speicher: HAUPT.speicher, geheim: () => tresor().schluessel || null });
+  const senden = (k, ...a) => { if (win && !win.isDestroyed() && offen) win.webContents.send(k, ...a); };
+
+  // ---------- Stand laden und von selbst aktuell halten ----------
+  let stand = null, laeuft = null, fehler = '', timer = null;
+  function laden() {
+    if (laeuft) return laeuft;
+    laeuft = (async () => {
+      try {
+        const neu = await quelle.laden(karte, (t) => senden('laden', t));
+        fehler = '';
+        stand = neu;
+        senden('stand', fuerFenster());
+      } catch (e) { fehler = e.message; senden('stand', fuerFenster()); } finally { laeuft = null; planen(); }
+      return stand;
+    })();
+    return laeuft;
+  }
+  function planen() {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (offen && win && !win.isDestroyed() && !win.isMinimized()) laden(); else planen(); }, (DEV && Number(process.env.TERMINAL_TAKT)) || (tresor().token ? 45e3 : 10 * 60e3));
+  }
+
+  const verbunden = () => ({ token: !!tresor().token, schluessel: !!tresor().schluessel, wer: tresor().wer || '',
+    aktiv: !!(tresor().schluessel && stand && stand.steuerung && stand.steuerung.sign === S.oeffentlich(tresor().schluessel).sign) });
+  function fuerFenster() {
+    const basis = { fehler, verbunden: verbunden(), pc: os.hostname(), version: app.getVersion() };
+    if (!stand) return { ...basis, leer: true };
+    // Der Code selbst kommt erst beim Öffnen einer Blase
+    return { ...basis, ...stand, blasen: stand.blasen.map(({ stellen, ...b }) => ({ ...b, zeilen: stellen.reduce((s, x) => s + x.ende - x.start, 0), dateien: [...new Set(stellen.map((x) => x.datei))] })) };
+  }
+
+  // ---------- Aufrufe aus dem Fenster ----------
+  function handle(name, fn, vorher = false) {
+    ipcMain.handle('t:' + name, async (e, ...a) => {
+      if (!e.senderFrame || !e.senderFrame.url.startsWith(ORIGIN + '/') || (!offen && !vorher)) return { ok: false, error: 'Gesperrt.' };
+      try { return { ok: true, ...(await fn(...a)) }; } catch (err) { return { ok: false, error: (err && err.message) || String(err), code: err && err.code }; }
+    });
+  }
+  handle('oeffnen', async (pw) => {
+    if (falsch >= 3) await new Promise((r) => setTimeout(r, Math.min(20000, 1000 * 2 ** (falsch - 3))));
+    const h = await scrypt(String(pw || ''), Buffer.from(SPERRE.salt), { N: 1 << 15, r: 8, p: 1 });
+    if (!crypto.timingSafeEqual(h, Buffer.from((DEV && process.env.TERMINAL_HASH) || SPERRE.hash, 'base64'))) { falsch++; throw new Error('Falsches Passwort.'); }
+    falsch = 0; offen = true;
+    laden();
+    return {};
+  }, true);
+  handle('sperren', async () => { offen = false; return {}; });
+  handle('stand', async () => ({ stand: fuerFenster() }));
+  handle('laden', async () => { await laden(); if (fehler) throw new Error(fehler); return {}; });
+  handle('code', async (id) => {
+    if (!stand) throw new Error('Noch nicht geladen.');
+    const b = stand.blasen.find((x) => x.id === id);
+    if (!b) throw new Error('Diese Blase gibt es nicht mehr.');
+    return { stellen: b.stellen.map((s) => ({ ...s, nurLesen: U.nurLesen(s.datei) })), fehler: b.fehler };
+  });
+  handle('unterschied', async (id, vor, nach) => ({ teile: await quelle.unterschied(String(id), String(vor), String(nach), karte) }));
+
+  // Eigene Notizen und angefangene Änderungen bleiben auf diesem PC
+  const LADE = { notizen: {}, entwuerfe: {}, ansicht: {} };
+  handle('merken', async (was, wert) => { if (!Object.hasOwn(LADE, was)) throw new Error('Unbekannt.'); schreiben(was + '.json', wert); return {}; });
+  handle('gemerkt', async (was) => { if (!Object.hasOwn(LADE, was)) throw new Error('Unbekannt.'); return { wert: lesen(was + '.json', LADE[was]) }; });
+  handle('kopieren', async (t) => { clipboard.writeText(String(t)); return {}; });
+  handle('link', async (u) => { if (!/^https:\/\/github\.com\//.test(String(u))) throw new Error('Nicht erlaubt.'); await shell.openExternal(String(u)); return {}; });
+
+  // ---------- Code übertragen ----------
+  const brauchtToken = () => { if (!tresor().token) throw Object.assign(new Error('Dafür bitte einmal unter „Verbindung“ mit GitHub verbinden.'), { code: 'verbinden' }); };
+  handle('pruefen', async (aend) => { await U.vorbereiten(quelle, aend); return {}; });
+  handle('uebertragen', async (aend, opt) => {
+    brauchtToken();
+    const r = await U.uebertragen(quelle, aend, opt || {});
+    laden();
+    return { vorgang: r };
+  });
+  handle('vorgaenge', async () => {
+    const offenePrs = (stand ? stand.arbeiten : []).filter((a) => /^dev\//.test(a.branch));
+    return { liste: await Promise.all(offenePrs.map(async (a) => ({ pr: a.pr, titel: a.titel, link: a.link, blasen: [...a.neu, ...a.geaendert], ...(await quelle.pruefung(a.sha).then((p) => ({ pruefung: p.stand, pruefLink: p.link }))) }))) };
+  });
+  handle('freigeben', async (nr) => { brauchtToken(); const r = await U.freigeben(quelle, Number(nr)); laden(); return r; });
+  handle('verwerfen', async (nr) => { brauchtToken(); const r = await U.verwerfen(quelle, Number(nr)); laden(); return r; });
+
+  // ---------- Verbindung ----------
+  handle('verbinden', async (token) => {
+    token = String(token || '').trim();
+    if (!/^(github_pat_|ghp_|test)[A-Za-z0-9_]{4,}$/.test(token)) throw new Error('Das sieht nicht wie ein GitHub-Zugang aus. Er beginnt mit „github_pat_“.');
+    const probe = new Quelle({ ...HAUPT, dir: datei('speicher'), apiBase: quelle.apiBase, rawBase: quelle.rawBase, fetch: quelle.fetch, token: () => token });
+    for (const repo of [HAUPT.repo, HAUPT.speicher]) {
+      let r;
+      try { r = await probe.api('', { repo }); } catch (e) { if (e.code === 'fehlt') throw new Error('Der Zugang gilt nicht für ' + repo + '. Bitte beim Anlegen beide Repos auswählen.'); throw e; }
+      if (!r.permissions || !r.permissions.push) throw new Error('Für ' + repo + ' fehlt das Recht „Contents: Read and write“.');
+    }
+    tresorSetzen({ token, wer: HAUPT.owner });
+    laden();
+    return { verbunden: verbunden() };
+  });
+  handle('trennen', async () => { tresorSetzen({ token: '', wer: '' }); return { verbunden: verbunden() }; });
+  // Schlüssel entsteht auf diesem PC und verlässt ihn nie. Ins Hauptprogramm kommt nur der öffentliche Teil.
+  handle('schluessel', async () => {
+    brauchtToken();
+    if (!tresor().schluessel) tresorSetzen({ schluessel: S.neueSchluessel().geheim });
+    const pub = JSON.stringify(S.oeffentlich(tresor().schluessel), null, 2) + '\n';
+    const kopf = (await quelle.api('/git/ref/heads/main')).object.sha, baum = await quelle.baum(kopf), blob = baum['desktop/steuerung.json'];
+    if (!blob) throw new Error('Das Hauptprogramm kennt die Steuerung noch nicht. Bitte erst das Update mit der Steuerung freigeben.');
+    const alt = await quelle.datei(kopf, 'desktop/steuerung.json', blob);
+    if (alt === pub) return { schonDa: true };
+    const r = await U.uebertragen(quelle, [{ datei: 'desktop/steuerung.json', alt, neu: pub }], { titel: 'Schlüssel des Terminal Dev hinterlegen', text: 'Öffentlicher Schlüssel des TransOil Terminal Dev. Damit nehmen die PCs Pause und Update-Pflicht nur von diesem Entwickler-PC an.' });
+    laden();
+    return { vorgang: r };
+  });
+
+  // ---------- PCs, Pause, Update-Pflicht ----------
+  handle('pcs', async () => {
+    brauchtToken();
+    const [{ befehle }, liste] = await Promise.all([steuern.lesen(), steuern.pcs()]);
+    return { befehle, liste: liste.map((p) => ({ ...p, fehlt: stand ? rueckstand(p.version, stand.versionen) : 0, dieser: p.name === os.hostname() })) };
+  });
+  handle('pause', async (o) => { brauchtToken(); return { befehle: await steuern.pause(o || {}) }; });
+  handle('pauseEnde', async (o) => { brauchtToken(); return { befehle: await steuern.pauseEnde({ version: o && o.alleUpdaten && stand ? stand.version : '' }) }; });
+  handle('pflicht', async (id, an) => {
+    brauchtToken();
+    if (an && !(stand && stand.version)) throw new Error('Die neueste Version ist gerade nicht bekannt. Bitte gleich nochmal versuchen.');
+    return { befehle: await steuern.pflicht(String(id), an ? stand.version : '') };
+  });
+
+  // ---------- Fenster ----------
+  function fenster() {
+    const alt = lesen('fenster.json', null), flaeche = alt && screen.getDisplayMatching(alt).workArea;
+    const passt = flaeche && alt.x < flaeche.x + flaeche.width - 100 && alt.y >= flaeche.y - 10 && alt.y < flaeche.y + flaeche.height - 60 && alt.x + alt.width > flaeche.x + 100;
+    win = new BrowserWindow({ width: 1440, height: 900, ...(passt ? { x: alt.x, y: alt.y, width: alt.width, height: alt.height } : {}), minWidth: 980, minHeight: 620, show: false, title: 'TransOil Terminal Dev', backgroundColor: '#08080a',
+      icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#9DA2B3', height: 44 },
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: DEV } });
+    win.once('ready-to-show', () => { if (alt && alt.max) win.maximize(); win.show(); });
+    win.on('close', () => { try { schreiben('fenster.json', { ...win.getNormalBounds(), max: win.isMaximized() }); } catch (e) { /* egal */ } });
+    win.webContents.on('will-navigate', (e) => e.preventDefault());
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.loadURL(ORIGIN + '/index.html');
+  }
+  const sperren = () => { if (!offen) return; if (win && !win.isDestroyed()) win.webContents.send('gesperrt'); offen = false; };
+
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(() => {
+    if (process.platform === 'linux' && DEV && !safeStorage.isEncryptionAvailable() && safeStorage.setUsePlainTextEncryption) safeStorage.setUsePlainTextEncryption(true);
+    protocol.handle('app', async (req) => {
+      const u = new URL(req.url), f = path.normalize(path.join(FERTIG, decodeURIComponent(u.pathname)));
+      if (u.host !== 'terminal' || !f.startsWith(FERTIG + path.sep) || !MIME[path.extname(f)]) return new Response('', { status: 404 });
+      try { return new Response(await fs.promises.readFile(f), { headers: { 'content-type': MIME[path.extname(f)] } }); } catch (e) { return new Response('', { status: 404 }); }
+    });
+    session.defaultSession.setPermissionRequestHandler((wc, p, cb) => cb(false));
+    Menu.setApplicationMenu(null);
+    powerMonitor.on('lock-screen', sperren);
+    fenster();
+  });
+}

@@ -38,6 +38,7 @@ if (isNotePage) {
     news: () => call('news'),
     updateCheck: () => call('updateCheck'),
     updateInstall: () => call('updateInstall'),
+    onSperre: (cb) => { ipcRenderer.on('auth:sperre', () => cb()); },
     onUpdateProgress: (cb) => { ipcRenderer.on('update:progress', (_e, pct) => cb(Number(pct) || 0)); },
   });
 } else if (isApp) {

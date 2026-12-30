@@ -181,7 +181,7 @@
       if (typeof window.toMeldung !== 'function') return; // bleibt liegen, bis eine Seite sie zeigen kann
       var m = null;
       try { m = b.meldung.holen(); } catch (e) {}
-      if (m) window.toMeldung(m.titel, { art: m.ok ? 'ok' : 'fehler', unter: m.text, dauer: 7000, knopf: { text: 'Ordner öffnen', klick: function () { if (b.ui) b.ui.action('thg-backup'); } } });
+      if (m) window.toMeldung(m.titel, m.pause ? { art: 'info', unter: m.text, dauer: 50000 } : { art: m.ok ? 'ok' : 'fehler', unter: m.text, dauer: 7000, knopf: { text: 'Ordner öffnen', klick: function () { if (b.ui) b.ui.action('thg-backup'); } } });
     }
     if (b.meldung && !isAblage && !isExtra) { showMsg(); b.meldung.onNeu(showMsg); }
     var upd = function () {
