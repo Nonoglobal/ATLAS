@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/TWEbUPuI6k09AR8z4EctgOTdtdTaXDYcpHy54/XXxk='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-nui1gHfDYdqV6UO9uXYpP3fC4lbjeyDrhPkKwVePwmk='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -110,8 +110,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #000;
 .kpi div{background:var(--soft);border-radius:12px;padding:10px 12px}
 .kpi b{display:block;font-size:22px;font-weight:900;white-space:nowrap}
 .kpi small{color:var(--dg);font-size:13px}
-.rate{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--dg);flex-wrap:wrap}
-.rate input{width:80px;font:inherit;font-size:16px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;text-align:right}
+/* Prämie: Nettovergütung nach Jahr, Tippen zeigt nur dieses Jahr */
+.jahre{display:grid;gap:8px;margin-top:10px}
+.jahre button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:8px 12px;border:2px solid var(--line);border-radius:12px;min-height:44px}
+.jahre button:hover{border-color:#000}
+.jahre button.on{background:var(--y);border-color:#000}
+.jahre button:focus-visible{outline:3px solid #000;outline-offset:2px}
+.jahre b{font-weight:800}.jahre button>b:nth-child(2){font-size:18px;font-weight:900;white-space:nowrap}
+.jahre small{grid-column:1/-1;color:var(--dg);font-size:13px}.jahre .on small{color:#000}
+.bar .sep{width:2px;height:28px;background:var(--line);margin:0 4px}
 /* Karte */
 .mapcard{margin-top:14px}
 .maphead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
@@ -121,11 +128,22 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #000;
 .map svg{display:block;width:100%;height:auto}
 .map .bz{stroke:#fff;stroke-width:2;transition:fill .3s}
 .map .bzl{font-size:14px;fill:#6E7180;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px;pointer-events:none}
-.map .pt{stroke:#000;stroke-width:1.5;cursor:pointer;transition:r .2s}
-.map .pt:hover,.map .pt.act{stroke-width:3}
+.map .pt{stroke:#000;stroke-width:calc(1.5px*var(--u,1));cursor:pointer;transition:r .2s}
+.map .pt:hover,.map .pt.act{stroke-width:calc(3px*var(--u,1))}
 .tip{position:absolute;z-index:5;pointer-events:none;background:#000;color:#fff;border-radius:12px;padding:10px 12px;font-size:14px;max-width:260px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .15s}
 .tip.on{opacity:1}
 .tip b{color:var(--y);display:block}
+.map .ptl{font-size:13px;font-weight:800;fill:#000;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+/* Kunden außerhalb Kärntens: je Land eine eigene Karte, nur wenn es dort Kunden gibt */
+.laender{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+.land{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.land h3{margin:0 0 6px;font-size:15px;font-weight:800}.land h3 small{font-weight:600;color:var(--dg)}
+.land svg{max-height:420px}
+.land .fl{fill:#f4f5f8;stroke:var(--g);stroke-width:1.2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.land .ktn path{fill:#d9dbe3;stroke:none}
+.ohne{border:2px solid #000;border-left:8px solid var(--y);border-radius:12px;padding:10px 14px;margin-top:12px}
+.ohne p{margin:0 0 8px;font-weight:700}
+.ohne .chip{padding:6px 14px;font-size:14px;color:#000}.ohne .chip small{color:var(--dg);font-weight:600}
 /* Liste */
 .list{margin-top:14px}
 .search{width:100%;max-width:380px;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:8px}
@@ -182,14 +200,22 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
 #dlg .chip input{position:absolute;opacity:0}
 #dlg .chip:has(input:checked){background:var(--y);border-color:#000;color:#000}
 #dlg .chip:has(input:focus-visible){outline:3px solid #000;outline-offset:2px}
+#dlg .ort-list{position:absolute;z-index:3;left:0;right:0;bottom:54px;margin:0;padding:4px;list-style:none;background:#fff;border:1.5px solid #000;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);max-height:230px;overflow:auto;font-weight:400}
+#dlg .ort-list li{display:flex;flex-direction:column;padding:7px 10px;border-radius:8px;cursor:pointer;line-height:1.25}
+#dlg .ort-list span{font-size:12px;color:var(--dg)}
+#dlg .ort-list li.on,#dlg .ort-list li[data-i]:hover{background:var(--y)}
+#dlg .ort-list li.on span,#dlg .ort-list li[data-i]:hover span{color:#000}
+#dlg .ort-list li.ort-note{cursor:default;font-size:13px;color:var(--dg)}
+@media (min-height:760px){#dlg{overflow:visible}}
 #dlg .calc{min-height:1.45em;margin-top:6px;font-size:14px;color:var(--dg);font-weight:600}
 #dlg .err{margin-top:12px;font-weight:700;color:#b3261e}
 #dlg .del{margin-left:auto;border-color:#b3261e;color:#b3261e}
 #dlg .btn:disabled{opacity:.5;cursor:default;transform:none}
+.fehlt{background:var(--y);border-radius:6px;padding:1px 7px;font-size:12.5px;white-space:nowrap}
 .edit{all:unset;box-sizing:border-box;cursor:pointer;font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:4px 2px}
 .edit:focus-visible{outline:3px solid #000;outline-offset:2px}
 </style>
-<script src="aufbau.js" defer></script>
+<script src="effekte.js"></script><script src="aufbau.js" defer></script>
 </head>
 <body class="pre">
 <div id="load"><div class="secw"><div class="sec"><svg aria-hidden="true" width="11" height="13" viewBox="0 0 11 13"><rect x="0.75" y="5.5" width="9.5" height="7" rx="1.6" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Trans-Oil Secure</span></div><div class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</div></div><video id="vid" muted playsinline webkit-playsinline autoplay loop preload="auto" disablepictureinpicture disableremoteplayback x-webkit-airplay="deny" tabindex="-1" aria-hidden="true"></video><div class="fb"><div class="fdrop"></div><div class="lbrand"><b>TRANS-</b><span>OIL</span></div></div></div>
@@ -214,24 +240,25 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
  </div>
  <div class="card c-a fx"><h2>kWh nach Art</h2><div class="rows" id="byArt"></div></div>
  <div class="card c-b fx"><h2>kWh nach Bezirk</h2><div class="rows" id="byBz"></div></div>
- <div class="card c-d fx"><h2>Prämie <small>geschätzt</small></h2>
+ <div class="card c-d fx"><h2>Prämie netto <small>geschätzt</small></h2>
   <div class="kpi"><div><b id="eur">0 €</b><small>Auszahlung gesamt</small></div><div><b id="cnt">0</b><small>Ladestellen / Gruppen</small></div><div><b id="cars">0</b><small>E-Autos (Pauschale)</small></div><div><b id="avg">0</b><small>kWh je Ladestelle</small></div></div>
-  <div class="rate"><label for="rate">Vergütung</label><input id="rate" inputmode="decimal" value="10,8"> ct/kWh <span>(bis zu 10,8 ct brutto, Stand 2026)</span></div>
+  <div class="jahre" id="jahre"></div>
  </div>
  <div class="card c-e fx"><h2>Top Ladestellen</h2><div class="rows" id="top"></div></div>
 </section>
 
 <section class="card mapcard fx">
- <div class="maphead"><h2>Karte der Ladestellen in Kärnten</h2>
+ <div class="maphead"><h2 id="mapT">Karte der Ladestellen in Kärnten</h2>
  <div class="legend"><span><i style="background:var(--c-fz)"></i>Fahrzeug (Pauschale)</span><span><i style="background:var(--c-hb)"></i>Halböffentlich</span><span><i style="background:var(--c-oe)"></i>Öffentlich</span><span>Bezirk dunkler = mehr kWh</span></div></div>
- <div class="map" id="map"><svg id="mapsvg" role="img" aria-label="Karte Kärnten mit Ladestellen"></svg><div class="tip" id="tip"></div></div>
- <p class="muted">Punktgröße = kWh. Tippen oder darüberfahren zeigt die Details. Bezirksgrenzen: Statistik Austria / OpenStreetMap, vereinfacht.</p>
+ <div class="map" id="map"><svg id="mapsvg" role="img" aria-label="Karte Kärnten mit Ladestellen"></svg><div class="laender" id="laender" hidden></div><div class="tip" id="tip"></div></div>
+ <div class="ohne" id="ohne" hidden></div>
+ <p class="muted">Punktgröße = kWh. Tippen oder darüberfahren zeigt die Details. Bezirksgrenzen: Statistik Austria / OpenStreetMap, vereinfacht. Orte: GeoNames (CC BY 4.0). Ländergrenzen: Natural Earth.</p>
 </section>
 
 <section class="card list fx">
  <h2 id="tblT">Alle Ladestellen</h2>
  <input class="search" id="q" type="search" placeholder="Name oder Ort suchen" aria-label="Suchen">
- <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Ort</th><th>Bezirk</th><th class="n">kWh</th><th class="n">Prämie</th><th id="thVon" hidden>Eingetragen</th></tr></thead><tbody id="tbl"></tbody></table></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Ort</th><th>Bezirk</th><th>Jahr</th><th class="n">kWh</th><th class="n">Prämie netto</th><th id="thVon" hidden>Eingetragen</th></tr></thead><tbody id="tbl"></tbody></table></div>
 </section>
 
 <section class="lb fx">
@@ -261,19 +288,20 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
 <details class="card fx" style="margin-top:14px">
  <summary>Wie muss die CSV-Datei aussehen?</summary>
  <p class="muted">Eine Zeile pro Ladestelle (oder pro Gruppe von E-Autos), getrennt mit Strichpunkt. Export z. B. aus Excel mit „CSV (Trennzeichen-getrennt)“. Die Datei bleibt auf deinem Gerät und wird nicht hochgeladen oder gespeichert.</p>
-<pre>name;art;ort;lat;lon;kwh;anzahl
-Hotel Seeblick;halböffentlich;Velden;46.613;14.041;18500;
-Ladepark B83;öffentlich;Arnoldstein;46.553;13.705;64000;
-E-Autos Villach;fahrzeug;Villach;46.611;13.855;;24</pre>
- <p class="muted"><code>art</code>: fahrzeug, halböffentlich oder öffentlich. Bei <code>fahrzeug</code> ohne kWh rechnet das Portal <span class="pausch">1.500</span> kWh je Auto (<code>anzahl</code>). <code>lat</code>/<code>lon</code> sind die Koordinaten (z. B. aus Google Maps, Rechtsklick auf den Ort).</p>
+<pre>name;art;ort;lat;lon;kwh;anzahl;jahr
+Hotel Seeblick;halböffentlich;Velden;46.613;14.041;18500;;2026
+Ladepark B83;öffentlich;Arnoldstein;46.553;13.705;64000;;2027
+E-Autos Villach;fahrzeug;Villach;;;;24;2026</pre>
+ <p class="muted"><code>art</code>: fahrzeug, halböffentlich oder öffentlich. Bei <code>fahrzeug</code> ohne kWh rechnet das Portal <span class="pausch">1.500</span> kWh je Auto (<code>anzahl</code>). <code>lat</code>/<code>lon</code> sind die Koordinaten (z. B. aus Google Maps, Rechtsklick auf den Ort). Ohne Koordinaten sucht das Portal den Ort selbst. <code>jahr</code> bestimmt die Nettovergütung, ohne Angabe gilt 2026.</p>
 </details>
 
 <dialog id="dlg" aria-labelledby="dT"><form id="frm" autocomplete="off" novalidate>
  <h2 id="dT">kWh eintragen</h2><p class="muted" id="dSub">Wird online gespeichert. Alle, die in TransOil angemeldet sind, sehen den Eintrag.</p>
  <label class="f">Wer?<input id="fWer" maxlength="80" list="werL" placeholder="Name oder Firma"></label><datalist id="werL"></datalist>
+ <fieldset><legend>Für welches Jahr?</legend><div class="arts" id="fJahr"></div></fieldset>
  <label class="f">Wie viele kWh?<input id="fKwh" inputmode="decimal" maxlength="16" placeholder="z. B. 12.500"></label><p class="calc" id="fCalc"></p>
  <fieldset><legend>Art</legend><div class="arts" id="fArt"></div></fieldset>
- <label class="f">Ort <small>(freiwillig, für Karte und Bezirk)</small><input id="fOrt" maxlength="60" list="ortL" placeholder="z. B. Villach"></label><datalist id="ortL"></datalist>
+ <div class="f" style="position:relative"><label for="fOrt">Ort <small>(für den Punkt auf der Karte)</small></label><input id="fOrt" maxlength="60" placeholder="Ort oder Postleitzahl"></div><p class="calc" id="fOrtInfo"></p>
  <p class="err" id="fErr" role="alert" hidden></p>
  <div class="btns"><button class="btn" id="fOk" type="submit">Speichern</button><button class="btn alt" id="fNo" type="button">Abbrechen</button><button class="btn alt del" id="fDel" type="button" hidden>Löschen</button></div>
 </form></dialog>
@@ -282,6 +310,7 @@ E-Autos Villach;fahrzeug;Villach;46.611;13.855;;24</pre>
 </main>
 
 <script src="kalk.js"></script>
+<script src="ort.js"></script>
 <script>
 if(window.top!==window.self){try{window.top.location=window.location.href;}catch(e){document.documentElement.style.display='none';}}
 {
@@ -293,8 +322,11 @@ const SAMPLE=[
 ['E-Autos Villach','fahrzeug','Villach',46.611,13.855,0,24],['E-Autos Klagenfurt','fahrzeug','Klagenfurt',46.624,14.308,0,31],['E-Autos Spittal','fahrzeug','Spittal an der Drau',46.800,13.495,0,9],['E-Autos Wolfsberg','fahrzeug','Wolfsberg',46.841,14.843,0,7],['E-Autos Feldkirchen','fahrzeug','Feldkirchen',46.724,14.095,0,6],['E-Autos Hermagor','fahrzeug','Hermagor',46.627,13.368,0,4],['E-Autos St. Veit','fahrzeug','St. Veit an der Glan',46.768,14.360,0,8],['E-Autos Völkermarkt','fahrzeug','Völkermarkt',46.662,14.635,0,5],['E-Autos Arnoldstein','fahrzeug','Arnoldstein',46.548,13.707,0,5],
 ['Hotel am See','halb','Velden',46.613,14.041,18500,0],['Bergbahnen Parkplatz','halb','Bad Kleinkirchheim',46.813,13.797,14200,0],['Gewerbepark Firmenladen','halb','Fürnitz',46.561,13.818,22800,0],['Gemeindeamt','halb','Finkenstein',46.604,13.870,6400,0],['Autohaus','halb','Feldkirchen',46.718,14.105,9800,0],['Wellnesshotel','halb','Millstatt',46.804,13.580,11300,0],['Betriebsgelände','halb','Treffen',46.668,13.856,5200,0],['Hotel Wörthersee','halb','Pörtschach',46.636,14.166,12600,0],['Skiparkplatz','halb','Tröpolach',46.620,13.300,8700,0],
 ['Schnelllader B83','oeff','Arnoldstein',46.553,13.705,64000,0],['Supermarkt Ladepunkt','oeff','Villach',46.620,13.840,21400,0],['Stadtparkplatz','oeff','Klagenfurt',46.626,14.305,27500,0],['Bahnhof P+R','oeff','Spittal an der Drau',46.797,13.491,9100,0],['Hauptplatz','oeff','Wolfsberg',46.840,14.845,7600,0],['Raststation','oeff','Völkermarkt',46.660,14.640,15300,0]
-].map(r=>({name:r[0],art:r[1],ort:r[2],lat:r[3],lon:r[4],kwh:r[5]||r[6]*PAUSCH,anzahl:r[6]}));
-let data=SAMPLE,src='demo',filt='alle',dotsIn=false,lastTot=0;
+].map(r=>({name:r[0],art:r[1],ort:r[2],lat:r[3],lon:r[4],kwh:r[5]||r[6]*PAUSCH,anzahl:r[6],jahr:2026}));
+// Jahre mit Nettovergütung: Zeilen netto26, netto27, … in kalk.js
+const JAHRE=Array.from({length:30},(_,i)=>2026+i).filter(j=>FIX('netto'+j%100)>0),SATZ=j=>FIX('netto'+(JAHRE.includes(j)?j:JAHRE[JAHRE.length-1])%100);
+let data=SAMPLE,src='demo',filt='alle',jahr=0, // jahr 0 = alle
+ dotsIn=false,lastTot=0;
 const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function countUp(el,v){const from=lastTot;lastTot=v;if(RM||from===v){el.textContent=fmt(v);return}const t0=performance.now(),D=700;(function f(t){const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent=fmt(from+(v-from)*e);if(k<1)requestAnimationFrame(f)})(t0)}
 const $=id=>document.getElementById(id);
@@ -306,29 +338,105 @@ const proj=(lat,lon)=>[(lon-GEO.lo0)*GEO.c*GEO.s,(GEO.la1-lat)*GEO.s];
 // Bezirk über Punkt-im-Polygon bestimmen
 const polys=GEO.b.map(b=>({n:b.n,rings:b.d.split('Z').filter(Boolean).map(r=>r.slice(1).split('L').map(p=>p.split(',').map(Number)))}));
 const inRing=(x,y,r)=>{let o=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)o=!o}return o};
-const bezirk=(lat,lon)=>{const[x,y]=proj(lat,lon);for(const p of polys){let n=0;for(const r of p.rings)if(inRing(x,y,r))n++;if(n%2)return p.n}return 'außerhalb Kärnten'};
-const prep=d=>d.forEach(r=>{r.bz=isFinite(r.lat)&&isFinite(r.lon)&&r.lat&&r.lon?bezirk(r.lat,r.lon):'ohne Koordinaten'});
+const bezirk=(lat,lon)=>{const[x,y]=proj(lat,lon);for(const p of polys){let n=0;for(const r of p.rings)if(inRing(x,y,r))n++;if(n%2)return p.n}return ''};
+// ===== Orte: mitgeliefert (vendor/orte.js), Kundenorte gehen an keinen Kartendienst. Wird erst geladen, wenn sie gebraucht werden. =====
+let O=null,liste=null,ortP=null; // O: Länder mit Grenzen und Orten, liste: alle Orte {n,plz,lat,lon,land,reg}
+const orteLaden=()=>ortP||(ortP=new Promise(ok=>{const s=document.createElement('script');s.src='vendor/orte.js';s.onload=()=>{O=window.THG_ORTE||null;ok()};s.onerror=()=>{ortP=null;ok()};document.head.appendChild(s)}));
+const nrm=s=>String(s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/\bsankt /g,'st. ').replace(/\bst\.? ?(?=[a-z])/g,'st. ').replace(/\s+/g,' ');
+const LAENDER=['AT','DE','IT','SI','CH','LI','CZ','SK','HU','HR'];
+function orte(){if(liste||!O)return liste||[];liste=[];
+ LAENDER.forEach(land=>Object.entries(O[land].o).forEach(([reg,t])=>t.split('\n').forEach(z=>{const[n,plz,lat,lon]=z.split(';');liste.push({n,plz,lat:+lat,lon:+lon,land,reg,k:nrm(n),p:land==='AT'?(reg==='Kärnten'?0:1):land==='DE'?2:3})})));
+ return liste}
+/** So steht ein Ort im Eintrag, z. B. „9601 Arnoldstein“ oder „80331 München (DE)“ */
+const ortText=o=>{const z=o.land==='AT'?'':` (${o.land})`;return(o.plz+' '+o.n).slice(0,60-z.length).trim()+z};
+const weit=(a,b)=>Math.hypot((a.lat-b.lat)*111,(a.lon-b.lon)*76); // km
+// Kurznamen in Kärnten, Koordinaten des Ortskerns
+const ORTE={};SAMPLE.forEach(r=>{if(!ORTE[r.ort])ORTE[r.ort]=[r.lat,r.lon]});
+Object.assign(ORTE,{'Althofen':[46.873,14.473],'Bleiburg':[46.590,14.799],'Ferlach':[46.527,14.302],'Friesach':[46.953,14.406],'Gmünd':[46.907,13.535],'Hohenthurn':[46.556,13.660],'Kötschach-Mauthen':[46.676,13.000],'Nötsch im Gailtal':[46.590,13.622],'Radenthein':[46.800,13.712],'St. Andrä':[46.767,14.822]});
+const KURZ=new Map(Object.entries(ORTE).map(([n,p])=>[nrm(n),{lat:p[0],lon:p[1],land:'AT',reg:'Kärnten',t:n}]));
+const gefunden=new Map();
+/** Ort zum Text: {lat,lon,land,reg,t: Schreibweise für den Eintrag}, {mehrere:true} wenn der Name mehrfach vorkommt, null wenn unbekannt */
+function ortFind(text){
+ const q=nrm(text||'');if(!q)return null;
+ if(KURZ.has(q))return KURZ.get(q);
+ if(!O)return null;
+ if(gefunden.has(q))return gefunden.get(q);
+ const m=/^(?:([a-z]{1,2})[- ])?(\d{4,5}|\d{3} \d{2})?\s*(.*?)\s*(?:\(([a-z]{2})\))?$/.exec(q)||[];
+ const land=(m[4]||({a:'AT',d:'DE',i:'IT',at:'AT',de:'DE',it:'IT',si:'SI',ch:'CH',li:'LI',cz:'CZ',sk:'SK',hu:'HU',hr:'HR'})[m[1]]||'').toUpperCase(),plz=m[2]||'',name=plz||m[4]?m[3]:q;
+ let c=orte().filter(o=>(!land||o.land===land)&&(plz?o.plz===plz&&(!name||o.k===name||o.k.startsWith(name)):o.k===name));
+ if(!c.length&&plz&&land)c=orte().filter(o=>o.land===land&&o.plz===plz); // Name anders geschrieben, die Postleitzahl reicht
+ // Österreich vor Deutschland vor dem Rest. Kärnten hat hier keinen Vorrang: Linz und Leoben gibt es auch als Dorf in Kärnten
+ const rang=o=>Math.max(1,o.p),b=Math.min(...c.map(rang));c=c.filter(o=>rang(o)===b);
+ const ex=c.filter(o=>o.k===name);if(ex.length)c=ex;
+ // Großstadt oder gleichnamiges Dorf (Berlin): die Region mit fast allen Treffern gewinnt
+ const nr={};c.forEach(o=>{nr[o.land+o.reg]=(nr[o.land+o.reg]||0)+1});c=(g=>g.length?g:c)(c.filter(o=>c.length>5&&nr[o.land+o.reg]>=c.length*.8));
+ let r=null;
+ if(c.length){const x={lat:c.reduce((s,o)=>s+o.lat,0)/c.length,lon:c.reduce((s,o)=>s+o.lon,0)/c.length,land:c[0].land,reg:c[0].reg,
+   t:c.length===1?ortText(c[0]):(c[0].n+(c[0].land==='AT'?'':` (${c[0].land})`)).slice(0,60)};
+  r=c.some(o=>o.land!==x.land||weit(o,x)>(b<2?6:35))?{mehrere:true}:x}
+ gefunden.set(q,r);return r}
+function ortSuche(text){const q=nrm(text);if(!q)return[];const out=[],da=new Set();
+ const c=orte().filter(o=>o.k.startsWith(q)||o.plz.startsWith(q)||(o.plz+' '+o.k).startsWith(q)).sort((a,b)=>a.p-b.p||(b.k===q)-(a.k===q)||a.k.length-b.k.length||a.k.localeCompare(b.k)||a.plz.localeCompare(b.plz));
+ for(const o of c){const t=ortText(o);if(da.has(t))continue;da.add(t);out.push({text:t,main:o.plz+' '+o.n,sub:wo(o)});if(out.length>=12)break}
+ return out}
+const wo=o=>{const b=o.land==='AT'&&o.reg==='Kärnten'?bezirk(o.lat,o.lon):'';return b?'Bezirk '+b.replace(/^Sankt /,'St. ')+' · Kärnten':[...new Set([o.reg,O?O[o.land].n:''])].filter(Boolean).join(' · ')};
+/** Land zu Koordinaten, z. B. aus einer CSV-Datei */
+const landVon=(lat,lon)=>O&&LAENDER.find(l=>{let n=0;for(const r of grenzen(l))if(inRing(lon,lat,r))n++;return n%2})||'';
+const grenzen=l=>O[l].r||(O[l].r=O[l].g.map(t=>t.split(',').map(p=>p.split(' ').map(Number))));
+/** Bezirk oder Land je Zeile. land: '' = in Kärnten */
+const prep=d=>d.forEach(r=>{
+ if(!(isFinite(r.lat)&&isFinite(r.lon)&&r.lat&&r.lon)){r.lat=r.lon=0;const p=ortFind(r.ort);if(p&&p.lat){r.lat=p.lat;r.lon=p.lon;r.land=p.land;r.reg=p.reg}else r.fehlt=!r.ort?'kein Ort':p?'Ort gibt es mehrmals':'Ort nicht gefunden'}
+ if(!r.lat){r.bz='ohne Ort';return}
+ const b=bezirk(r.lat,r.lon);
+ if(b){r.bz=b;r.land='';return}
+ r.land=r.land||landVon(r.lat,r.lon);r.bz=r.land?[...new Set([r.land!=='AT'||r.reg!=='Kärnten'?r.reg:'',O[r.land].n])].filter(Boolean).join(', '):'außerhalb Kärnten'});
 prep(SAMPLE);
 // Mehrere Einträge derselben Stelle zählen in „Top Ladestellen“ und bei der Anzahl zusammen
 const stellen=v=>{const m=new Map();v.forEach(r=>{const k=[r.name.toLowerCase(),r.ort.toLowerCase(),r.art].join('|'),x=m.get(k);if(x)x.kwh+=r.kwh;else m.set(k,{name:r.name,ort:r.ort,art:r.art,kwh:r.kwh})});return[...m.values()]};
-$('rate').value=String(FIX('satz')).replace('.',',');$('goal').value=FIX('ziel').toLocaleString('de-DE');
+$('goal').value=FIX('ziel').toLocaleString('de-DE');
 document.querySelectorAll('.pausch').forEach(e=>{e.textContent=PAUSCH.toLocaleString('de-DE');});
-const praemie=kwh=>{try{return K.calc('thg',{'kwh.w':kwh,'satz.w':pnum($('rate').value)}).num('praemie.w')}catch(e){return NaN}};
+const praemie=(kwh,j)=>{try{return K.calc('thg',{'kwh.w':kwh,'satz.w':SATZ(j)}).num('praemie.w')}catch(e){return NaN}},summe=l=>l.reduce((s,r)=>s+praemie(r.kwh,r.jahr),0);
+const ct=j=>SATZ(j).toLocaleString('de-AT',{maximumFractionDigits:2})+' ct';
 const goal=()=>pnum($('goal').value)||FIX('ziel')||1;
 // Filter
-$('chips').innerHTML=[['alle','Alle',''],['fahrzeug',ART.fahrzeug.l,ART.fahrzeug.c],['halb',ART.halb.l,ART.halb.c],['oeff',ART.oeff.l,ART.oeff.c]].map(([k,l,c])=>`<button class="chip${k==='alle'?' on':''}" data-f="${k}" type="button">${c?`<i style="background:${c}"></i>`:''}${l}</button>`).join('');
-$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filt=b.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));if(!RM){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}dotsIn=!RM;draw()});
+$('chips').innerHTML=[['alle','Alle',''],['fahrzeug',ART.fahrzeug.l,ART.fahrzeug.c],['halb',ART.halb.l,ART.halb.c],['oeff',ART.oeff.l,ART.oeff.c]].map(([k,l,c])=>`<button class="chip${k==='alle'?' on':''}" data-f="${k}" type="button">${c?`<i style="background:${c}"></i>`:''}${l}</button>`).join('')+'<span class="sep"></span>'+[0,...JAHRE].map(j=>`<button class="chip${j?'':' on'}" data-j="${j}" type="button">${j||'Alle Jahre'}</button>`).join('');
+$('jahre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){jahr=jahr===+b.dataset.j?0:+b.dataset.j;dotsIn=!RM;draw()}});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.j)jahr=+b.dataset.j;else filt=b.dataset.f;if(!RM){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}dotsIn=!RM;draw()});
 // Karte zeichnen (Grundgerüst einmal)
 const W=GEO.W,H=Math.ceil(GEO.H);
 const ms=$('mapsvg');ms.setAttribute('viewBox',`-10 -10 ${W+20} ${H+20}`);
 const LBL={'Villach Stadt':'Villach','Klagenfurt Stadt':'Klagenfurt','Klagenfurt Land':'Klagenfurt Land','Spittal an der Drau':'Spittal','Sankt Veit an der Glan':'St. Veit'};
 function centroid(p){let big=p.rings.reduce((a,r)=>r.length>a.length?r:a,[]);let x=0,y=0;big.forEach(q=>{x+=q[0];y+=q[1]});return[x/big.length,y/big.length]}
-const tip=$('tip');
-function showTip(r,ev){tip.innerHTML=`<b>${esc(r.name)}</b>${esc(ART[r.art].l)}${r.ort?' · '+esc(r.ort):''}<br>${fmt(r.kwh)} kWh${r.anzahl?` · ${fmt(r.anzahl)} E-Autos`:''}<br>Prämie ca. ${eur(praemie(r.kwh))}`;const box=$('map').getBoundingClientRect();let x=ev.clientX-box.left+12,y=ev.clientY-box.top+12;tip.classList.add('on');const tw=tip.offsetWidth,th=tip.offsetHeight;if(x+tw>box.width)x=Math.max(0,x-tw-24);if(y+th>box.height)y=Math.max(0,y-th-24);tip.style.left=x+'px';tip.style.top=y+'px'}
-ms.addEventListener('pointermove',e=>{const t=e.target.closest('.pt');if(t){showTip(view()[+t.dataset.i],e)}else tip.classList.remove('on')});
-ms.addEventListener('pointerleave',()=>tip.classList.remove('on'));
-ms.addEventListener('click',e=>{const t=e.target.closest('.pt');if(t)showTip(view()[+t.dataset.i],e);else tip.classList.remove('on')});
-const view=()=>data.filter(r=>filt==='alle'||r.art===filt);
+const tip=$('tip'),mapB=$('map');
+function showTip(r,ev){tip.innerHTML=`<b>${esc(r.name)}</b>${esc(ART[r.art].l)}${r.ort?' · '+esc(r.ort):''}<br>${fmt(r.kwh)} kWh${r.anzahl?` · ${fmt(r.anzahl)} E-Autos`:''}<br>Prämie ${r.jahr} ca. ${eur(praemie(r.kwh,r.jahr))} netto`;const box=$('map').getBoundingClientRect();let x=ev.clientX-box.left+12,y=ev.clientY-box.top+12;tip.classList.add('on');const tw=tip.offsetWidth,th=tip.offsetHeight;if(x+tw>box.width)x=Math.max(0,x-tw-24);if(y+th>box.height)y=Math.max(0,y-th-24);tip.style.left=x+'px';tip.style.top=y+'px'}
+mapB.addEventListener('pointermove',e=>{const t=e.target.closest('.pt');if(t){showTip(view()[+t.dataset.i],e)}else tip.classList.remove('on')});
+mapB.addEventListener('pointerleave',()=>tip.classList.remove('on'));
+mapB.addEventListener('click',e=>{const t=e.target.closest('.pt');if(t)showTip(view()[+t.dataset.i],e);else tip.classList.remove('on')});
+const nachArt=()=>data.filter(r=>filt==='alle'||r.art===filt),view=()=>nachArt().filter(r=>!jahr||r.jahr===jahr);
+/** Punkte samt Kundennamen. z: Zeilen {r,i}, pos: Lage auf der Karte, u: Größe eines Bildpunkts in Karteneinheiten */
+function punkte(z,pos,u,kmax,namen){
+ const n={},erste={};let s='',t='';
+ z.sort((a,b)=>b.r.kwh-a.r.kwh).forEach(({r,i})=>{
+  // Mehrere Einträge am selben Ort etwas auseinanderrücken
+  const o=r.lat.toFixed(3)+'|'+r.lon.toFixed(3),k=n[o]=(n[o]||0)+1;let[x,y]=pos(r);const rad=(5+Math.sqrt(r.kwh/kmax)*15)*u;
+  if(k>1){const w=k*2.4,d=9*u*Math.sqrt(k-1);x+=d*Math.cos(w);y-=d*Math.sin(w)}else erste[o]={x,y:y-rad-5*u,r};
+  s+=`<circle class="pt${dotsIn?' in':''}" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${ART[r.art].c}" fill-opacity="${r.art==='fahrzeug'?1:.85}" style="--d:${i};--u:${u.toFixed(3)}"/>`});
+ if(namen)Object.entries(erste).forEach(([o,{x,y,r}])=>{const nm=r.name.length>24?r.name.slice(0,23)+'…':r.name;t+=`<text class="ptl" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" style="font-size:${(13*u).toFixed(1)}px;stroke-width:${(4*u).toFixed(1)}px">${esc(nm)}${n[o]>1?' +'+(n[o]-1):''}</text>`});
+ return s+t}
+/** Eigene Karte für jedes Land, in dem es Kunden außerhalb Kärntens gibt */
+function laender(v,kmax,namen){
+ const m={};v.forEach((r,i)=>{if(r.lat&&r.land)(m[r.land]=m[r.land]||[]).push({r,i})});
+ const ls=LAENDER.filter(l=>m[l]);$('laender').hidden=!ls.length;
+ $('laender').innerHTML=ls.map(l=>{const g=grenzen(l),all=g.flat(),mm=i=>[Math.min(...all.map(p=>p[i])),Math.max(...all.map(p=>p[i]))],[x0,x1]=mm(0),[y0,y1]=mm(1);
+  const c=Math.cos((y0+y1)/2*Math.PI/180),P=(lon,lat)=>[(lon-x0)*c*100,(y1-lat)*100],w=(x1-x0)*c*100,h=(y1-y0)*100,u=Math.max(w/480,h/390),pad=26*u;
+  const d=g.map(r=>'M'+r.map(p=>P(p[0],p[1]).map(q=>q.toFixed(1)).join(',')).join('L')+'Z').join('');
+  // In Österreich ist Kärnten zur Orientierung hervorgehoben
+  const f=100/GEO.s,[kx,ky]=P(GEO.lo0,GEO.la1),ktn=l==='AT'?`<g class="ktn" transform="translate(${kx.toFixed(2)},${ky.toFixed(2)}) scale(${(f*c/GEO.c).toFixed(5)},${f.toFixed(5)})">${GEO.b.map(b=>`<path d="${b.d}"/>`).join('')}</g>`:'';
+  return `<div class="land" data-land="${l}"><h3>${esc(O[l].n)} <small>${l==='AT'?'außerhalb Kärntens · ':''}${fmt(m[l].reduce((s,z)=>s+z.r.kwh,0))} kWh</small></h3><svg role="img" aria-label="Karte ${esc(O[l].n)}" viewBox="${[-pad,-pad,w+2*pad,h+2*pad].map(q=>q.toFixed(1)).join(' ')}"><path class="fl" d="${d}"/>${ktn}${punkte(m[l],r=>P(r.lon,r.lat),u,kmax,namen)}</svg></div>`}).join('')}
+/** Einträge ohne Punkt auf der Karte, zum Anklicken und Ergänzen */
+function ohneOrt(v){
+ const z=v.filter(r=>!r.lat),e=$('ohne');e.hidden=!z.length;if(!z.length)return;
+ e.innerHTML=`<p>${z.length===1?'1 Eintrag fehlt':fmt(z.length)+' Einträge fehlen'} auf der Karte${z[0].id?'. Zum Ergänzen antippen:':'.'}</p><div class="btns" style="margin:0">`+z.slice(0,30).map(r=>`<${r.id?'button type="button"':'span'} class="chip" ${r.id?`data-id="${esc(r.id)}"`:''}>${esc(r.name)} <small>${esc(r.fehlt)}${r.ort?': '+esc(r.ort):''}</small></${r.id?'button':'span'}>`).join('')+'</div>'}
 function ringSvg(parts,total){let a=-Math.PI/2,out=`<circle cx="100" cy="100" r="84" fill="none" stroke="#f4f5f8" stroke-width="22"/>`;const gap=parts.filter(p=>p.v>0).length>1?.02:0;
  parts.forEach(p=>{if(!p.v)return;const sw=p.v/total*Math.PI*2;const a0=a+gap/2,a1=a+sw-gap/2;const L=a1-a0>Math.PI?1:0;const P=t=>[100+84*Math.cos(t),100+84*Math.sin(t)];const[x0,y0]=P(a0),[x1,y1]=P(Math.max(a1,a0+.001));
  out+=`<path d="M${x0.toFixed(2)},${y0.toFixed(2)}A84,84 0 ${L} 1 ${x1.toFixed(2)},${y1.toFixed(2)}" fill="none" stroke="${p.c==='var(--c-fz)'?'#000':p.c}" stroke-width="${p.c==='var(--c-fz)'?24:22}"/>`;
@@ -336,47 +444,45 @@ function ringSvg(parts,total){let a=-Math.PI/2,out=`<circle cx="100" cy="100" r=
  a+=sw});return out}
 function rows(el,list,max){const m=Math.max(1,...list.map(x=>x.v));el.innerHTML=list.length?list.map(x=>`<div class="r"><span>${x.l}</span><b>${fmt(x.v)} kWh</b><div class="m"><i class="${x.cls||''}" style="width:${(x.v/m*100).toFixed(1)}%"></i></div></div>`).join(''):'<p class="muted">Keine Daten</p>'}
 function draw(){
+ document.querySelectorAll('#chips .chip').forEach(x=>x.classList.toggle('on',x.dataset.j?+x.dataset.j===jahr:x.dataset.f===filt));
  const v=view(),tot=v.reduce((s,r)=>s+r.kwh,0);
  const by={fahrzeug:0,halb:0,oeff:0};v.forEach(r=>by[r.art]+=r.kwh);
  $('ring').innerHTML=ringSvg(Object.keys(by).map(k=>({v:by[k],c:ART[k].c})),tot||1);
- countUp($('total'),tot);$('totalSub').textContent=filt==='alle'?'alle Arten':ART[filt].l;
+ countUp($('total'),tot);$('totalSub').textContent=(filt==='alle'?'alle Arten':ART[filt].l)+(jahr?' · '+jahr:'');
  const g=goal(),pc=Math.min(100,tot/g*100);$('goalBar').style.width=pc.toFixed(1)+'%';$('goalTxt').textContent=`${(tot/g*100).toLocaleString('de-AT',{maximumFractionDigits:1})} % vom Ziel`;
  rows($('byArt'),Object.keys(by).map(k=>({l:ART[k].l+` · ${(tot?by[k]/tot*100:0).toLocaleString('de-AT',{maximumFractionDigits:0})} %`,v:by[k],cls:ART[k].cls})));
  const bz={};v.forEach(r=>bz[r.bz]=(bz[r.bz]||0)+r.kwh);
  rows($('byBz'),Object.entries(bz).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,x])=>({l:esc(k),v:x})));
  const sv=stellen(v);rows($('top'),[...sv].sort((a,b)=>b.kwh-a.kwh).slice(0,5).map(r=>({l:esc(r.name)+(r.ort?' · '+esc(r.ort):''),v:r.kwh,cls:ART[r.art].cls})));
- $('eur').textContent=eur(praemie(tot));$('cnt').textContent=fmt(sv.length);
+ $('eur').textContent=eur(summe(v));
+ $('jahre').innerHTML=JAHRE.map(j=>{const l=nachArt().filter(r=>r.jahr===j);return `<button type="button" data-j="${j}" class="${j===jahr?'on':''}" aria-pressed="${j===jahr}"><b>Netto ${j}</b><b>${eur(summe(l))}</b><small>${ct(j)}/kWh · ${fmt(l.reduce((s,r)=>s+r.kwh,0))} kWh</small></button>`}).join('');$('cnt').textContent=fmt(sv.length);
  $('cars').textContent=fmt(v.filter(r=>r.art==='fahrzeug').reduce((s,r)=>s+(r.anzahl||Math.round(r.kwh/(PAUSCH||1))),0));
  const st=sv.filter(r=>r.art!=='fahrzeug');$('avg').textContent=st.length?fmt(st.reduce((s,r)=>s+r.kwh,0)/st.length):'0';
  // Karte
- const mx=Math.max(1,...Object.values(bz));
+ const mx=Math.max(1,...polys.map(p=>bz[p.n]||0));
  let s=polys.map((p,i)=>{const k=bz[p.n]||0;const t=k/mx;const col=k?`rgba(0,0,0,${(.08+t*.45).toFixed(3)})`:'#f4f5f8';return `<path class="bz" d="${GEO.b[i].d}" fill="${col}"><title>${esc(p.n)}: ${fmt(k)} kWh</title></path>`}).join('');
  s+=polys.map(p=>{if(p.n==='Villach Stadt'||p.n==='Klagenfurt Stadt')return'';const[x,y]=centroid(p);return `<text class="bzl" x="${x.toFixed(0)}" y="${y.toFixed(0)}" text-anchor="middle">${esc(LBL[p.n]||p.n)}</text>`}).join('');
  const kmax=Math.max(1,...v.map(r=>r.kwh));
- s+=v.map((r,i)=>({r,i})).filter(o=>o.r.lat&&o.r.lon).sort((a,b)=>b.r.kwh-a.r.kwh).map(({r,i})=>{const[x,y]=proj(r.lat,r.lon);const rad=6+Math.sqrt(r.kwh/kmax)*22;return `<circle class="pt${dotsIn?' in':''}" style="--d:${i}" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${ART[r.art].c}" fill-opacity="${r.art==='fahrzeug'?1:.85}"/>`}).join('');
+ const namen=src!=='demo'&&v.length<=30;
+ s+=punkte(v.map((r,i)=>({r,i})).filter(o=>o.r.lat&&!o.r.land&&o.r.bz!=='außerhalb Kärnten'),r=>proj(r.lat,r.lon),1,kmax,namen);
+ laender(v,kmax,namen);ohneOrt(v);
  ms.innerHTML=s;dotsIn=false;
  // Liste
+ $('mapT').textContent=src==='online'?'Karte der Kunden in Kärnten':'Karte der Ladestellen in Kärnten';
  $('thVon').hidden=src!=='online';$('tblT').textContent=src==='online'?'Alle Einträge':'Alle Ladestellen';
  const von=r=>r.id?`<td data-l="Eingetragen">${esc(r.von)}, ${tag(r.am)} <button class="edit" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.name)} bearbeiten">Bearbeiten</button></td>`:'';
  const q=$('q').value.trim().toLowerCase();
  const L=v.filter(r=>!q||(r.name+' '+r.ort+' '+r.bz).toLowerCase().includes(q)).sort((a,b)=>b.kwh-a.kwh);
- $('tbl').innerHTML=L.length?L.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b></td><td data-l="Art"><span class="tag"><i style="background:${ART[r.art].c}"></i>${esc(ART[r.art].l)}</span></td><td data-l="Ort">${esc(r.ort)}</td><td data-l="Bezirk">${esc(r.bz)}</td><td class="n" data-l="kWh">${fmt(r.kwh)}</td><td class="n" data-l="Prämie">${eur(praemie(r.kwh))}</td>${von(r)}</tr>`).join(''):'<tr><td colspan="7" class="muted">Kein Treffer</td></tr>';
+ $('tbl').innerHTML=L.length?L.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b></td><td data-l="Art"><span class="tag"><i style="background:${ART[r.art].c}"></i>${esc(ART[r.art].l)}</span></td><td data-l="Ort">${r.lat?esc(r.ort):`${esc(r.ort)} <b class="fehlt">${esc(r.fehlt)}</b>`}</td><td data-l="Bezirk">${esc(r.bz)}</td><td data-l="Jahr">${r.jahr}</td><td class="n" data-l="kWh">${fmt(r.kwh)}</td><td class="n" data-l="Prämie">${eur(praemie(r.kwh,r.jahr))}</td>${von(r)}</tr>`).join(''):'<tr><td colspan="8" class="muted">Kein Treffer</td></tr>';
 }
-$('q').addEventListener('input',draw);$('rate').addEventListener('input',draw);$('goal').addEventListener('input',draw);
+$('q').addEventListener('input',draw);$('goal').addEventListener('input',draw);
 // ===== kWh eintragen: nur im Windows-Programm, online für alle gespeichert (desktop/lib/thg.js) =====
 const API=window.transoilDesktop&&window.transoilDesktop.thg;
 let online=null,info={online:false,at:'',error:''},stamp='',edit=null; // online: Einträge aus dem Speicher, null = noch nicht geladen
 const tag=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'})};
-// Orte für Karte und Bezirk, Koordinaten des Ortskerns
-const ORTE={};SAMPLE.forEach(r=>{if(!ORTE[r.ort])ORTE[r.ort]=[r.lat,r.lon]});
-Object.assign(ORTE,{'Althofen':[46.873,14.473],'Bleiburg':[46.590,14.799],'Ferlach':[46.527,14.302],'Friesach':[46.953,14.406],'Gmünd':[46.907,13.535],'Hohenthurn':[46.556,13.660],'Kötschach-Mauthen':[46.676,13.000],'Nötsch im Gailtal':[46.590,13.622],'Radenthein':[46.800,13.712],'St. Andrä':[46.767,14.822]});
-const ortOf=s=>{s=s.trim().toLowerCase();return Object.keys(ORTE).find(k=>k.toLowerCase()===s)};
 function fromStore(list){
- const out=list.map(e=>{const p=ORTE[ortOf(e.ort||'')]||[0,0];return{id:e.id,name:e.wer,art:ART[e.art]?e.art:'oeff',ort:e.ort||'',lat:p[0],lon:p[1],kwh:Number(e.kwh)||0,anzahl:0,von:e.von||'',am:e.am,stand:e.geaendertAm||e.am}});
- prep(out);
- // Mehrere Einträge am selben Ort auf der Karte etwas auseinanderrücken
- const n={};out.forEach(r=>{if(!r.lat)return;const k=n[r.ort]=(n[r.ort]||0)+1;if(k>1){const w=k*2.4,d=.011*Math.sqrt(k-1);r.lat+=d*Math.sin(w);r.lon+=d*1.45*Math.cos(w)}});
- return out}
+ const out=list.map(e=>({id:e.id,name:e.wer,art:ART[e.art]?e.art:'oeff',ort:e.ort||'',lat:0,lon:0,kwh:Number(e.kwh)||0,anzahl:0,jahr:e.jahr,von:e.von||'',am:e.am,stand:e.geaendertAm||e.am}));
+ prep(out);return out}
 /** Zeigt die eingetragenen kWh, ohne Einträge die Beispieldaten. Eine geladene CSV bleibt stehen. */
 function zeigen(){
  if(src!=='csv'){
@@ -392,27 +498,34 @@ function take(r){info={online:r.online,at:r.at,error:r.error||''};
  const j=JSON.stringify(r.entries);if(online===null||j!==stamp){stamp=j;online=fromStore(r.entries);zeigen()}
  else if(src!=='csv')zeigen()}
 let busy=false;
-async function holen(){if(busy||document.hidden)return;busy=true;const vor=stamp;try{const r=await API.load();
+async function holen(){if(busy||document.hidden)return;busy=true;const vor=stamp;try{const[r]=await Promise.all([API.load(),orteLaden()]);
  // Inzwischen selbst gespeichert: die ältere Antwort nicht mehr nehmen
  if(r.ok&&stamp===vor)take(r)}catch(e){}finally{busy=false}}
 const uuid=()=>crypto.randomUUID();
 const setErr=t=>{$('fErr').textContent=t||'';$('fErr').hidden=!t};
 const frei=b=>{['fOk','fDel'].forEach(k=>{$(k).disabled=!b})};
-function rechne(){const k=pnum($('fKwh').value);$('fCalc').textContent=k>0?`${k.toLocaleString('de-AT',{maximumFractionDigits:2})} kWh, Prämie ca. ${eur(praemie(k))}`:''}
+const wJahr=()=>{const i=document.querySelector('#fJahr input:checked');return i?+i.value:0};
+function rechne(){const k=pnum($('fKwh').value),j=wJahr();$('fCalc').textContent=k>0?`${k.toLocaleString('de-AT',{maximumFractionDigits:2})} kWh`+(j?`, Prämie ca. ${eur(praemie(k,j))} netto`:''):''}
+function ortInfo(){const t=$('fOrt').value.trim(),p=ortFind(t);$('fOrtInfo').textContent=!t?'':p&&p.lat?'Punkt auf der Karte: '+wo(p):p?'Diesen Ort gibt es mehrmals, bitte aus der Liste auswählen.':''}
 function oeffnen(r){
  edit=r?{id:r.id,stand:r.stand}:{id:uuid(),stand:''};setErr('');frei(true);
  $('dT').textContent=r?'Eintrag bearbeiten':'kWh eintragen';$('fDel').hidden=!r;$('fDel').textContent='Löschen';delete $('fDel').dataset.ja;
  $('fWer').value=r?r.name:'';$('fKwh').value=r?r.kwh.toLocaleString('de-DE',{maximumFractionDigits:2}):'';$('fOrt').value=r?r.ort:'';
- document.querySelectorAll('#fArt input').forEach(i=>{i.checked=i.value===(r?r.art:'oeff')});rechne();
+ document.querySelectorAll('#fArt input').forEach(i=>{i.checked=i.value===(r?r.art:'oeff')});
+ document.querySelectorAll('#fJahr input').forEach(i=>{i.checked=!!r&&+i.value===r.jahr});ohneOk=null;rechne();ortInfo();
  $('werL').innerHTML=[...new Set((online||[]).map(x=>x.name))].sort((a,b)=>a.localeCompare(b,'de')).map(n=>`<option value="${esc(n)}">`).join('');
- $('dlg').showModal();$('fWer').focus()}
+ $('dlg').showModal();$(r&&!r.lat?'fOrt':'fWer').focus()}
+let ohneOk=null; // Ort, der trotz Hinweis ohne Punkt gespeichert werden soll
 async function senden(fn){const e=edit;setErr('');frei(false);let r;try{r=await fn(e)}catch(x){r={ok:false,error:'Speichern hat nicht geklappt.'}}
  if(r.ok)take(r);else if(r.code==='changed')holen();
  if(edit!==e)return;frei(true);if(r.ok){$('dlg').close();if(src==='csv'){src='demo';$('reset').hidden=true;zeigen()}}else setErr(r.error+(r.code==='changed'?' Bitte schließen und neu öffnen.':''))}
 if(API){
  $('neu').hidden=false;
  $('fArt').innerHTML=Object.keys(ART).map(k=>`<label class="chip"><input type="radio" name="art" value="${k}"><i style="background:${ART[k].c}"></i>${ART[k].l}</label>`).join('');
- $('ortL').innerHTML=Object.keys(ORTE).sort((a,b)=>a.localeCompare(b,'de')).map(o=>`<option value="${esc(o)}">`).join('');
+ $('fJahr').innerHTML=JAHRE.map(j=>`<label class="chip"><input type="radio" name="jahr" value="${j}">Netto ${j} · ${ct(j)}</label>`).join('');
+ transoilOrt.attach($('fOrt'),{suche:async q=>{await orteLaden();return ortSuche(q)},leer:'Kein passender Ort gefunden.'});
+ $('fOrt').addEventListener('input',ortInfo);$('fJahr').addEventListener('change',rechne);
+ $('ohne').addEventListener('click',e=>{const b=e.target.closest('[data-id]'),r=b&&online.find(x=>x.id===b.dataset.id);if(r)oeffnen(r)});
  $('neu').addEventListener('click',()=>oeffnen(null));
  $('tbl').addEventListener('click',e=>{const b=e.target.closest('.edit'),r=b&&online.find(x=>x.id===b.dataset.id);if(r)oeffnen(r)});
  $('fKwh').addEventListener('input',rechne);$('frm').addEventListener('input',()=>setErr(''));
@@ -421,27 +534,31 @@ if(API){
  $('frm').addEventListener('submit',e=>{e.preventDefault();if($('fOk').disabled)return;
   const wer=$('fWer').value.trim(),kwh=pnum($('fKwh').value),ort=$('fOrt').value.trim();
   if(wer.length<2){setErr('Bitte eintragen, von wem die kWh sind.');$('fWer').focus();return}
+  const j=wJahr();if(!j){setErr('Bitte auswählen, für welches Jahr die Prämie gilt.');document.querySelector('#fJahr input').focus();return}
   if(!(kwh>0)){setErr('Bitte die kWh als Zahl über 0 eintragen.');$('fKwh').focus();return}
   const art=document.querySelector('#fArt input:checked').value;
-  senden(x=>API.save({id:x.id,wer,kwh,art,ort:ortOf(ort)||ort},x.stand))});
+  // Ohne erkannten Ort gibt es keinen Punkt auf der Karte: einmal darauf hinweisen, beim zweiten Klick trotzdem speichern
+  const p=ortFind(ort);if(!(p&&p.lat)&&ohneOk!==ort){ohneOk=ort;setErr((!ort?'Bitte den Ort eintragen, sonst fehlt der Punkt auf der Karte.':p?'Diesen Ort gibt es mehrmals. Bitte aus der Liste auswählen.':'Diesen Ort kenne ich nicht. Bitte aus der Liste auswählen.')+' Nochmal „Speichern“ speichert ohne Punkt.');$('fOrt').focus();return}
+  senden(x=>API.save({id:x.id,wer,kwh,art,ort:p&&p.t||ort,jahr:j},x.stand))});
  // Löschen erst beim zweiten Klick
  $('fDel').addEventListener('click',()=>{const b=$('fDel');if(!b.dataset.ja){b.dataset.ja='1';b.textContent='Wirklich löschen?';return}senden(x=>API.remove(x.id,x.stand))});
  // Einträge von anderen PCs erscheinen von selbst
  holen();setInterval(holen,30000);window.addEventListener('focus',holen);
 }
 // CSV laden (bleibt im Browser)
+const koord=s=>parseFloat(String(s||'').replace(',','.'))||0; // 46.613 sind Grad, keine Tausender
 function parseCSV(t){const lines=t.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)throw new Error('Die Datei hat keine Datenzeilen.');
  const sep=(lines[0].match(/;/g)||[]).length>=(lines[0].match(/,/g)||[]).length?';':',';
  const split=l=>{const o=[];let cur='',q=false;for(const ch of l){if(ch==='"'){q=!q}else if(ch===sep&&!q){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o.map(x=>x.trim())};
  const h=split(lines[0]).map(x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
- const ix=k=>h.findIndex(x=>x.startsWith(k));const I={name:ix('name'),art:ix('art'),ort:ix('ort'),lat:ix('lat'),lon:Math.max(ix('lon'),ix('lng')),kwh:ix('kwh'),anz:ix('anz')};
+ const ix=k=>h.findIndex(x=>x.startsWith(k));const I={name:ix('name'),art:ix('art'),ort:ix('ort'),lat:ix('lat'),lon:Math.max(ix('lon'),ix('lng')),kwh:ix('kwh'),anz:ix('anz'),jahr:ix('jahr')};
  if(I.name<0||I.art<0)throw new Error('Spalten „name“ und „art“ fehlen.');
  const artOf=s=>{s=(s||'').toLowerCase();if(s.startsWith('fahr')||s.includes('pausch')||s.includes('nicht'))return'fahrzeug';if(s.startsWith('halb'))return'halb';if(s.startsWith('off')||s.startsWith('öff'))return'oeff';return null};
  const out=[];let skip=0;
  lines.slice(1).forEach(l=>{const c=split(l);const a=artOf(c[I.art]);if(!a){skip++;return}const anz=I.anz>=0?pnum(c[I.anz]):0;let k=I.kwh>=0?pnum(c[I.kwh]):0;if(!k&&a==='fahrzeug')k=(anz||1)*PAUSCH;
-  out.push({name:c[I.name]||'ohne Name',art:a,ort:I.ort>=0?c[I.ort]||'':'',lat:I.lat>=0?pnum(c[I.lat]):0,lon:I.lon>=0?pnum(c[I.lon]):0,kwh:k,anzahl:anz})});
- if(!out.length)throw new Error('Keine gültigen Zeilen gefunden.');prep(out);return{out,skip}}
-$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{try{const{out,skip}=parseCSV(String(fr.result));src='csv';data=out;$('demo').classList.add('real');$('demoTxt').textContent=`${f.name}: ${out.length} Zeilen geladen${skip?`, ${skip} übersprungen (Art unbekannt)`:''}. Die Daten bleiben nur in diesem Fenster.`;$('reset').hidden=false;$('reset').textContent=online&&online.length?'Eingetragene kWh zeigen':'Beispieldaten zeigen';draw()}catch(err){$('demoTxt').textContent='Fehler: '+err.message}};fr.readAsText(f,'utf-8');e.target.value=''});
+  out.push({name:c[I.name]||'ohne Name',art:a,ort:I.ort>=0?c[I.ort]||'':'',lat:I.lat>=0?koord(c[I.lat]):0,lon:I.lon>=0?koord(c[I.lon]):0,kwh:k,anzahl:anz,jahr:I.jahr>=0&&pnum(c[I.jahr])>=2026?Math.round(pnum(c[I.jahr])):2026})});
+ if(!out.length)throw new Error('Keine gültigen Zeilen gefunden.');return{out,skip}}
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=async()=>{try{const{out,skip}=parseCSV(String(fr.result));await orteLaden();prep(out);src='csv';data=out;$('demo').classList.add('real');$('demoTxt').textContent=`${f.name}: ${out.length} Zeilen geladen${skip?`, ${skip} übersprungen (Art unbekannt)`:''}. Die Daten bleiben nur in diesem Fenster.`;$('reset').hidden=false;$('reset').textContent=online&&online.length?'Eingetragene kWh zeigen':'Beispieldaten zeigen';draw()}catch(err){$('demoTxt').textContent='Fehler: '+err.message}};fr.readAsText(f,'utf-8');e.target.value=''});
 $('reset').addEventListener('click',()=>{$('reset').hidden=true;src='demo';zeigen()});
 // Frist
 const days=Math.ceil((new Date(2027,0,31,23,59)-new Date())/864e5);
