@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { fakeGitHub } = require('./fake-github');
+const wach = require('./wach');
 const { privateKeyFrom, publicKeyOf, sign } = require('../lib/signing');
 const { fallbackPublicKey, seal } = require('../lib/vault');
 const { AAD } = require('../lib/kalk-abgleich');
@@ -83,6 +84,7 @@ async function startMock() {
   delete env.ELECTRON_RUN_AS_NODE;
   const launch = async (dir = ud) => {
     const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env: { ...env, TRANSOIL_USER_DATA: dir } });
+    await wach(app);
     const w = await app.firstWindow();
     await w.waitForLoadState('domcontentloaded');
     return { app, w };
