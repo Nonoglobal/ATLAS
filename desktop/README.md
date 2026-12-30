@@ -169,3 +169,7 @@ Solange `steuerung.json` leer ist, bekommt jeder PC eine neue Version sofort ang
 - **Zurücknehmen:** PCs mit kleinem Update kehren zur Fassung davor zurück.
 
 Geht das Terminal Dev einmal nicht: Actions › „Version veröffentlichen“ auf GitHub.
+
+### Stille Updates
+
+Im Terminal Dev unter „PCs“ einschaltbar (Voreinstellung: aus). Jeder PC trägt dann die Aufgabe „TransOil Update“ in die Aufgabenplanung des angemeldeten Nutzers ein. Sie startet einmal pro Stunde `TransOil.exe --hintergrund` (`lib/hintergrund.js`): ohne Fenster nachsehen, veröffentlichtes und unterschriebenes Setup laden, still installieren. Ist TransOil offen, passiert nichts. Wer TransOil genau während der Installation öffnet, muss einige Sekunden warten und es noch einmal öffnen.

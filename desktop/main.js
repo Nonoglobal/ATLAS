@@ -58,16 +58,20 @@ if (process.argv.includes('--hintergrund')) {
   start();
 }
 
-const steuerKeys = () => (!app.isPackaged && process.env.TRANSOIL_STEUER_PUB && JSON.parse(process.env.TRANSOIL_STEUER_PUB)) || require('./steuerung.json');
-const loginStore = (sec, n) => new LoginStore({
-  ...config.logins, token: sec.token, fileKey: sec.fileKey, apiBase: sec.apiBase,
-  recoveryPub: (!app.isPackaged && process.env.TRANSOIL_RECOVERY_PUB) || config.recovery.publicKey, fetch: n.fetch,
-});
-const programmUpdater = (sec, n, ordner) => new Updater({
-  owner: config.logins.owner, repo: config.logins.repo, token: sec.token, apiBase: sec.apiBase,
-  publicKey: sec.updateKey, channels: [sec.channel, config.updates.channel], current: app.getVersion(),
-  dir: path.join(app.getPath('temp'), ordner), ...n,
-});
+function steuerKeys() { return (!app.isPackaged && process.env.TRANSOIL_STEUER_PUB && JSON.parse(process.env.TRANSOIL_STEUER_PUB)) || require('./steuerung.json'); }
+function loginStore(sec, n) {
+  return new LoginStore({
+    ...config.logins, token: sec.token, fileKey: sec.fileKey, apiBase: sec.apiBase,
+    recoveryPub: (!app.isPackaged && process.env.TRANSOIL_RECOVERY_PUB) || config.recovery.publicKey, fetch: n.fetch,
+  });
+}
+function programmUpdater(sec, n, ordner) {
+  return new Updater({
+    owner: config.logins.owner, repo: config.logins.repo, token: sec.token, apiBase: sec.apiBase,
+    publicKey: sec.updateKey, channels: [sec.channel, config.updates.channel], current: app.getVersion(),
+    dir: path.join(app.getPath('temp'), ordner), ...n,
+  });
+}
 
 /** Aufruf aus der Aufgabenplanung: ohne Fenster nachsehen, still installieren, beenden (lib/hintergrund.js) */
 function imHintergrund() {
