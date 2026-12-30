@@ -207,12 +207,24 @@
 
   /* ---- LKWs ---- */
   var U = 1, liste = [];
+  function punkt(k, pos) {
+    var s = k.teile, i = 0, j = s.length - 1;
+    while (i < j) { var m = (i + j + 1) >> 1; if (s[m].s <= pos) i = m; else j = m - 1; }
+    var d = pos - s[i].s;
+    return [s[i].x + s[i].dx * d, s[i].y + s[i].dy * d];
+  }
+  // Fahrtrichtung über ein längeres Stück Straße gemittelt, damit kleine Knicke die LKWs nicht zappeln lassen
+  function kurs(t) {
+    var a = punkt(t.k, Math.max(0, t.pos - 20)), b = punkt(t.k, Math.min(t.k.len, t.pos + 20));
+    return Math.atan2((b[1] - a[1]) * t.dir, (b[0] - a[0]) * t.dir);
+  }
+  // Abweichung zwischen Soll- und Ist-Richtung, immer der kürzere Weg herum
+  function abweichung(t) { var d = kurs(t) - t.w; return Math.atan2(Math.sin(d), Math.cos(d)); }
   function setzen(t) {
-    var s = t.k.teile, i = 0, j = s.length - 1;
-    while (i < j) { var m = (i + j + 1) >> 1; if (s[m].s <= t.pos) i = m; else j = m - 1; }
-    var q = s[i], d = t.pos - q.s, ux = q.dx * t.dir, uy = q.dy * t.dir;
+    if (t.w === null) t.w = kurs(t);
+    var p = punkt(t.k, t.pos), ux = Math.cos(t.w), uy = Math.sin(t.w);
     // Rechtsverkehr: etwas neben der Mittellinie
-    var x = q.x + q.dx * d - uy * 1.3 * U, y = q.y + q.dy * d + ux * 1.3 * U;
+    var x = p[0] - uy * 1.3 * U, y = p[1] + ux * 1.3 * U;
     t.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' +
       (Math.atan2(uy, ux) * 180 / Math.PI).toFixed(1) + ') scale(' + U.toFixed(3) + ')');
   }
@@ -223,7 +235,7 @@
       el('rect', { x: -5, y: -1.1, width: 4.6, height: 2.2, rx: 0.3, 'class': 'k-trailer' }),
       el('rect', { x: 0, y: -1.05, width: 2, height: 2.1, rx: 0.4, 'class': 'k-cab' })]);
     lkws.appendChild(g);
-    liste.push({ g: g, k: kanten[i], pos: Math.min(z, kanten[i].len), dir: Math.random() < 0.5 ? 1 : -1, v: 18 + Math.random() * 18 });
+    liste.push({ g: g, k: kanten[i], pos: Math.min(z, kanten[i].len), dir: Math.random() < 0.5 ? 1 : -1, v: 7 + Math.random() * 5, w: null });
   }
 
   /* Beschriftung, Punkte und LKWs bleiben gleich groß, egal wie groß die Karte ist */
@@ -244,7 +256,10 @@
       if (document.hidden) { laeuft = false; return; }
       var dt = zuletzt ? Math.min(0.1, (jetzt - zuletzt) / 1000) : 0; zuletzt = jetzt;
       liste.forEach(function (t) {
-        t.pos += t.v * dt * t.dir;
+        // weich einlenken (höchstens 35 Grad pro Sekunde); solange der LKW noch dreht, fährt er langsamer
+        var ab = abweichung(t), max = 0.6 * dt;
+        t.w += Math.max(-max, Math.min(max, ab * (1 - Math.exp(-dt / 1.1))));
+        t.pos += t.v * dt * t.dir * Math.max(0.12, Math.cos(ab));
         if (t.pos >= t.k.len) { t.pos = t.k.len; weiter(t); }
         else if (t.pos <= 0) { t.pos = 0; weiter(t); }
         setzen(t);

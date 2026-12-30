@@ -561,7 +561,6 @@
       const p = plan(sel);
       const res = p.key ? await ensureRoute(p) : null;
       const now = new Date(), total = p.stops.reduce((a, o) => a + o.qty, 0);
-      const logo = document.querySelector('.brand-logo');
       const leg = (l) => (l ? km(l.d) + (l.t != null ? '<span>' + dur(l.t) + '</span>' : '') : '—');
       const back = res ? res.legs[res.legs.length - 1] : null;
       const missing = p.stops.length - p.routed.length;
@@ -577,23 +576,21 @@
       if (anduril && document.fonts) { try { await Promise.race([Promise.all(['500 10px "TO Grotesk"', '600 10px "TO Grotesk"', '500 10px "TO Mono"'].map((f) => document.fonts.load(f))), sleep(2500)]); } catch (e) {} }
       const two = (n) => String(n).padStart(2, '0');
       const meta = (k, v, cls) => '<div><i>' + k + '</i><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>';
-      const headAn = '<div class="hd"><div class="hdt"><img src="bilder/logo-druck.png" alt="TRANSOIL"><span class="m">Disposition · Tourenplan für den Fahrer</span><span class="ar">↓</span></div>'
-        + '<h1>Tourenplan <i>Heizöl</i></h1><div class="meta m">'
+      const headAn = '<div class="meta m">'
         + meta('Liefertag', esc(dayShort(sel)), 'y') + meta('Stopps', two(p.stops.length)) + meta('Gesamt', lit(total))
-        + meta('Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + meta('Route', VIA[p.via]) + meta('Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—') + '</div></div>';
+        + meta('Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + meta('Route', VIA[p.via]) + meta('Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—') + '</div>';
       const spec = (n, k, v, cls) => '<div' + (cls ? ' class="' + cls + '"' : '') + '><span class="dp-k">[' + n + '] ' + k + '</span><b>' + v + '</b></div>';
       const compact = p.stops.length > 8;
-      const html = '<div class="dp-sheet' + (compact ? ' dp-compact' : '') + (anduril ? ' an' : '') + '">'
-        + (anduril ? headAn : '<div class="dp-head"><div><div class="dp-k">Trans-Oil · Heizöl · Disposition</div><div class="dp-title">Tourenplan</div><div class="dp-date">' + esc(dayLong(sel)) + '</div></div>'
-        + (logo ? '<img class="dp-logo" alt="" src="' + esc(logo.getAttribute('src')) + '">' : '') + '</div>'
-        + '<div class="dp-specs">' + spec('01', 'Stopps', String(p.stops.length), 'y') + spec('02', 'Liter gesamt', lit(total))
+      const html = '<div class="to-blatt dp-sheet' + (compact ? ' dp-compact' : '') + (anduril ? ' an' : '') + '">'
+        + TransoilDruck.ecke() + TransoilDruck.kopf('Tourenplan Heizöl', dayLong(sel)) + '<div class="to-inhalt">'
+        + (anduril ? headAn : '<div class="dp-specs">' + spec('01', 'Stopps', String(p.stops.length), 'y') + spec('02', 'Liter gesamt', lit(total))
         + spec('03', 'Strecke', res ? km(res.d) + (res.road ? '' : '*') : '—') + spec('04', 'Fahrzeit ca.', res && res.t != null ? dur(res.t) : '—')
         + spec('05', 'Route', VIA[p.via]) + '</div>')
         + '<div class="dp-tw"><table><colgroup><col style="width:7%"><col style="width:24%"><col style="width:27%"><col style="width:11%"><col><col style="width:12%"></colgroup>'
         + '<thead><tr><th>Nr.</th><th>Kunde</th><th>Lieferort</th><th class="r">Liter</th><th>Notiz</th><th class="r">Anfahrt</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-        + '<div class="dp-mapwrap"><div class="dp-k dp-maplabel">[Route] Reihenfolge wie oben · ' + VIA[p.via] + ' · Start und Ziel ' + LAGER.name + (missing ? ' · ' + missing + ' Stopp' + (missing === 1 ? '' : 's') + ' ohne Kartenpunkt' : '') + '</div><div id="dpPrintMap"></div></div>'
-        + '<div class="dp-foot' + (anduril ? ' m' : '') + '"><span>Stand ' + now.toLocaleDateString('de-AT') + ' ' + now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + '</span>'
-        + '<span>' + (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte: basemap.at · Grenze: Statistik Austria · Adressen und Route: © OpenStreetMap-Mitwirkende</span></div></div>';
+        + '<div class="dp-mapwrap"><div class="dp-k dp-maplabel">[Route] Reihenfolge wie oben · ' + VIA[p.via] + ' · Start und Ziel ' + LAGER.name + (missing ? ' · ' + missing + ' Stopp' + (missing === 1 ? '' : 's') + ' ohne Kartenpunkt' : '') + '</div><div id="dpPrintMap"></div></div></div>'
+        + TransoilDruck.fuss('Stand ' + now.toLocaleDateString('de-AT') + ' ' + now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }),
+          (res && !res.road ? '* Luftlinie, Straßenroute war nicht erreichbar · ' : 'Fahrzeit geschätzt, ohne Abladen · ') + 'Karte: basemap.at · Grenze: Statistik Austria · Adressen und Route: © OpenStreetMap-Mitwirkende') + '</div>';
       const box = $('printDispo');
       box.innerHTML = html;
       box.style.cssText = 'display:block;position:absolute;left:-10000px;top:0';

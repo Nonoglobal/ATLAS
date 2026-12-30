@@ -1,6 +1,5 @@
 // TransOil-Rechenkern: alle Kalkulationen (Diesel, Benzin, Heizöl, Lager, THG) als Tabellen mit Zellen und Formeln wie in Excel.
-// Die Seiten rechnen damit, der DEV-Bereich im Windows-Programm zeigt und ändert dieselben Tabellen.
-// Hier stehen die Anfangswerte. Änderungen aus dem DEV-Bereich liegen getrennt davon (nur im Programm).
+// Hier stehen die Anfangswerte. Gespeicherte Abweichungen davon liegen getrennt (nur im Programm).
 //
 // Zellen haben feste Namen „zeile.spalte“. In Formeln steht intern {zeile.spalte}; $ davor heißt fest wie in Excel
 // ({$zeile.$spalte} = $C$5). In der Anzeige wird daraus C5. So bleiben Änderungen gültig, wenn Zeilen dazukommen.
@@ -540,7 +539,7 @@
     };
   }
 
-  // ---------- Änderungen aus dem DEV-Bereich ----------
+  // ---------- Gespeicherte Abweichungen ----------
   const isRaw = (v) => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 2000);
   /** Lässt nur bekannte, änderbare Zellen mit gültigem Inhalt durch. */
   function clean(o) {
@@ -669,7 +668,7 @@
     return out;
   }
 
-  // Offene Seite im Programm: neue Werte aus dem DEV-Bereich gelten sofort.
+  // Offene Seite im Programm: neue gespeicherte Werte gelten sofort.
   //  - Seiten mit onUpdate zeichnen sich neu, Eingaben bleiben stehen.
   //  - Andere Seiten laden neu. Hat der Nutzer dort schon etwas eingetippt, fragt erst ein Knopf.
   let onNew = null;

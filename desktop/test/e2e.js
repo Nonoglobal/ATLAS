@@ -11,6 +11,9 @@ const crypto = require('crypto');
 const { fakeGitHub } = require('./fake-github');
 const { privateKeyFrom, publicKeyOf, sign } = require('../lib/signing');
 const { fallbackPublicKey, seal } = require('../lib/vault');
+const { AAD } = require('../lib/kalk-abgleich');
+const { fileKeyFrom } = require('../lib/secrets');
+const config = require('../config');
 
 const REC = 'E2E-Notfall-Passwort';
 const PW = 'E2E-Passwort-123';
@@ -98,6 +101,8 @@ async function startMock() {
     await w.click('button[type=submit]');
   };
 
+  mock.gh.files.set(config.kalk.path, { sha: 'kalk1', content: Buffer.from(JSON.stringify({ v: 1, box: seal(fileKeyFrom('test-datei-schluessel-123'), Buffer.from(JSON.stringify({ v: 1, rev: 1, sheets: { heizoel: { cells: { 'pnr.w': 0.5 }, labels: {} } } })), AAD) })) });
+
   // 1. Login anlegen und anmelden
   let { app, w } = await launch();
   await w.waitForSelector('#user');
@@ -115,6 +120,9 @@ async function startMock() {
   fs.writeFileSync(path.join(ud, 'daten', 'daten.enc'), JSON.stringify({ v: 1, box: seal(alt, Buffer.from(JSON.stringify({ 'e2e-alt': 'AUS-2.1' })), 'transoil:daten') }));
   await login(w);
   let m = await waitWin(app, /index\.html/);
+  // Früher gespeicherte Kalkulationswerte gelten weiter
+  await m.waitForFunction(() => /"pnr\.w":0\.5/.test(localStorage.getItem('transoil-kalkulation') || ''), null, { timeout: 15000 }).catch(() => {});
+  check('Gespeicherte Kalkulationswerte kommen auf diesen PC', await m.evaluate(() => /"pnr\.w":0\.5/.test(localStorage.getItem('transoil-kalkulation') || '')));
   check('Daten aus Version 2.1 übernommen', (await m.evaluate(() => localStorage.getItem('e2e-alt'))) === 'AUS-2.1');
   // „Was ist neu“ erscheint beim ersten Start dieser Version
   const nw = await waitWin(app, /login\.html#neu/);
@@ -227,6 +235,31 @@ async function startMock() {
   check('Eingetragene Bruttopreise stehen auf der Übersicht', karten === '1,80€ 1,70€ 1,60€ 1,55€', karten);
   if (process.env.E2E_SHOTS) await m.screenshot({ path: path.join(process.env.E2E_SHOTS, 'lager-bombe.png') });
 
+  // 3c. Verkaufspreise drucken: Blatt „Heizölberechnung“
+  const lagerPdf = async (name) => {
+    if (!process.env.E2E_SHOTS) return;
+    const pdf = await app.evaluate(async ({ BrowserWindow }) => {
+      const x = BrowserWindow.getAllWindows().find((y) => /heizoel-lager/.test(y.webContents.getURL()));
+      return (await x.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })).toString('base64');
+    });
+    fs.writeFileSync(path.join(process.env.E2E_SHOTS, name), Buffer.from(pdf, 'base64'));
+  };
+  await m.evaluate(() => { window.print = () => { window.e2eBlatt = document.getElementById('printOrders').textContent.replace(/\s+/g, ' '); }; });
+  for (const [seite, knopf] of [['dashboard', '#dashboard [data-preisdruck]'], ['settings', '#pricePrint']]) {
+    await m.click('nav button[data-page=' + seite + ']');
+    await m.evaluate(() => { window.e2eBlatt = ''; });
+    await m.click(knopf);
+    const blatt = await m.evaluate(() => window.e2eBlatt);
+    // Mischpreis 1,2157 netto = 1,46 brutto (aufgerundet)
+    check('Verkaufspreise drucken (' + seite + ')', ['Heizölberechnung', '1,46+ 9 c/ltab3000 lt=1,55', '1,46+ 14 c/ltab1500 lt=1,60', '1,46+ 24 c/ltab1000 lt=1,70', '1,46+ 34 c/ltab500 lt=1,80', 'Heizölauslieferungen'].every((t) => blatt.includes(t)), blatt.slice(0, 420));
+  }
+  await m.fill('#vk0', '1.99'); await m.evaluate(() => { window.e2eBlatt = ''; }); await m.click('#pricePrint');
+  check('Nicht gespeicherte Preise werden nicht gedruckt', (await m.evaluate(() => window.e2eBlatt)) === '' && /zuerst/.test(await m.textContent('#settingsMsg')));
+  await m.fill('#vk0', '1.80');
+  if (process.env.E2E_SHOTS) await m.screenshot({ path: path.join(process.env.E2E_SHOTS, 'einstellungen.png'), fullPage: true });
+  await m.evaluate('printPrices=true;buildPrintOrders()'); await lagerPdf('verkaufspreise.pdf'); await m.evaluate('printPrices=false');
+  await m.click('nav button[data-page=dashboard]');
+
   // 4. Liefernotiz: Vorbestellungen eines Liefertags
   await m.evaluate(() => {
     const d = JSON.parse(localStorage.getItem('transoil-heizoel-v1') || '{}');
@@ -242,6 +275,12 @@ async function startMock() {
     localStorage.setItem('transoil-heizoel-v1', JSON.stringify(d));
   });
   await m.goto('app://transoil/heizoel-lager.html'); await sleep(2500);
+  for (const st of ['standard', 'anduril']) {
+    await m.evaluate((v) => { const e = document.getElementById('printStyle'); e.value = v; e.onchange({ target: e }); }, st); await sleep(400);
+    await m.evaluate('printDay=null;buildPrintOrders()'); await lagerPdf('vorbestellungen-' + st + '.pdf');
+  }
+  await m.evaluate(() => { const e = document.getElementById('printStyle'); e.value = 'standard'; e.onchange({ target: e }); });
+  check('Vorbestellungen drucken: Bogen, Titel und Strich unten', await m.evaluate(() => { buildPrintOrders(); return !!document.querySelector('#printOrders .to-ecke path') && document.querySelector('#printOrders h1').textContent === 'Vorbestellungen Heizöl' && !!document.querySelector('#printOrders .to-strich'); }));
   await m.click('#to-tools button.liefernotiz');
   const n = await waitWin(app, /liefernotiz\.html/);
   await n.waitForFunction(() => document.querySelectorAll('#pRows tr').length > 0);
@@ -251,7 +290,8 @@ async function startMock() {
   check('Liefernotiz: 3 Vorbestellungen am 18.12.', rows === 3, rows);
   const total = (await n.textContent('#pGesamt')).replace(/\s/g, ' ');
   check('Liefernotiz: Gesamtliter unten', /5[.\u202f ]?300 Liter/.test(total), total);
-  check('Liefernotiz: Name der Person', (await n.textContent('#pPerson')) === 'Test Person');
+  check('Liefernotiz: Name der Person', (await n.textContent('#pFoot')).includes('von Test Person'));
+  check('Liefernotiz: Bogen, Titel und Strich unten', await n.evaluate(() => !!document.querySelector('#page .to-ecke path') && document.querySelector('#page .to-kopf h1').textContent === 'Liefernotiz Heizöl' && !!document.querySelector('#page .to-strich')));
   const rowText = await n.textContent('#pRows');
   check('Liefernotiz: Kundennummer, Lieferort und Notiz', rowText.includes('K-1042') && rowText.includes('9500 Villach') && rowText.includes('Tank im Keller'));
   if (process.env.E2E_SHOTS) {
@@ -262,6 +302,13 @@ async function startMock() {
       return (await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })).toString('base64');
     });
     fs.writeFileSync(path.join(process.env.E2E_SHOTS, 'liefernotiz.pdf'), Buffer.from(pdf, 'base64'));
+    await n.click('.seg label:nth-child(2)'); await sleep(500);
+    const pdf2 = await app.evaluate(async ({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => /liefernotiz/.test(x.webContents.getURL()));
+      return (await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })).toString('base64');
+    });
+    fs.writeFileSync(path.join(process.env.E2E_SHOTS, 'liefernotiz-anduril.pdf'), Buffer.from(pdf2, 'base64'));
+    await n.click('.seg label:nth-child(1)'); await sleep(200);
   }
   await n.close();
 
