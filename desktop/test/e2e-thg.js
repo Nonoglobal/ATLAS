@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { fakeGitHub } = require('./fake-github');
+const wach = require('./wach');
 const { LoginStore } = require('../lib/logins');
 const { fileKeyFrom } = require('../lib/secrets');
 const config = require('../config');
@@ -46,6 +47,7 @@ function check(name, ok, info) {
     const env = { ...process.env, TRANSOIL_USER_DATA: ud, TRANSOIL_LOGIN_TOKEN: TOKEN, TRANSOIL_LOGIN_KEY: KEY, TRANSOIL_LOGIN_API: api, TRANSOIL_UPDATE_CHANNEL: 'desktop-test' };
     delete env.ELECTRON_RUN_AS_NODE;
     const app = await electron.launch({ executablePath: require('electron'), args: [APP, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env });
+    await wach(app);
     app.on('window', (p) => { p.on('pageerror', (e) => errors.push(p.url() + ': ' + e.message)); p.on('console', (c) => { if (c.type() === 'error' && /Content Security|Refused/.test(c.text())) errors.push(p.url() + ': ' + c.text()); }); });
     const w = await app.firstWindow();
     await w.waitForSelector('#pw');
