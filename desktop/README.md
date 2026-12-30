@@ -159,3 +159,13 @@ sich (in `daten/neuigkeiten.json`), welche Einträge er schon gezeigt hat.
 ## Terminal Dev
 
 Das Entwickler-Programm liegt in `terminal/` (eigenes README). Neue oder umbenannte Funktionen bitte in `terminal/karte.json` eintragen, damit sie in der Mindmap richtig erscheinen. Pause und Update-Pflicht nimmt das Hauptprogramm nur mit gültiger Unterschrift an (`lib/steuerung.js`, öffentlicher Schlüssel in `steuerung.json`).
+
+### Veröffentlichen
+
+Solange `steuerung.json` leer ist, bekommt jeder PC eine neue Version sofort angeboten. Sobald dort der Schlüssel des Terminal Dev steht, legt der Bau neue Versionen nur in die Warteliste. Im Terminal Dev wird entschieden:
+
+- **Klein:** nur neue Seiten (`*.html`, `*.js`, `*.css`, Bilder), ohne Neustart. Unberührte Seiten wechseln sofort, sonst beim nächsten Öffnen. Geht nur, wenn sich unter `desktop/` nichts geändert hat (außer `aenderungen.json`).
+- **Normal:** Setup mit Hinweisfenster wie bisher.
+- **Zurücknehmen:** PCs mit kleinem Update kehren zur Fassung davor zurück.
+
+Geht das Terminal Dev einmal nicht: Actions › „Version veröffentlichen“ auf GitHub.

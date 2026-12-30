@@ -12,26 +12,26 @@ import { json } from '@codemirror/lang-json';
 import { tags as t } from '@lezer/highlight';
 
 const farben = syntaxHighlighting(HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.controlKeyword, t.moduleKeyword], color: '#F7F635' },
+  { tag: [t.keyword, t.operatorKeyword, t.controlKeyword, t.moduleKeyword], color: '#3B9DFF' },
   { tag: [t.string, t.special(t.string), t.attributeValue], color: '#a8e6c1' },
   { tag: [t.number, t.bool, t.null, t.atom, t.unit, t.color], color: '#ffb68a' },
   { tag: [t.comment, t.meta], color: '#767b8d', fontStyle: 'italic' },
   { tag: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.function(t.variableName))], color: '#9ecbff' },
-  { tag: [t.tagName, t.angleBracket], color: '#F7F635' }, { tag: [t.attributeName, t.className], color: '#c9b8ff' },
+  { tag: [t.tagName, t.angleBracket], color: '#3B9DFF' }, { tag: [t.attributeName, t.className], color: '#c9b8ff' },
   { tag: [t.propertyName], color: '#dfe3ee' }, { tag: [t.regexp], color: '#ff9db0' }, { tag: [t.operator, t.punctuation, t.bracket], color: '#9DA2B3' },
 ]));
 
 const thema = EditorView.theme({
   '&': { color: '#eceef4', backgroundColor: 'transparent', fontSize: '12.5px' },
   '.cm-scroller': { fontFamily: '"JetBrains Mono",monospace', lineHeight: '1.6', fontVariantLigatures: 'none' },
-  '.cm-content': { caretColor: '#F7F635', padding: '8px 0' },
-  '.cm-cursor': { borderLeftColor: '#F7F635', borderLeftWidth: '2px' },
+  '.cm-content': { caretColor: '#3B9DFF', padding: '8px 0' },
+  '.cm-cursor': { borderLeftColor: '#3B9DFF', borderLeftWidth: '2px' },
   '&.cm-focused': { outline: 'none' },
-  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'rgba(247,246,53,.2)' },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'rgba(59,157,255,.2)' },
   '.cm-gutters': { backgroundColor: 'transparent', color: '#565a68', border: 'none', paddingLeft: '6px' },
-  '.cm-activeLine': { backgroundColor: 'rgba(157,162,179,.07)' }, '.cm-activeLineGutter': { backgroundColor: 'transparent', color: '#F7F635' },
-  '.cm-matchingBracket': { backgroundColor: 'rgba(247,246,53,.22)', outline: 'none' },
-  '.cm-searchMatch': { backgroundColor: 'rgba(247,246,53,.25)' }, '.cm-selectionMatch': { backgroundColor: 'rgba(157,162,179,.18)' },
+  '.cm-activeLine': { backgroundColor: 'rgba(157,162,179,.07)' }, '.cm-activeLineGutter': { backgroundColor: 'transparent', color: '#3B9DFF' },
+  '.cm-matchingBracket': { backgroundColor: 'rgba(59,157,255,.22)', outline: 'none' },
+  '.cm-searchMatch': { backgroundColor: 'rgba(59,157,255,.25)' }, '.cm-selectionMatch': { backgroundColor: 'rgba(157,162,179,.18)' },
   '.cm-changedLine': { backgroundColor: 'rgba(107,227,164,.09) !important' }, '.cm-changedText': { background: 'rgba(107,227,164,.26) !important', borderRadius: '2px' },
   '.cm-deletedChunk': { backgroundColor: 'rgba(255,107,107,.1)' }, '.cm-deletedChunk .cm-deletedText': { background: 'rgba(255,107,107,.3)' },
   '.cm-changeGutter': { width: '3px', paddingLeft: '0' }, '.cm-changedLineGutter': { background: '#6be3a4' }, '.cm-deletedLineGutter': { background: '#ff6b6b' },

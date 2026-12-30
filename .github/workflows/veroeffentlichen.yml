@@ -1,0 +1,31 @@
+name: Version veröffentlichen
+
+# Ersatzweg, falls das Terminal Dev einmal nicht geht. Normal wird dort auf „Veröffentlichen“ gedrückt.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, zum Beispiel 2.2.120'
+        required: true
+      art:
+        description: 'normal = mit Installation, klein = ohne Neustart, zurueck = zurücknehmen'
+        type: choice
+        options: [normal, klein, zurueck]
+        default: normal
+
+permissions:
+  contents: read
+
+jobs:
+  freigeben:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: node desktop/scripts/freigeben.js "$VERSION" "$ART"
+        env:
+          VERSION: ${{ inputs.version }}
+          ART: ${{ inputs.art }}
+          TRESOR_TOKEN: ${{ secrets.TRESOR_TOKEN }}

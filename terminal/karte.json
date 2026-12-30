@@ -118,6 +118,8 @@
       "code": [["desktop/main.js", "// ---------- Sperren ----------", "function about()"]] },
     { "id": "prog-updates", "in": "programm", "name": "Updates", "text": "Sucht, prüft und installiert neue Versionen.",
       "code": [["desktop/lib/updater.js"], ["desktop/lib/restart.js"], ["desktop/lib/signing.js"], ["desktop/main.js", "// ---------- Updates ----------", "function openMain()"], ["desktop/lib/update-neustart.ps1"]] },
+    { "id": "prog-klein", "in": "programm", "name": "Kleine Updates", "text": "Neue Seiten ohne Neustart. Unberührte Seiten wechseln sofort, sonst beim nächsten Öffnen. Dazu die Warteliste zum Veröffentlichen.",
+      "code": [["desktop/lib/seiten.js"], ["desktop/main.js", "// ---------- Kleine Updates ohne Neustart", "// ---------- Pause und Update-Pflicht aus dem Terminal Dev"], ["desktop/ui/shim.js", "// Kleines Update während der Arbeit", "    var upd = function () {"], ["desktop/lib/freigabe.js"]] },
     { "id": "prog-steuerung", "in": "programm", "name": "Pause & Pflicht-Updates", "text": "Hört auf das Terminal Dev: Programm für alle anhalten oder einen PC zuerst aktualisieren lassen.",
       "code": [["desktop/lib/steuerung.js"], ["desktop/main.js", "// ---------- Pause und Update-Pflicht aus dem Terminal Dev", "  function softUnlock() {"], ["desktop/ui/login.js", "// ---------- Pause und „erst updaten, dann arbeiten“", "  api.onSperre(async () => {"], ["desktop/steuerung.json"]] },
     { "id": "prog-neu", "in": "programm", "name": "Was ist neu", "text": "Fenster mit den Änderungen nach jedem Update.",
@@ -134,6 +136,6 @@
     { "id": "tech-aufbau", "in": "technik", "name": "Aufbau-Animation", "text": "Mauszeiger setzen die Seite zusammen, wenn man einen Bereich öffnet.",
       "code": [["aufbau.js"], ["desktop/ui/shim.js", "// ---------- Aufbau-Animation"]] },
     { "id": "tech-bau", "in": "technik", "name": "Bau & Prüfung", "text": "Baut auf GitHub das Setup, prüft es unter Windows und stellt es bereit.",
-      "code": [[".github/workflows/desktop-windows.yml"], [".github/workflows/terminal-windows.yml"], ["desktop/scripts/publish.js"], ["desktop/scripts/write-secrets.js"]] }
+      "code": [[".github/workflows/desktop-windows.yml"], [".github/workflows/terminal-windows.yml"], [".github/workflows/veroeffentlichen.yml"], ["desktop/scripts/publish.js"], ["desktop/scripts/write-secrets.js"]] }
   ]
 }

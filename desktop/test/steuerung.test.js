@@ -16,7 +16,7 @@ const setup = () => {
   const store = new LoginStore({ owner: 'o', repo: 'r', branch: 'main', path: 'x', token: 't', fileKey: Buffer.alloc(32, 1), recoveryPub: '', fetch: gh.fetch });
   const k = S.neueSchluessel(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'to-st-'));
   const legen = (b, key = k) => gh.files.set(S.BEFEHLE, { content: Buffer.from(JSON.stringify(S.unterschreiben(key.geheim, b))), sha: 's' + Math.random() });
-  const pc = (o = {}) => { const log = []; const s = S.setupSteuerung({ keys: k.oeffentlich, dir, version: '2.2.99', getStore: () => store, updateDa: async () => null, onChange: (x) => log.push(x), ...o }); return Object.assign(s, { log }); };
+  const pc = (o = {}) => { const log = []; const s = S.setupSteuerung({ keys: k.oeffentlich, dir, version: () => '2.2.99', getStore: () => store, updateDa: async () => null, onChange: (x) => log.push(x), ...o }); return Object.assign(s, { log }); };
   return { gh, store, k, dir, legen, pc };
 };
 

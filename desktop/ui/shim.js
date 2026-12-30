@@ -184,6 +184,26 @@
       if (m) window.toMeldung(m.titel, m.pause ? { art: 'info', unter: m.text, dauer: 50000 } : { art: m.ok ? 'ok' : 'fehler', unter: m.text, dauer: 7000, knopf: { text: 'Ordner öffnen', klick: function () { if (b.ui) b.ui.action('thg-backup'); } } });
     }
     if (b.meldung && !isAblage && !isExtra) { showMsg(); b.meldung.onNeu(showMsg); }
+    // Kleines Update während der Arbeit: Eine Seite, in der noch niemand etwas gemacht hat, wechselt sofort weich.
+    // Sonst bleibt sie genau so stehen, und die neue Fassung kommt beim nächsten Öffnen.
+    if (b.seiten && !isAblage && window.top === window) {
+      var benutzt = false, wartet = false;
+      ['pointerdown', 'keydown', 'input'].forEach(function (n) { window.addEventListener(n, function (e) { if (e.isTrusted && !(e.target && e.target.closest && e.target.closest('#to-bar,#to-meldungen,#to-upd'))) benutzt = true; }, true); });
+      var wechseln = function () {
+        var fertig = function () { location.reload(); };
+        if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches || !document.body.animate) return fertig();
+        document.body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease', fill: 'forwards' }).onfinish = fertig;
+      };
+      var zeigen = function (x, offen) {
+        if (isExtra || typeof window.toMeldung !== 'function') return;
+        window.toMeldung(x.zurueck ? 'Kleines Update zurückgenommen' : 'Kleines Update ist da', { art: 'ok', unter: (x.titel ? x.titel + '. ' : '') + (offen ? 'Hier zu sehen, sobald du die Seite neu öffnest.' : ''), dauer: offen ? 9000 : 5000, knopf: offen ? { text: 'Jetzt zeigen', klick: wechseln } : null });
+      };
+      b.seiten.onNeu(function (x) {
+        if (benutzt) { if (!wartet) zeigen(x, true); wartet = true; try { b.seiten.holen(); } catch (e) {} return; }
+        wechseln(); // die Meldung zeigt dann die neue Seite
+      });
+      if (!isExtra) setTimeout(function () { var x = null; if (benutzt && wartet) return; try { x = b.seiten.holen(); } catch (e) {} if (x) zeigen(x, false); }, 900);
+    }
     var upd = function () {
       var se = document.scrollingElement || document.documentElement;
       bar.classList.toggle('scrolled', !isAblage && se.scrollTop > 6);

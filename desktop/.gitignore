@@ -2,3 +2,5 @@ node_modules/
 web/
 dist/
 secrets.json
+bau.json
+paket/

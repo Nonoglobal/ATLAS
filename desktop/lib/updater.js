@@ -7,7 +7,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { verify } = require('./signing');
 
-const ASSET_RE = /^TransOil-Setup-(\d+)\.(\d+)\.(\d+)\.exe$/;
+const NAME = 'TransOil-Setup';
+const assetRe = (name) => new RegExp('^' + name + '-(\\d+)\\.(\\d+)\\.(\\d+)\\.exe$');
 const RUN_DIR = 'laden-'; // jeder Download bekommt einen eigenen Unterordner laden-xxxxxx
 // Windows meldet so, dass gerade ein anderes Programm (z. B. der Virenscanner) die Datei festhält
 const LOCKED = new Set(['EPERM', 'EACCES', 'EBUSY']);
@@ -53,11 +54,13 @@ class Updater {
    * @param {string} o.dir         Ordner für den Download
    * @param {string} o.publicKey   öffentlicher Schlüssel für die Unterschrift
    * @param {Function} o.fetch
+   * @param {string} [o.name]        Anfang des Dateinamens (Terminal Dev: TransOil-Terminal-Dev-Setup)
    * @param {number[]} [o.renameWaits]  Pausen (ms) zwischen den Versuchen beim Umbenennen
    * @param {Function} [o.locate]  (url, headers) => Ziel einer Weiterleitung oder null
    */
   constructor(o) {
     Object.assign(this, { apiBase: 'https://api.github.com', renameWaits: [250, 500, 1000, 2000, 3000, 4000, 5000] }, o);
+    this.re = assetRe(o.name || NAME);
     this.channels = [...new Set((o.channels || []).filter(Boolean))];
   }
 
@@ -83,16 +86,22 @@ class Updater {
     return res.json();
   }
 
-  /** Sucht die neueste Version. Ergebnis: { current, latest|null } */
-  async check() {
+  /** Alle Releases im Speicher */
+  async liste() {
     if (!this.configured()) throw new UpdateError('Updates sind in dieser Version nicht eingerichtet.', 'config');
-    const list = await this.api('/releases?per_page=50');
+    const l = await this.api('/releases?per_page=50');
+    return Array.isArray(l) ? l : [];
+  }
+
+  /** Sucht die neueste Version. Ergebnis: { current, latest|null } */
+  async check(schon) {
+    const list = schon || await this.liste();
     const found = [];
-    for (const rel of Array.isArray(list) ? list : []) {
+    for (const rel of list) {
       if (!rel || !this.channels.includes(rel.tag_name)) continue;
       const assets = (rel.assets || []).filter((a) => a && a.state !== 'starter' && a.size > 0);
       for (const a of assets) {
-        const m = ASSET_RE.exec(a.name);
+        const m = this.re.exec(a.name);
         const sig = assets.find((x) => x.name === a.name + '.sig');
         if (!m || !sig || sig.size > 4096) continue;
         const version = m[1] + '.' + m[2] + '.' + m[3];
@@ -128,7 +137,7 @@ class Updater {
 
   /** Lädt die Setup-Datei, prüft Größe und Prüfsumme. onProgress(bytes, total) */
   async download(info, onProgress) {
-    if (!info || !ASSET_RE.test(info.name) || !Number.isFinite(info.id) || !/^[0-9a-f]{64}$/.test(info.sha256)) throw new UpdateError('Ungültiges Update.', 'input');
+    if (!info || !this.re.test(info.name) || !Number.isFinite(info.id) || !/^[0-9a-f]{64}$/.test(info.sha256)) throw new UpdateError('Ungültiges Update.', 'input');
     fs.mkdirSync(this.dir, { recursive: true });
     // Eigener Ordner je Versuch: eine noch gesperrte Datei von vorher kann so nicht im Weg sein
     const run = fs.mkdtempSync(path.join(this.dir, RUN_DIR));
@@ -174,7 +183,7 @@ class Updater {
   cleanup() {
     try {
       for (const f of fs.readdirSync(this.dir)) {
-        if (!ASSET_RE.test(f) && !f.endsWith('.teil') && !f.startsWith(RUN_DIR)) continue;
+        if (!this.re.test(f) && !f.endsWith('.teil') && !f.startsWith(RUN_DIR)) continue;
         try { fs.rmSync(path.join(this.dir, f), { recursive: true, force: true }); } catch (e) { /* noch gesperrt: beim nächsten Start */ }
       }
     } catch (e) { /* Ordner gibt es nicht */ }

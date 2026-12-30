@@ -62,6 +62,8 @@ dev.beiStand((neu) => {
   const st = $('#status'); st.className = neu.fehler ? 'fehler' : '';
   st.querySelector('span').textContent = neu.fehler ? 'Keine Verbindung' : neu.baut ? 'Version ' + neu.baut + ' wird gebaut' : 'Version ' + (neu.version || '?') + (neu.verbunden.token ? ', live' : '');
   st.title = neu.fehler || 'Zuletzt geladen um ' + uhr(neu.geladen || Date.now()) + '. Klicken lädt neu.';
+  const un = document.querySelector('[data-tafel=updates]'), n = (neu.warten || []).filter((v) => v.neuer).length; un.querySelector('em')?.remove(); if (n) un.append(h('em', {}, n));
+  if (auf === 'updates' && !neu.leer) updatesBlatt();
   document.querySelector('[data-tafel=verbindung]').classList.toggle('punkt', !neu.verbunden.aktiv);
   if (neu.fehler && !alt) melden(neu.fehler, true);
   if (neu.leer) return;
@@ -188,7 +190,7 @@ async function oeffnen(id, reiter = 'code', leise) {
       h('div', { class: 'weg' }, weg(id).slice(0, -1).flatMap((x, i) => [i ? '/' : null, h('button', { type: 'button', onclick: () => oeffnen(x.id) }, x.name)])),
       h('h1', {}, b.name), h('p', {}, b.text),
       h('div', { class: 'zeichen' },
-        b.arbeiten.map((a) => h('span', { class: 'gelb' }, 'In Arbeit: ' + a.titel)),
+        b.arbeiten.map((a) => h('span', { class: 'akzent' }, 'In Arbeit: ' + a.titel)),
         b.stand === 'pausiert' && h('span', {}, 'Zurzeit nicht im Programm'), b.stand === 'geplant' && b.art !== 'geist' && h('span', {}, 'Geplant'), b.art === 'geist' && h('span', {}, 'Kommt neu dazu'),
         v && h('span', {}, 'Geändert ' + wann(v.datum)), b.zeilen > 0 && h('span', {}, anzahl(b.zeilen, 'Zeile', 'Zeilen')))),
     r, blatt, fuss);
@@ -287,10 +289,10 @@ async function vorgaengeLaden() {
   s.replaceChildren(h('h2', {}, 'Deine Änderungen'), ...vorgaenge.map((v) => {
     const gut = v.pruefung === 'gut', schlecht = v.pruefung === 'fehler'; let sicher = false;
     const frei = h('button', { class: 'knopf klein', type: 'button', onclick: async (e) => {
-      if (!sicher) { sicher = true; frei.textContent = 'An alle PCs senden?'; setTimeout(() => { sicher = false; frei.textContent = 'Freigeben'; }, 4000); return; }
-      if (await ruf(() => dev.freigeben(v.pr), e.currentTarget)) { melden('Freigegeben. In etwa 10 Minuten gibt es das Update für alle.'); vorgaenge = vorgaenge.filter((x) => x !== v); e.target.closest('.vor').remove(); }
-    } }, 'Freigeben');
-    return h('div', { class: 'vor' }, v.titel, h('p', {}, !gut && !schlecht && h('i', { class: 'dreh' }), gut ? 'Geprüft. Bereit für alle PCs.' : schlecht ? 'Die Prüfung hat einen Fehler gefunden.' : 'Wird unter Windows geprüft …'),
+      if (!sicher) { sicher = true; frei.textContent = 'Wirklich übernehmen?'; setTimeout(() => { sicher = false; frei.textContent = 'Übernehmen'; }, 4000); return; }
+      if (await ruf(() => dev.freigeben(v.pr), e.currentTarget)) { melden('Übernommen. In etwa 10 Minuten steht es unter „Updates“ bereit.'); vorgaenge = vorgaenge.filter((x) => x !== v); e.target.closest('.vor').remove(); }
+    } }, 'Übernehmen');
+    return h('div', { class: 'vor' }, v.titel, h('p', {}, !gut && !schlecht && h('i', { class: 'dreh' }), gut ? 'Geprüft und bereit.' : schlecht ? 'Die Prüfung hat einen Fehler gefunden.' : 'Wird unter Windows geprüft …'),
       h('div', { class: 'knoepfe' }, gut && frei, schlecht && h('button', { class: 'knopf klein leise', type: 'button', onclick: () => ruf(() => dev.link(v.pruefLink || v.link)) }, 'Fehler ansehen'),
         h('button', { class: 'knopf klein leise', type: 'button', onclick: async (e) => { if (await ruf(() => dev.verwerfen(v.pr), e.currentTarget)) { melden('Verworfen.'); vorgaengeLaden(); } } }, 'Verwerfen')));
   }));
@@ -301,8 +303,9 @@ async function vorgaengeLaden() {
 const pcBild = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', 'M2 3h12v8H2zM5.5 14h5M8 11v3'); s.append(p); return s; };
 function befehleSetzen(b) { befehle = b; document.body.classList.toggle('pausiert', !!(b && b.pause && b.pause.bis > Date.now())); }
 async function tafel(name) {
-  raeumen(); ++lauf; offen = null; mm.wahl = null; auf = name; navZeigen(); tafelAuf(true); mm.alles();
+  raeumen(); ++lauf; offen = null; mm.wahl = null; auf = name; navZeigen(); T.classList.toggle('breit', name === 'updates'); tafelAuf(true); mm.alles();
   const blatt = h('div', { class: 'blatt' }), kopf = (t, u) => h('div', { class: 'kopf', style: 'padding-bottom:8px' }, h('h1', {}, t), h('p', {}, u));
+  if (name === 'updates') { I.replaceChildren(kopf('Updates', 'Fertige Updates warten hier, bis du sie veröffentlichst.'), blatt); return updatesBlatt(); }
   if (name === 'verbindung') { I.replaceChildren(kopf('Verbindung', 'Einmal einrichten, dann bleibt alles auf diesem PC gespeichert.'), blatt); return verbindung(blatt); }
   I.replaceChildren(name === 'pcs' ? kopf('PCs', 'Hier stehen alle PCs, auf denen TransOil läuft.') : kopf('Pause', 'Hält TransOil auf allen PCs an, zum Beispiel für ein großes Update.'), blatt);
   if (!S || !S.verbunden.token || !S.verbunden.schluessel) return blatt.append(h('div', { class: 'block' }, h('h3', {}, 'Noch nicht verbunden'), h('p', { class: 'hinweis' }, 'Damit nur dein PC Befehle geben kann, braucht das Terminal einmalig eine Verbindung und einen eigenen Schlüssel.'), h('button', { class: 'knopf', type: 'button', onclick: () => tafel('verbindung') }, 'Jetzt einrichten')));
@@ -311,6 +314,33 @@ async function tafel(name) {
   if (!r) return blatt.replaceChildren(h('p', { class: 'leer' }, 'Das hat nicht geklappt. Bitte nochmal öffnen.'));
   befehleSetzen(r.befehle);
   if (name === 'pcs') pcsBlatt(blatt, r); else pauseBlatt(blatt, r);
+}
+
+/** Warteliste: was ist fertig, was davon geht klein (ohne Neustart), was ist draußen. */
+function updatesBlatt() {
+  const blatt = I.querySelector('.blatt'); if (!blatt || !S) return;
+  if (!S.verbunden.token) return fuellen(blatt, h('div', { class: 'block' }, h('h3', {}, 'Noch nicht verbunden'), h('p', { class: 'hinweis' }, 'Zum Veröffentlichen braucht das Terminal einmalig die Verbindung mit GitHub.'), h('button', { class: 'knopf', type: 'button', onclick: () => tafel('verbindung') }, 'Jetzt einrichten')));
+  const alle = S.warten || [], neu = alle.filter((v) => v.neuer), raus = alle.filter((v) => !v.neuer && v.setup === 'sig');
+  const namen = (v) => { const l = v.blasen.map((id) => blasen.get(id)).filter(Boolean).map((b) => b.name); return l.length ? l.slice(0, 5).join(', ') + (l.length > 5 ? ' und ' + (l.length - 5) + ' weitere' : '') : 'Nur im Hintergrund'; };
+  const zeigen = (v) => { const e = S.verlauf.find((x) => x.version === v.version); if (e) { zu(); ereignisWaehlen(e); } };
+  const senden = async (v, art, knopf, text) => {
+    if (!knopf.sicher) { knopf.sicher = knopf.textContent; knopf.textContent = 'Wirklich an alle PCs?'; setTimeout(() => { if (knopf.isConnected && knopf.sicher) { knopf.textContent = knopf.sicher; knopf.sicher = null; } }, 4000); return; }
+    knopf.textContent = 'Einen Moment …'; if (await ruf(() => dev.veroeffentlichen(v.version, art), knopf)) melden(text);
+  };
+  const spitze = neu[0], mb = (n) => Math.max(1, Math.round(n / 1048576)) + ' MB';
+  fuellen(blatt,
+    S.baut && h('p', { class: 'hinweis bau' }, h('i', { class: 'dreh' }), 'Version ' + S.baut + ' wird gerade gebaut und geprüft.'),
+    S.wartenFehler && h('p', { class: 'fehler-text' }, S.wartenFehler),
+    spitze ? h('div', { class: 'block frei' },
+      h('div', { class: 'gross' }, spitze.version), h('p', { class: 'hinweis' }, neu.length > 1 ? 'Bringt alle ' + neu.length + ' wartenden Updates auf einmal.' : 'Bereit zum Veröffentlichen.'),
+      h('div', { class: 'wege' },
+        h('div', { class: spitze.klein ? '' : 'aus' }, h('b', {}, 'Kleines Update'), h('p', { class: 'hinweis' }, spitze.klein ? 'Ohne Neustart. Erscheint unten beim Start und während der Arbeit, ' + mb(spitze.paket) + '.' : 'Geht hier nicht, weil sich auch das Windows-Programm selbst geändert hat.'), h('button', { class: 'knopf', type: 'button', disabled: !spitze.klein, onclick: (e) => senden(spitze, 'klein', e.currentTarget, 'Veröffentlicht. Die PCs holen es sich in etwa einer Minute.') }, 'Klein veröffentlichen')),
+        h('div', {}, h('b', {}, 'Normales Update'), h('p', { class: 'hinweis' }, 'Mit Installation und Neustart. Jeder bekommt den Hinweis oben im Programm, ' + mb(spitze.groesse) + '.'), h('button', { class: 'knopf' + (spitze.klein ? ' leise' : ''), type: 'button', onclick: (e) => senden(spitze, 'normal', e.currentTarget, 'Veröffentlicht. Alle PCs bekommen den Hinweis.') }, 'Normal veröffentlichen')))) : !S.baut && h('p', { class: 'leer' }, 'Alles Fertige ist veröffentlicht.'),
+    neu.length > 0 && h('h3', { class: 'zwischen' }, 'Das ist drin'),
+    neu.map((v) => h('button', { class: 'version', type: 'button', onclick: () => zeigen(v) }, h('span', { class: 'art' + (v.klein ? ' klein' : '') }, v.klein ? 'klein' : 'groß'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, namen(v))), h('small', {}, v.version))),
+    raus.length > 0 && h('h3', { class: 'zwischen' }, 'Schon veröffentlicht'),
+    raus.slice(0, 6).map((v, i) => h('div', { class: 'version' }, h('span', { class: 'art' + (v.seiten === 'sig' ? ' klein' : '') }, v.seiten === 'sig' ? 'klein' : 'normal'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, v.version + (v.am ? ', gebaut ' + wann(v.am) : ''))),
+      i === 0 && raus.length > 1 && h('button', { class: 'knopf leise klein', type: 'button', title: v.seiten === 'sig' ? 'Alle PCs kehren zur Fassung davor zurück' : 'Wer es noch nicht installiert hat, bekommt es nicht mehr angeboten', onclick: (e) => senden(v, 'zurueck', e.currentTarget, v.seiten === 'sig' ? 'Zurückgenommen. Die PCs kehren in etwa einer Minute zurück.' : 'Zurückgenommen. Wer es schon installiert hat, behält es bis zum nächsten Update.') }, 'Zurücknehmen'))));
 }
 
 function pcsBlatt(blatt, r) {
@@ -365,10 +395,15 @@ function verbindung(blatt) {
       h('p', { class: 'hinweis' }, 'Damit kannst du Code übertragen, Pausen setzen und die PCs sehen.'), h('button', { class: 'knopf', type: 'button', onclick: () => ruf(() => dev.link(TOKEN_LINK)) }, 'GitHub öffnen'),
       h('ul', {}, h('li', {}, 'Bei „Repository access“ ', h('b', {}, 'Only select repositories'), ' wählen'), h('li', {}, h('b', {}, 'ATLAS'), ' und ', h('b', {}, 'TransOil-Speicher'), ' auswählen'), h('li', {}, 'Ganz unten ', h('b', {}, 'Generate token'), ' drücken und kopieren')),
       h('form', { class: 'reihe', style: 'margin-top:14px;flex-wrap:nowrap', onsubmit: async (e) => { e.preventDefault(); const x = await ruf(() => dev.verbinden(feld.value), e.submitter); if (x) { feld.value = ''; S.verbunden = x.verbunden; melden('Verbunden.'); verbindung(blatt); } } }, feld, h('button', { class: 'knopf', type: 'submit' }, 'Verbinden'))]),
-    schritt(2, v.aktiv, 'Schlüssel hinterlegen', h('p', { class: 'hinweis' }, v.aktiv ? 'Fertig. Pause und Update-Pflicht nehmen die PCs nur von diesem PC an.' : wartet ? 'Der Schlüssel ist unterwegs. Links unter „Deine Änderungen“ freigeben, sobald er geprüft ist.' : 'Der geheime Schlüssel entsteht hier und verlässt diesen PC nie. Ins Hauptprogramm kommt nur das Gegenstück zum Prüfen.'),
-      !v.aktiv && !wartet && h('button', { class: 'knopf', type: 'button', disabled: !v.token, onclick: async (e) => { const x = await ruf(() => dev.schluessel(), e.currentTarget); if (!x) return; S.verbunden.schluessel = true; melden(x.schonDa ? 'Der Schlüssel ist schon hinterlegt.' : 'Wird geprüft. Danach links einmal freigeben.'); await vorgaengeLaden(); if (auf === 'verbindung') verbindung(blatt); } }, 'Schlüssel erstellen')),
-    h('p', { class: 'hinweis', style: 'padding:4px 6px' }, 'Terminal Dev ' + ((S && S.version && document.documentElement.dataset.v) || '1.0')));
+    schritt(2, v.aktiv, 'Schlüssel hinterlegen', h('p', { class: 'hinweis' }, v.aktiv ? 'Fertig. Pause und Update-Pflicht nehmen die PCs nur von diesem PC an.' : wartet ? 'Der Schlüssel ist unterwegs. Links unter „Deine Änderungen“ übernehmen, sobald er geprüft ist.' : 'Der geheime Schlüssel entsteht hier und verlässt diesen PC nie. Ins Hauptprogramm kommt nur das Gegenstück zum Prüfen.'),
+      !v.aktiv && !wartet && h('button', { class: 'knopf', type: 'button', disabled: !v.token, onclick: async (e) => { const x = await ruf(() => dev.schluessel(), e.currentTarget); if (!x) return; S.verbunden.schluessel = true; melden(x.schonDa ? 'Der Schlüssel ist schon hinterlegt.' : 'Wird geprüft. Danach links einmal übernehmen.'); await vorgaengeLaden(); if (auf === 'verbindung') verbindung(blatt); } }, 'Schlüssel erstellen')),
+    h('p', { class: 'hinweis', style: 'padding:4px 6px' }, 'Terminal Dev ' + ((S && S.fassung) || '')));
 }
+
+const fassung = $('#fassung');
+dev.beiFassung((v) => { fassung.hidden = false; fassung.title = 'Terminal Dev ' + v; });
+dev.beiFassungLaden((p) => { fassung.textContent = p < 100 ? 'Wird geladen, ' + p + ' %' : 'Startet gleich neu …'; });
+fassung.addEventListener('click', () => ruf(() => dev.fassung(), fassung));
 
 // Läuft gerade eine Pause? Beim Start und dann alle zwei Minuten nachsehen
 setInterval(async () => { if (!mm.an || !S || !S.verbunden || !S.verbunden.token || !S.verbunden.schluessel || auf) return; const r = await dev.pcs(); if (r.ok) befehleSetzen(r.befehle); }, 120e3);

@@ -4,6 +4,7 @@ Eigenes Windows-Programm nur für den Entwickler-PC. Zeigt TransOil als Mindmap:
 
 - **Öffnen:** mit dem Passwort, das nur das Fenster aufschließt. Alles, was etwas auslöst, braucht den GitHub-Zugang und den Schlüssel, die verschlüsselt (Windows DPAPI) auf diesem PC liegen.
 - **Code ändern:** Übertragen legt einen Zweig `dev/…` und einen Pull Request an. Freigeben geht erst mit grüner Windows-Prüfung.
+- **Veröffentlichen:** Neue Versionen warten, bis sie hier freigegeben werden (`desktop/lib/freigabe.js`): im Speicher endet ihre Unterschrift auf `.wartet`, freigegeben auf `.sig`. „Klein“ geht nur, wenn sich am Windows-Programm nichts geändert hat (gleicher Programmstand, `desktop/lib/seiten.js`). Ersatzweg ohne dieses Programm: Workflow „Version veröffentlichen“.
 - **Pause und Update-Pflicht:** unterschriebene Befehle in `steuerung/befehle.json` im Speicher-Repo, geprüft von `desktop/lib/steuerung.js`. Der öffentliche Schlüssel steht in `desktop/steuerung.json`; leer heißt, die PCs hören auf niemanden. Eine Pause endet spätestens nach 24 Stunden von selbst.
 
 ## Landkarte aktuell halten

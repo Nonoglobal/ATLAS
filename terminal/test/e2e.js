@@ -36,6 +36,10 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   await w.waitForTimeout(400); await w.keyboard.type('XYZ');
   pruefe('Das Passwort öffnet die Mindmap', await karteDa(w)); await w.waitForTimeout(600); await bild('1-mindmap');
 
+  // Zwei veröffentlichte Versionen, eine kleine und eine große warten
+  const neuste = g.laeufe.filter((l) => l.conclusion === 'success').map((l) => '2.2.' + l.run_number), [v0, v1, v2] = [neuste[2], neuste[1], neuste[0]];
+  g.version(v0, 'aaaaaaaaaaaa', 'sig'); g.version(v1, 'aaaaaaaaaaaa', 'wartet');
+
   // Verbinden
   await w.click('[data-tafel=verbindung]'); await w.fill('#tafel input[type=password]', 'test_falsch1'); await w.click('#tafel form button');
   pruefe('Falscher GitHub-Zugang wird abgelehnt', await bis(async () => /gilt nicht mehr/.test(await w.textContent('#meldung'))));
@@ -43,14 +47,30 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   pruefe('Verbinden klappt', await bis(() => w.locator('#tafel .schritt.ok').count()));
   pruefe('Zugang liegt nicht im Klartext auf dem PC', process.platform !== 'win32' || !fs.readdirSync(path.join(ud, 'terminal')).some((f) => fs.statSync(path.join(ud, 'terminal', f)).isFile() && fs.readFileSync(path.join(ud, 'terminal', f), 'latin1').includes(g.token)));
 
+  // Warteliste: klein veröffentlichen, danach eine große, dann zurücknehmen
+  const name = (re) => g.assets.map((a) => a.name).filter((n) => re.test(n)).join(' ');
+  await w.click('[data-tafel=updates]'); await w.waitForSelector('.frei .gross');
+  pruefe('Wartendes Update steht in der Liste', (await w.textContent('.frei .gross')) === v1); await w.waitForTimeout(700); await bild('2-warteliste');
+  await w.click('text=Klein veröffentlichen'); await w.waitForTimeout(500);
+  pruefe('Einmal drücken veröffentlicht noch nichts', name(/wartet/).includes('Setup-' + v1));
+  await w.click('text=Wirklich an alle PCs?');
+  pruefe('Kleines Update ist freigegeben', await bis(() => name(/\.sig$/).includes('TransOil-Seiten-' + v1) && name(/\.sig$/).includes('Setup-' + v1)));
+  g.version(v2, 'bbbbbbbbbbbb', 'wartet');
+  pruefe('Änderung am Windows-Programm geht nur normal', await bis(async () => (await w.locator('.frei .gross').count()) && (await w.textContent('.frei .gross')) === v2 && await w.locator('text=Klein veröffentlichen').isDisabled())); await bild('2-warteliste-gross');
+  await w.click('text=Normal veröffentlichen'); await w.click('text=Wirklich an alle PCs?');
+  pruefe('Normales Update ist freigegeben', await bis(() => name(/\.sig$/).includes('Setup-' + v2) && !name(/\.sig$/).includes('Seiten-' + v2)));
+  await w.click('.version >> text=Zurücknehmen'); await w.click('text=Wirklich an alle PCs?');
+  pruefe('Zurücknehmen klappt', await bis(() => name(/zurueck$/).includes('Setup-' + v2))); await w.waitForTimeout(500);
+  await w.click('[data-tafel=verbindung]'); await w.waitForTimeout(400);
+
   // Schlüssel hinterlegen und freigeben
   await w.click('text=Schlüssel erstellen');
   const pr1 = await bis(() => g.pulls[0]); const pub = JSON.parse(g.dateiVon(pr1.sha, 'desktop/steuerung.json'));
   pruefe('Nur der öffentliche Schlüssel geht hinaus', pub.sign.length === 44 && pub.box.length === 44 && Object.keys(pub).length === 2);
   const fertig = (pr) => { const l = g.laeufe.find((x) => x.head_sha === pr.sha); l.status = 'completed'; l.conclusion = 'success'; };
   fertig(pr1); await w.click('.zu-knopf');
-  await w.waitForSelector('#vorgaenge .knopf:has-text("Freigeben")', { timeout: 40000 }); await bild('2-freigeben');
-  await w.click('#vorgaenge .knopf:has-text("Freigeben")'); await w.waitForTimeout(300); await w.click('#vorgaenge .knopf:has-text("An alle PCs")');
+  await w.waitForSelector('#vorgaenge .knopf:has-text("Übernehmen")', { timeout: 40000 }); await bild('2-freigeben');
+  await w.click('#vorgaenge .knopf:has-text("Übernehmen")'); await w.waitForTimeout(300); await w.click('#vorgaenge .knopf:has-text("Wirklich übernehmen")');
   pruefe('Freigegeben erst nach zweimal Drücken und grüner Prüfung', await bis(() => pr1.merged));
   pruefe('Terminal merkt, dass der Schlüssel im Programm ist', await bis(() => w.evaluate(async () => { const s = (await window.dev.stand()).stand; return s.verbunden && s.verbunden.aktiv; }), 30000));
 
