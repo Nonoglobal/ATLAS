@@ -256,6 +256,10 @@ export class Mindmap {
     const w = 46 * Math.max(.6, Math.min(1.6, kam.z * 1.4)), ox = ((mx - kam.x * kam.z * .55) % w + w) % w, oy = ((my - kam.y * kam.z * .55) % w + w) % w;
     g.fillStyle = 'rgba(205,208,218,.16)';
     for (let x = ox - w; x < this.b + w; x += w) for (let y = oy - w; y < this.h + w; y += w) g.fillRect(x, y, 1.3, 1.3);
+    // Jeder vierte Punkt ist ein feines Kreuz, wie auf einer Lagekarte
+    const w4 = w * 4, qx = ((mx - kam.x * kam.z * .55) % w4 + w4) % w4, qy = ((my - kam.y * kam.z * .55) % w4 + w4) % w4;
+    g.fillStyle = 'rgba(205,208,218,.34)';
+    for (let x = qx - w4; x < this.b + w4; x += w4) for (let y = qy - w4; y < this.h + w4; y += w4) { g.fillRect(x - 3.5, y, 8, 1); g.fillRect(x, y - 3.5, 1, 8); }
   }
 
   blase(g, k, t) {
@@ -284,6 +288,18 @@ export class Mindmap {
         // In Arbeit: ein Bogen läuft um die Blase
         if (k.arbeit && !this.ruhig) { const w = t / 620; g.strokeStyle = FARBE; g.lineWidth = 2.4; g.beginPath(); g.arc(x, y, r + 6, w, w + 1.5); g.stroke(); g.beginPath(); g.arc(x, y, r + 6, w + Math.PI, w + Math.PI + .7); g.stroke(); }
       }
+    }
+    // Zielrahmen: vier Winkel um die Blase unter der Maus oder die gewählte
+    if (k.h > .02 && !k.idee) {
+      const q = r + 15 - k.h * 6, l = Math.min(11, r * .5); g.globalAlpha = k.a * k.h; g.strokeStyle = FARBE; g.lineWidth = 1.5; g.beginPath();
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(x + u * q, y + v * (q - l)); g.lineTo(x + u * q, y + v * q); g.lineTo(x + u * (q - l), y + v * q); }
+      g.stroke(); g.globalAlpha = k.a;
+    }
+    // Feiner Skalenring um die Mitte
+    if (wurzel) {
+      const dreh = this.ruhig ? 0 : t / 60000; g.strokeStyle = 'rgba(236,237,241,.5)'; g.lineWidth = 1; g.beginPath();
+      for (let i = 0; i < 48; i++) { const w = i / 48 * TAU + dreh, a1 = r + 11, a2 = a1 + (i % 12 ? 4 : 9); g.moveTo(x + Math.cos(w) * a1, y + Math.sin(w) * a1); g.lineTo(x + Math.cos(w) * a2, y + Math.sin(w) * a2); }
+      g.stroke();
     }
     // Beschriftung: große Blasen innen, kleine darunter. Kleine Namen erscheinen erst, wenn sie lesbar sind.
     const innen = k.tiefe <= 1 && !k.idee, px = wurzel ? 30 : innen ? 15.5 : k.idee ? 11 : k.tiefe === 2 ? 15 : 13, da = Math.max(klemm((px * z - (k.idee ? 7.5 : 5.2)) / 2, 0, 1), k.h) * klemm(k.g * 2 - 1, 0, 1);
