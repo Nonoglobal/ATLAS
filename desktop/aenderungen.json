@@ -285,5 +285,13 @@
       "Ring, Diagramme, Karte und Prämie rechnen mit den eingetragenen kWh. Die Beispieldaten verschwinden mit dem ersten Eintrag.",
       "In der Liste unten steht, wer etwas wann eingetragen hat. Mit „Bearbeiten“ kannst du einen Eintrag ändern oder löschen."
     ]
+  },
+  {
+    "nr": 29,
+    "datum": "2026-12-30",
+    "titel": "Feld „Kundenname“ im Verkauf",
+    "punkte": [
+      "Heizöl-Lager › Verkauf: Das Feld „Kunde / Belegnummer“ heißt jetzt „Kundenname“. Gespeicherte Einträge bleiben unverändert."
+    ]
   }
 ]
