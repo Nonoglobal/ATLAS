@@ -123,7 +123,7 @@
   // Pflichtfelder, die der Browser selbst prüft (er setzt dann auch den Cursor ins Feld)
   document.addEventListener('invalid', function (e) { window.toWackeln(e.target, { fokus: false }); }, true);
   ['input', 'change'].forEach(function (t) {
-    document.addEventListener(t, function (e) { if (e.target.classList && e.target.classList.contains('to-fehlt')) ok(e.target); }, true);
+    document.addEventListener(t, function (e) { var f = e.target.closest && e.target.closest('.to-fehlt'); if (f) ok(f); }, true);
   });
   // Jeder Knopfdruck prüft neu, alte Markierungen verschwinden vorher
   document.addEventListener('click', function (e) {

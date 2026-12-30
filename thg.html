@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xt43hdLYJcLWIjqzKVKh85inNiaHrEdC7mpTQSC/wwg='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E14ny/vmU1Coq8Hu3iCopCiL0AgkmJga/T1JjR/+y9A='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -214,6 +214,18 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
 .fehlt{background:var(--y);border-radius:6px;padding:1px 7px;font-size:12.5px;white-space:nowrap}
 .edit{all:unset;box-sizing:border-box;cursor:pointer;font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:4px 2px}
 .edit:focus-visible{outline:3px solid #000;outline-offset:2px}
+/* Solange die eingetragenen kWh laden: graue Platzhalter statt der Beispieldaten (zeigen()) */
+.laedt :is(#total,.goal .t span,.kpi b,.jahre button>b:nth-child(2),.rows .r span,.rows .r b){color:transparent;background:#e3e5eb;border-radius:6px;animation:toPuls 1.6s ease-in-out infinite}
+.laedt .rows .r :is(span,b){justify-self:start;line-height:1.1}.laedt .kpi b{width:4.5ch;overflow:hidden}
+.laedt .rows .r .m i,.laedt .goal .tr i{background:#e3e5eb;box-shadow:none;border-color:#e3e5eb}
+.laedt #ring path,.laedt .map :is(.pt,.ptl){opacity:0}
+.laedt .map .bz{fill:#f4f5f8}
+.laedt #tbl td>*{visibility:hidden}
+.laedt #tbl td{color:transparent;background:linear-gradient(#e3e5eb,#e3e5eb) 8px 50%/60% .8em no-repeat;animation:toPuls 1.6s ease-in-out infinite}
+.fertig :is(#total,#ring,.goal,.kpi b,.jahre button>b:nth-child(2),.rows,.map svg,#tbl){animation:toDa .5s ease both}
+/* Pflichtangaben und Haken im Fenster „kWh eintragen“ */
+#dlg .arts.to-fehlt{box-shadow:none!important}#dlg .arts.to-fehlt .chip{border-color:#b3261e}
+#dlg .btn:has(.to-haken){opacity:1}
 </style>
 <script src="effekte.js"></script><script src="aufbau.js" defer></script>
 </head>
@@ -480,8 +492,14 @@ const tag=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleDateString('de-AT
 function fromStore(list){
  const out=list.map(e=>({id:e.id,name:e.wer,art:ART[e.art]?e.art:'oeff',ort:e.ort||'',lat:0,lon:0,kwh:Number(e.kwh)||0,anzahl:0,jahr:e.jahr,von:e.von||'',am:e.am,stand:e.geaendertAm||e.am}));
  prep(out);return out}
+// Graue Platzhalter nur bis zur ersten Antwort (auch wenn sie ein Fehler ist)
+let wartet=!!API;
+function platzhalter(){const an=wartet&&online===null&&src!=='csv',c=document.body.classList,war=c.contains('laedt');
+ c.toggle('laedt',an);document.querySelector('main').setAttribute('aria-busy',String(an));
+ if(war&&!an){c.add('fertig');setTimeout(()=>c.remove('fertig'),700)}}
 /** Zeigt die eingetragenen kWh, ohne Einträge die Beispieldaten. Eine geladene CSV bleibt stehen. */
 function zeigen(){
+ platzhalter();
  if(src!=='csv'){
   const da=!!(online&&online.length);src=da?'online':'demo';data=da?online:SAMPLE;$('demo').classList.toggle('real',da);
   const zeit=info.at?tag(info.at)+', '+new Date(info.at).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'}):'';
@@ -497,7 +515,7 @@ function take(r){info={online:r.online,at:r.at,error:r.error||''};
 let busy=false;
 async function holen(){if(busy||document.hidden)return;busy=true;const vor=stamp;try{const[r]=await Promise.all([API.load(),orteLaden()]);
  // Inzwischen selbst gespeichert: die ältere Antwort nicht mehr nehmen
- if(r.ok&&stamp===vor)take(r)}catch(e){}finally{busy=false}}
+ if(r.ok&&stamp===vor)take(r)}catch(e){}finally{busy=false;if(wartet){wartet=false;platzhalter()}}}
 const uuid=()=>crypto.randomUUID();
 const setErr=t=>{$('fErr').textContent=t||'';$('fErr').hidden=!t};
 const frei=b=>{['fOk','fDel'].forEach(k=>{$(k).disabled=!b})};
@@ -513,8 +531,10 @@ function oeffnen(r){
  $('werL').innerHTML=[...new Set((online||[]).map(x=>x.name))].sort((a,b)=>a.localeCompare(b,'de')).map(n=>`<option value="${esc(n)}">`).join('');
  $('dlg').showModal();$(r&&!r.lat?'fOrt':'fWer').focus()}
 let ohneOk=null; // Ort, der trotz Hinweis ohne Punkt gespeichert werden soll
-async function senden(fn){const e=edit;setErr('');frei(false);let r;try{r=await fn(e)}catch(x){r={ok:false,error:'Speichern hat nicht geklappt.'}}
+async function senden(fn,weg){const e=edit;setErr('');frei(false);let r;try{r=await fn(e)}catch(x){r={ok:false,error:'Speichern hat nicht geklappt.'}}
  if(r.ok)take(r);else if(r.code==='changed')holen();
+ if(r.ok&&edit===e&&!weg){toHaken($('fOk'));await new Promise(f=>setTimeout(f,650))} // Haken kurz zeigen, dann schließen
+ if(r.ok)toMeldung(weg?'Eintrag gelöscht':'kWh gespeichert',{unter:weg?'':'Alle, die in TransOil angemeldet sind, sehen den Eintrag.'});
  if(edit!==e)return;frei(true);if(r.ok){$('dlg').close();if(src==='csv'){src='demo';$('reset').hidden=true;zeigen()}}else setErr(r.error+(r.code==='changed'?' Bitte schließen und neu öffnen.':''))}
 if(API){
  $('neu').hidden=false;
@@ -530,15 +550,16 @@ if(API){
  $('dlg').addEventListener('close',()=>{edit=null});
  $('frm').addEventListener('submit',e=>{e.preventDefault();if($('fOk').disabled)return;
   const wer=$('fWer').value.trim(),kwh=pnum($('fKwh').value),ort=$('fOrt').value.trim();
+  toWackeln([[wer.length<2,'fWer'],[!wJahr(),'fJahr'],[!(kwh>0),'fKwh']].filter(x=>x[0]).map(x=>$(x[1])),{fokus:false});
   if(wer.length<2){setErr('Bitte eintragen, von wem die kWh sind.');$('fWer').focus();return}
   const j=wJahr();if(!j){setErr('Bitte auswählen, für welches Jahr die Prämie gilt.');document.querySelector('#fJahr input').focus();return}
   if(!(kwh>0)){setErr('Bitte die kWh als Zahl über 0 eintragen.');$('fKwh').focus();return}
   const art=document.querySelector('#fArt input:checked').value;
   // Ohne erkannten Ort gibt es keinen Punkt auf der Karte: einmal darauf hinweisen, beim zweiten Klick trotzdem speichern
-  const p=ortFind(ort);if(!(p&&p.lat)&&ohneOk!==ort){ohneOk=ort;setErr((!ort?'Bitte den Ort eintragen, sonst fehlt der Punkt auf der Karte.':p?'Diesen Ort gibt es mehrmals. Bitte aus der Liste auswählen.':'Diesen Ort kenne ich nicht. Bitte aus der Liste auswählen.')+' Nochmal „Speichern“ speichert ohne Punkt.');$('fOrt').focus();return}
+  const p=ortFind(ort);if(!(p&&p.lat)&&ohneOk!==ort){ohneOk=ort;setErr((!ort?'Bitte den Ort eintragen, sonst fehlt der Punkt auf der Karte.':p?'Diesen Ort gibt es mehrmals. Bitte aus der Liste auswählen.':'Diesen Ort kenne ich nicht. Bitte aus der Liste auswählen.')+' Nochmal „Speichern“ speichert ohne Punkt.');toWackeln($('fOrt'));return}
   senden(x=>API.save({id:x.id,wer,kwh,art,ort:p&&p.t||ort,jahr:j},x.stand))});
  // Löschen erst beim zweiten Klick
- $('fDel').addEventListener('click',()=>{const b=$('fDel');if(!b.dataset.ja){b.dataset.ja='1';b.textContent='Wirklich löschen?';return}senden(x=>API.remove(x.id,x.stand))});
+ $('fDel').addEventListener('click',()=>{const b=$('fDel');if(!b.dataset.ja){b.dataset.ja='1';b.textContent='Wirklich löschen?';return}senden(x=>API.remove(x.id,x.stand),true)});
  // Einträge von anderen PCs erscheinen von selbst
  holen();setInterval(holen,30000);window.addEventListener('focus',holen);
 }

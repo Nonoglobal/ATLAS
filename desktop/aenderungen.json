@@ -301,5 +301,15 @@
     "punkte": [
       "Die TransOil-Animation beim Laden ist auf großen Bildschirmen etwas kleiner und gestochen scharf."
     ]
+  },
+  {
+    "nr": 32,
+    "datum": "2026-12-30",
+    "titel": "Kleine Rückmeldungen beim Arbeiten",
+    "punkte": [
+      "Gespeichert? Unten rechts erscheint kurz eine kleine Meldung, und im Knopf ist ein Haken zu sehen. Ein Klick auf die Meldung schließt sie sofort.",
+      "Fehlt eine Pflichtangabe, zum Beispiel der Kundenname, wackelt das Feld kurz und wird rot umrandet, bis du es ausfüllst.",
+      "THG-Portal und Disposition: Solange Daten aus dem Internet laden, stehen graue Platzhalter da, danach blenden die Werte sanft ein."
+    ]
   }
 ]

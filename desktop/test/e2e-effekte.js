@@ -126,6 +126,29 @@ function check(name, ok, info) {
   check('Ohne Bewegung: Feld wird rot, wackelt aber nicht', await m.evaluate(() => { const e = document.getElementById('sRef'); return e.classList.contains('to-fehlt') && e.getAnimations().filter((a) => !(a instanceof CSSTransition)).length === 0; }));
   await m.emulateMedia({ reducedMotion: null });
 
+  // ---------- THG-Portal ----------
+  bremse = 6500; // länger als der Ladebildschirm
+  await m.goto('app://transoil/thg.html');
+  await m.waitForSelector('#load.hide', { state: 'attached', timeout: 15000 });
+  await sleep(1200);
+  check('THG: Platzhalter statt Beispieldaten beim Laden', await m.evaluate(() => document.body.classList.contains('laedt') && getComputedStyle(document.getElementById('total')).color === 'rgba(0, 0, 0, 0)'));
+  await shot('effekt-platzhalter-thg.png');
+  check('THG: Platzhalter weg, sobald die Antwort da ist', await m.waitForFunction(() => !document.body.classList.contains('laedt'), null, { timeout: 12000 }).then(() => true, () => false), await m.textContent('#demoTxt'));
+  bremse = 0;
+  await m.click('#neu'); await m.click('#fOk');
+  check('THG: alle fehlenden Pflichtangaben rot, Cursor in der ersten', (await rot()).join() === 'fWer,fJahr,fKwh', (await rot()).join());
+  await sleep(500); await shot('effekt-fehlt-thg.png');
+  check('THG: Cursor steht in „Wer?“', await m.evaluate(() => document.activeElement.id) === 'fWer');
+  await m.fill('#fWer', 'Hotel Seeblick'); await m.locator('#fJahr label').first().click(); await m.fill('#fKwh', '12.500');
+  check('THG: Markierungen verschwinden beim Ausfüllen', (await rot()).length === 0, (await rot()).join());
+  await m.fill('#fOrt', 'Villach');
+  await m.click('#fOk');
+  await m.waitForSelector('#fOk .to-haken.on', { timeout: 10000 }).catch(() => {});
+  check('THG: Haken im Knopf, dann schließt das Fenster', await m.locator('#fOk .to-haken').count() === 1);
+  await sleep(300); await shot('effekt-haken-thg.png');
+  check('THG: Meldung nach dem Speichern', await meldung('kWh gespeichert') && await m.evaluate(() => !document.getElementById('dlg').open));
+  await sleep(500); await shot('effekt-meldung-thg.png');
+
   check('Keine Fehler in den Seiten', !errors.length, errors.join(' | ') || undefined);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((x) => x.destroy())).catch(() => {});
   await app.close().catch(() => {});
