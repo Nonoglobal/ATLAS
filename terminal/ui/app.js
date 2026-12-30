@@ -25,7 +25,7 @@ async function ruf(fn, knopf) {
   try { const r = await fn(); if (!r.ok) { if (r.code === 'verbinden') tafel('verbindung'); melden(r.error, true); return null; } return r; } finally { if (knopf) { knopf.disabled = false; knopf.textContent = alt; } }
 }
 
-let S = null, blasen = new Map(), notizen = {}, entwuerfe = {}, filter = 'alles', ereignis = null, offen = null, vorgaenge = [], befehle = null;
+let S = null, blasen = new Map(), notizen = {}, entwuerfe = {}, filter = 'alles', ereignis = null, offen = null, vorgaenge = [], befehle = null, updatesKenn = '', frage = { was: '', bis: 0 };
 const mm = new Mindmap($('#karte'), { klick: (id) => oeffnen(id), leer: () => { if (ereignis) ereignisWaehlen(null); else zu(); }, hover: () => {} });
 
 // ---------- Schloss ----------
@@ -63,7 +63,10 @@ dev.beiStand((neu) => {
   st.querySelector('span').textContent = neu.fehler ? 'Keine Verbindung' : neu.baut ? 'Version ' + neu.baut + ' wird gebaut' : 'Version ' + (neu.version || '?') + (neu.verbunden.token ? ', live' : '');
   st.title = neu.fehler || 'Zuletzt geladen um ' + uhr(neu.geladen || Date.now()) + '. Klicken lädt neu.';
   const un = document.querySelector('[data-tafel=updates]'), n = (neu.warten || []).filter((v) => v.neuer).length; un.querySelector('em')?.remove(); if (n) un.append(h('em', {}, n));
-  if (auf === 'updates' && !neu.leer) updatesBlatt();
+  // Nur neu zeichnen, wenn sich wirklich etwas geändert hat
+  const kenn = JSON.stringify([neu.warten, neu.baut, neu.wartenFehler]);
+  if (auf === 'updates' && !neu.leer && kenn !== updatesKenn) updatesBlatt();
+  updatesKenn = kenn;
   document.querySelector('[data-tafel=verbindung]').classList.toggle('punkt', !neu.verbunden.aktiv);
   if (neu.fehler && !alt) melden(neu.fehler, true);
   if (neu.leer) return;
@@ -323,9 +326,13 @@ function updatesBlatt() {
   const alle = S.warten || [], neu = alle.filter((v) => v.neuer), raus = alle.filter((v) => !v.neuer && v.setup === 'sig');
   const namen = (v) => { const l = v.blasen.map((id) => blasen.get(id)).filter(Boolean).map((b) => b.name); return l.length ? l.slice(0, 5).join(', ') + (l.length > 5 ? ' und ' + (l.length - 5) + ' weitere' : '') : 'Nur im Hintergrund'; };
   const zeigen = (v) => { const e = S.verlauf.find((x) => x.version === v.version); if (e) { zu(); ereignisWaehlen(e); } };
+  // Die Rückfrage gilt vier Sekunden und übersteht es, wenn dazwischen neue Daten kommen
+  const fragt = (v, art) => frage.was === v.version + art && Date.now() < frage.bis;
+  const wort = (v, art, normal) => fragt(v, art) ? 'Wirklich an alle PCs?' : normal;
   const senden = async (v, art, knopf, text) => {
-    if (!knopf.sicher) { knopf.sicher = knopf.textContent; knopf.textContent = 'Wirklich an alle PCs?'; setTimeout(() => { if (knopf.isConnected && knopf.sicher) { knopf.textContent = knopf.sicher; knopf.sicher = null; } }, 4000); return; }
-    knopf.textContent = 'Einen Moment …'; if (await ruf(() => dev.veroeffentlichen(v.version, art), knopf)) melden(text);
+    if (!fragt(v, art)) { frage = { was: v.version + art, bis: Date.now() + 4000 }; updatesBlatt(); setTimeout(() => { if (auf === 'updates' && Date.now() >= frage.bis && frage.was) { frage = { was: '', bis: 0 }; updatesBlatt(); } }, 4050); return; }
+    frage = { was: '', bis: 0 }; knopf.textContent = 'Einen Moment …';
+    if (await ruf(() => dev.veroeffentlichen(v.version, art), knopf)) melden(text); if (auf === 'updates') updatesBlatt();
   };
   const spitze = neu[0], mb = (n) => Math.max(1, Math.round(n / 1048576)) + ' MB';
   fuellen(blatt,
@@ -334,13 +341,13 @@ function updatesBlatt() {
     spitze ? h('div', { class: 'block frei' },
       h('div', { class: 'gross' }, spitze.version), h('p', { class: 'hinweis' }, neu.length > 1 ? 'Bringt alle ' + neu.length + ' wartenden Updates auf einmal.' : 'Bereit zum Veröffentlichen.'),
       h('div', { class: 'wege' },
-        h('div', { class: spitze.klein ? '' : 'aus' }, h('b', {}, 'Kleines Update'), h('p', { class: 'hinweis' }, spitze.klein ? 'Ohne Neustart. Erscheint unten beim Start und während der Arbeit, ' + mb(spitze.paket) + '.' : 'Geht hier nicht, weil sich auch das Windows-Programm selbst geändert hat.'), h('button', { class: 'knopf', type: 'button', disabled: !spitze.klein, onclick: (e) => senden(spitze, 'klein', e.currentTarget, 'Veröffentlicht. Die PCs holen es sich in etwa einer Minute.') }, 'Klein veröffentlichen')),
-        h('div', {}, h('b', {}, 'Normales Update'), h('p', { class: 'hinweis' }, 'Mit Installation und Neustart. Jeder bekommt den Hinweis oben im Programm, ' + mb(spitze.groesse) + '.'), h('button', { class: 'knopf' + (spitze.klein ? ' leise' : ''), type: 'button', onclick: (e) => senden(spitze, 'normal', e.currentTarget, 'Veröffentlicht. Alle PCs bekommen den Hinweis.') }, 'Normal veröffentlichen')))) : !S.baut && h('p', { class: 'leer' }, 'Alles Fertige ist veröffentlicht.'),
+        h('div', { class: spitze.klein ? '' : 'aus' }, h('b', {}, 'Kleines Update'), h('p', { class: 'hinweis' }, spitze.klein ? 'Ohne Neustart. Erscheint unten beim Start und während der Arbeit, ' + mb(spitze.paket) + '.' : 'Geht hier nicht, weil sich auch das Windows-Programm selbst geändert hat.'), h('button', { class: 'knopf', type: 'button', disabled: !spitze.klein, onclick: (e) => senden(spitze, 'klein', e.currentTarget, 'Veröffentlicht. Die PCs holen es sich in etwa einer Minute.') }, wort(spitze, 'klein', 'Klein veröffentlichen'))),
+        h('div', {}, h('b', {}, 'Normales Update'), h('p', { class: 'hinweis' }, 'Mit Installation und Neustart. Jeder bekommt den Hinweis oben im Programm, ' + mb(spitze.groesse) + '.'), h('button', { class: 'knopf' + (spitze.klein ? ' leise' : ''), type: 'button', onclick: (e) => senden(spitze, 'normal', e.currentTarget, 'Veröffentlicht. Alle PCs bekommen den Hinweis.') }, wort(spitze, 'normal', 'Normal veröffentlichen'))))) : !S.baut && h('p', { class: 'leer' }, 'Alles Fertige ist veröffentlicht.'),
     neu.length > 0 && h('h3', { class: 'zwischen' }, 'Das ist drin'),
     neu.map((v) => h('button', { class: 'version', type: 'button', onclick: () => zeigen(v) }, h('span', { class: 'art' + (v.klein ? ' klein' : '') }, v.klein ? 'klein' : 'groß'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, namen(v))), h('small', {}, v.version))),
     raus.length > 0 && h('h3', { class: 'zwischen' }, 'Schon veröffentlicht'),
     raus.slice(0, 6).map((v, i) => h('div', { class: 'version' }, h('span', { class: 'art' + (v.seiten === 'sig' ? ' klein' : '') }, v.seiten === 'sig' ? 'klein' : 'normal'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, v.version + (v.am ? ', gebaut ' + wann(v.am) : ''))),
-      i === 0 && raus.length > 1 && h('button', { class: 'knopf leise klein', type: 'button', title: v.seiten === 'sig' ? 'Alle PCs kehren zur Fassung davor zurück' : 'Wer es noch nicht installiert hat, bekommt es nicht mehr angeboten', onclick: (e) => senden(v, 'zurueck', e.currentTarget, v.seiten === 'sig' ? 'Zurückgenommen. Die PCs kehren in etwa einer Minute zurück.' : 'Zurückgenommen. Wer es schon installiert hat, behält es bis zum nächsten Update.') }, 'Zurücknehmen'))));
+      i === 0 && raus.length > 1 && h('button', { class: 'knopf leise klein', type: 'button', title: v.seiten === 'sig' ? 'Alle PCs kehren zur Fassung davor zurück' : 'Wer es noch nicht installiert hat, bekommt es nicht mehr angeboten', onclick: (e) => senden(v, 'zurueck', e.currentTarget, v.seiten === 'sig' ? 'Zurückgenommen. Die PCs kehren in etwa einer Minute zurück.' : 'Zurückgenommen. Wer es schon installiert hat, behält es bis zum nächsten Update.') }, wort(v, 'zurueck', 'Zurücknehmen')))));
 }
 
 function pcsBlatt(blatt, r) {
