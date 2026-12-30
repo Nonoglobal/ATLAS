@@ -86,12 +86,18 @@ class Updater {
     return res.json();
   }
 
-  /** Sucht die neueste Version. Ergebnis: { current, latest|null } */
-  async check() {
+  /** Alle Releases im Speicher */
+  async liste() {
     if (!this.configured()) throw new UpdateError('Updates sind in dieser Version nicht eingerichtet.', 'config');
-    const list = await this.api('/releases?per_page=50');
+    const l = await this.api('/releases?per_page=50');
+    return Array.isArray(l) ? l : [];
+  }
+
+  /** Sucht die neueste Version. Ergebnis: { current, latest|null } */
+  async check(schon) {
+    const list = schon || await this.liste();
     const found = [];
-    for (const rel of Array.isArray(list) ? list : []) {
+    for (const rel of list) {
       if (!rel || !this.channels.includes(rel.tag_name)) continue;
       const assets = (rel.assets || []).filter((a) => a && a.state !== 'starter' && a.size > 0);
       for (const a of assets) {

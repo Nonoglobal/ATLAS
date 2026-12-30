@@ -57,6 +57,8 @@ if (isNotePage) {
     },
     // Kleine Meldung des Programms (z. B. Backup gespeichert)
     meldung: { holen: () => ipcRenderer.sendSync('meldung:holen'), onNeu: (cb) => { ipcRenderer.on('meldung', () => cb()); } },
+    // Kleines Update: neue Seiten ohne Neustart
+    seiten: { holen: () => ipcRenderer.sendSync('seiten:holen'), onNeu: (cb) => { ipcRenderer.on('seiten:neu', (_e, x) => cb({ titel: String((x && x.titel) || ''), zurueck: !!(x && x.zurueck) })); } },
     // Nur für thg.html, geprüft im Hauptprozess
     thg: {
       load: () => ipcRenderer.invoke('thg:load'),

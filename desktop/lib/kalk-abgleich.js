@@ -29,19 +29,20 @@ class KalkStore {
 
 function setupKalk(o) {
   const { app } = require('electron');
-  const K = require(o.kalkFile);
-  const kalk = () => new KalkStore(o.getStore(), o.config.kalk.path, K);
+  // Kleine Updates können kalk.js tauschen, darum jedes Mal die geltende Fassung holen
+  const K = () => o.kalkModul();
+  const kalk = () => new KalkStore(o.getStore(), o.config.kalk.path, K());
   let timer = null;
 
-  const local = () => { try { return JSON.parse(o.getData().getAll()[K.STORE_KEY] || 'null'); } catch (e) { return null; } };
+  const local = () => { try { return JSON.parse(o.getData().getAll()[K().STORE_KEY] || 'null'); } catch (e) { return null; } };
 
   /** Übernimmt einen Stand auf diesem PC und meldet ihn den offenen Seiten. */
   function apply(doc) {
     const old = local();
     if (!doc || (old && old.rev >= doc.rev)) return false;
     const json = JSON.stringify(doc);
-    o.getData().set(K.STORE_KEY, json);
-    for (const w of o.contentWindows()) if (!w.isDestroyed()) w.webContents.send('store:changed', K.STORE_KEY, json);
+    o.getData().set(K().STORE_KEY, json);
+    for (const w of o.contentWindows()) if (!w.isDestroyed()) w.webContents.send('store:changed', K().STORE_KEY, json);
     return true;
   }
 
@@ -70,9 +71,9 @@ function setupKalk(o) {
 
   return {
     start,
-    isProtected: (key) => key === K.STORE_KEY,
+    isProtected: (key) => key === K().STORE_KEY,
     /** führt fn aus und stellt die Kalkulationswerte danach wieder her */
-    keep: (fn) => { const v = o.getData().getAll()[K.STORE_KEY]; fn(); if (v !== undefined) o.getData().set(K.STORE_KEY, v); },
+    keep: (fn) => { const v = o.getData().getAll()[K().STORE_KEY]; fn(); if (v !== undefined) o.getData().set(K().STORE_KEY, v); },
   };
 }
 

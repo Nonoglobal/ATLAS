@@ -56,7 +56,7 @@ function pruefen(pub, datei) {
     }
     const pflicht = {};
     for (const [id, p] of Object.entries(d.pflicht || {})) if ((id === '*' || ID_RE.test(id)) && p && /^\d+\.\d+\.\d+$/.test(p.mindest)) pflicht[id] = { mindest: p.mindest, am: String(p.am || '') };
-    return { v: 1, nr: d.nr, am: String(d.am || ''), pause, pflicht };
+    return { v: 1, nr: d.nr, am: String(d.am || ''), schau: String(d.schau || '').slice(0, 40), pause, pflicht };
   } catch (e) { return null; }
 }
 
@@ -76,9 +76,10 @@ function pflichtFuer(b, id, version) {
  * @param {object} o
  * @param {object} o.keys       öffentliche Schlüssel { sign, box }
  * @param {string} o.dir        Ordner für die gemerkten Befehle
- * @param {string} o.version    installierte Version
+ * @param {Function} o.version  () => Version, die gerade gilt
  * @param {Function} o.getStore Login-Speicher (getFile/putFile)
  * @param {Function} o.updateDa () => Promise<{version,size,date}|null> sucht ein neueres Update
+ * @param {Function} o.onSchau  im Terminal Dev wurde etwas veröffentlicht: gleich nach Updates sehen
  * @param {Function} o.onChange wird gerufen, wenn sich die Sperre ändert
  */
 function setupSteuerung(o) {
@@ -99,7 +100,7 @@ function setupSteuerung(o) {
 
   const status = () => {
     const pause = pauseFuer(befehle, mem.id);
-    const mindest = pflichtFuer(befehle, mem.id, o.version);
+    const mindest = pflichtFuer(befehle, mem.id, o.version());
     return { pause, pflicht: mindest && update ? { mindest, ...update } : null };
   };
   function melden() {
@@ -118,13 +119,17 @@ function setupSteuerung(o) {
       const datei = f ? JSON.parse(f.content.toString('utf8')) : null;
       const neu = pruefen(o.keys.sign, datei);
       // Ältere Befehle noch einmal unterschieben geht nicht: die Nummer muss steigen
-      if (neu && (!befehle || neu.nr > befehle.nr)) { befehle = neu; mem.datei = datei; merken(); }
+      if (neu && (!befehle || neu.nr > befehle.nr)) {
+        const schau = neu.schau && neu.schau !== (befehle && befehle.schau);
+        befehle = neu; mem.datei = datei; merken();
+        if (schau && o.onSchau) o.onSchau();
+      }
     } catch (e) { /* kein Internet: der gemerkte Stand gilt weiter, eine Pause höchstens bis zu ihrem Ende */ }
     await pflichtPruefen();
     melden();
   }
   async function pflichtPruefen() {
-    const mindest = pflichtFuer(befehle, mem.id, o.version);
+    const mindest = pflichtFuer(befehle, mem.id, o.version());
     if (!mindest) { update = null; return; }
     if (update) return;
     try { const u = await o.updateDa(); update = u ? { version: u.version, size: u.size, date: u.date } : null; } catch (e) { update = null; }
@@ -138,10 +143,10 @@ function setupSteuerung(o) {
     const store = o.getStore();
     if (!store || !store.configured()) return;
     if (user) mem.user = user;
-    const kennung = (mem.user || '') + '|' + o.version;
+    const kennung = (mem.user || '') + '|' + o.version();
     if (gemeldet === kennung) return;
     gemeldet = kennung;
-    const info = { v: 1, id: mem.id, name: os.hostname().slice(0, 80), user: String(mem.user || '').slice(0, 80), version: o.version, start: new Date().toISOString() };
+    const info = { v: 1, id: mem.id, name: os.hostname().slice(0, 80), user: String(mem.user || '').slice(0, 80), version: o.version(), start: new Date().toISOString() };
     const p = PC_ORDNER + '/' + mem.id + '.json';
     merken();
     for (let i = 0; i < 4; i++) {

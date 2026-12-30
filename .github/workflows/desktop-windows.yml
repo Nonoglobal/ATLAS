@@ -88,6 +88,12 @@ jobs:
           UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
           UPDATE_CHANNEL: ${{ env.KANAL }}
 
+      # Programmstand ins Programm schreiben und das Paket für kleine Updates ohne Neustart packen
+      - name: Seiten-Paket packen
+        if: env.EIGEN == 'true'
+        shell: bash
+        run: node scripts/copy-web.js && node scripts/seiten-paket.js
+
       - name: EXE bauen
         if: env.EIGEN == 'true'
         run: npm run dist:win

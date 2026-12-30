@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const config = require('../config');
-const { privateKeyFrom, publicKeyOf, sign, verify } = require('../lib/signing');
+const { privateKeyFrom, publicKeyOf, sign, verify, SEITEN } = require('../lib/signing');
+const steuerung = require('../steuerung.json');
 
 const [file, tag] = process.argv.slice(2);
 const token = (process.env.TRESOR_TOKEN || '').trim();
@@ -46,8 +47,18 @@ async function upload(rel, name, body) {
     rel = await (await call(base + '/releases', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tag_name: tag, name: tag === config.updates.channel ? 'TransOil für Windows – Updates' : 'TEST ' + tag, draft: true, body: 'Installierte Programme holen sich neue Versionen von hier.' }) })).json();
   }
+  // Sobald das Terminal Dev eingerichtet ist (Schlüssel in steuerung.json), warten neue Versionen dort auf „Veröffentlichen“.
+  // Mit „.wartet“ statt „.sig“ sieht sie kein installiertes Programm (lib/freigabe.js).
+  const wartet = tag === config.updates.channel && !!steuerung.sign;
+  // Das Seiten-Paket für kleine Updates wird nie von selbst freigegeben
+  const ordner = path.join(__dirname, '..', 'paket'), paket = (fs.existsSync(ordner) ? fs.readdirSync(ordner) : []).find((f) => f.startsWith('TransOil-Seiten-' + m[1] + '-'));
+  if (paket) {
+    const b = fs.readFileSync(path.join(ordner, paket));
+    await upload(rel, paket, b);
+    await upload(rel, paket + '.wartet', Buffer.from(JSON.stringify(sign(priv, { version: m[1], size: b.length, sha256: crypto.createHash('sha256').update(b).digest('hex') }, SEITEN))));
+  }
   // Erst die Setup-Datei, dann die Unterschrift: ohne Unterschrift bietet kein Programm das Update an
   await upload(rel, name, exe);
-  await upload(rel, name + '.sig', Buffer.from(JSON.stringify(sig)));
-  console.log(name + ' mit Unterschrift abgelegt in ' + owner + '/' + repo + ', Release „' + tag + '“.');
+  await upload(rel, name + (wartet ? '.wartet' : '.sig'), Buffer.from(JSON.stringify(sig)));
+  console.log(name + ' mit Unterschrift abgelegt in ' + owner + '/' + repo + ', Release „' + tag + '“' + (wartet ? ', wartet auf Veröffentlichen.' : '.'));
 })().catch((e) => { console.error('::error::' + e.message); process.exit(1); });

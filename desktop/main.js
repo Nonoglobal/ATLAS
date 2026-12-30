@@ -11,6 +11,7 @@ const { LoginStore, nameKey, offlineLogin } = require('./lib/logins');
 const secrets = require('./lib/secrets');
 const hello = require('./lib/hello');
 const { Updater } = require('./lib/updater');
+const { Seiten } = require('./lib/seiten');
 const { setupKalk } = require('./lib/kalk-abgleich');
 const { setupThg } = require('./lib/thg');
 const { setupSteuerung } = require('./lib/steuerung');
@@ -77,6 +78,8 @@ function start() {
   let newsWin = null;
   let newsToShow = [];
   let updater = null;     // sucht neue Programmversionen
+  let seiten = null;      // kleine Updates ohne Neustart
+  const version = () => (seiten ? seiten.stand : app.getVersion()); // mit kleinen Updates
   let updateInfo = null;  // gefundene neuere Version oder null
   let updateTimer = null;
   let noticeFor = null;     // Version, für die das Hinweisfenster fällig ist
@@ -120,8 +123,9 @@ function start() {
       if (base === WEB_DIR && ext === '.html' && !ready()) {
         return new Response('Gesperrt', { status: 403 });
       }
-      let buf;
-      try { buf = await fs.promises.readFile(file); } catch (e) { return notFound(); }
+      // Kleine Updates ohne Neustart liegen über den eingebauten Seiten (lib/seiten.js)
+      let buf = base === WEB_DIR && seiten ? seiten.lesen(path.relative(base, file).split(path.sep).join('/')) : null;
+      if (!buf) { try { buf = await fs.promises.readFile(file); } catch (e) { return notFound(); } }
       if (base === WEB_DIR && ext === '.html') buf = Buffer.from(injectShim(buf.toString('utf8')), 'utf8');
       return new Response(buf, { status: 200, headers: { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store' } });
     });
@@ -219,7 +223,7 @@ function start() {
   // ---------- „Was ist neu“ nach einem Update ----------
   function changelog() {
     try {
-      const list = JSON.parse(fs.readFileSync(path.join(__dirname, 'aenderungen.json'), 'utf8'));
+      const list = (seiten && seiten.akt && seiten.akt.aenderungen) || JSON.parse(fs.readFileSync(path.join(__dirname, 'aenderungen.json'), 'utf8'));
       return Array.isArray(list) ? list.filter((x) => x && Number.isInteger(x.nr)).sort((a, b) => a.nr - b.nr) : [];
     } catch (e) { return []; }
   }
@@ -232,7 +236,7 @@ function start() {
     // Ohne Vermerk (erste Version mit diesem Fenster): nur den neuesten Eintrag zeigen
     newsToShow = seen && Number.isInteger(seen.nr) ? list.filter((x) => x.nr > seen.nr) : [list[list.length - 1]];
     if (!newsToShow.length) return;
-    writeJson(NEWS_FILE, { nr: latest, version: app.getVersion() });
+    writeJson(NEWS_FILE, { nr: latest, version: version() });
     setTimeout(openNews, 1200);
   }
 
@@ -261,8 +265,10 @@ function start() {
   }
 
   async function checkUpdates() {
-    if (!updater || !updater.configured()) return { current: app.getVersion(), latest: null };
-    const r = await updater.check();
+    if (!updater || !updater.configured()) return { current: version(), latest: null };
+    const liste = await updater.liste();
+    updater.current = await seiten.abgleichen(liste);
+    const r = await updater.check(liste);
     updateInfo = r.latest;
     broadcastUpdate();
     if (updateInfo && updateInfo.version !== noticeFor) {
@@ -577,7 +583,7 @@ function start() {
 
   // ---------- Gespeicherte Kalkulationswerte abgleichen (lib/kalk-abgleich.js) ----------
   const kalk = setupKalk({
-    config, ready, kalkFile: path.join(WEB_DIR, 'kalk.js'),
+    config, ready, kalkModul: () => seiten.modul('kalk.js'),
     getStore: () => store, getData: () => data, contentWindows: () => contentWindows,
   });
 
@@ -598,12 +604,27 @@ function start() {
     e.returnValue = m;
   });
 
+  // ---------- Kleine Updates ohne Neustart (lib/seiten.js) ----------
+  /** Neue Seiten gelten sofort für jede Seite, die ab jetzt geöffnet wird. Offene Seiten entscheidet ui/shim.js. */
+  function seitenNeu(info) {
+    if (steuerung && currentUser) steuerung.pcMelden(currentUser.name);
+    seitenInfo = { ...info, nr: ++seitenNr };
+    for (const w of contentWindows) if (!w.isDestroyed()) w.webContents.send('seiten:neu', seitenInfo);
+  }
+  let seitenInfo = null, seitenNr = 0;
+  ipcMain.on('seiten:holen', (e) => {
+    const m = fromContent(e) && active() && isRunning(mainWin) && e.sender === mainWin.webContents ? seitenInfo : null;
+    if (m) seitenInfo = null;
+    e.returnValue = m;
+  });
+
   // ---------- Pause und Update-Pflicht aus dem Terminal Dev (lib/steuerung.js) ----------
   const PAUSE_FRIST = (!app.isPackaged && Number(process.env.TRANSOIL_PAUSE_FRIST)) || 60000; // so lange darf man bei einer Pause noch fertig tippen
   let pauseTimer = null;
   const steuerung = setupSteuerung({
     keys: (!app.isPackaged && process.env.TRANSOIL_STEUER_PUB && JSON.parse(process.env.TRANSOIL_STEUER_PUB)) || require('./steuerung.json'),
-    dir: app.getPath('userData'), version: app.getVersion(), getStore: () => store,
+    dir: app.getPath('userData'), version, getStore: () => store,
+    onSchau: () => { checkUpdates().catch(() => {}); },
     updateDa: async () => (updater && updater.configured() ? (await checkUpdates()).latest : null),
     onChange: steuerungNeu,
   });
@@ -710,7 +731,7 @@ function start() {
 
   function about() {
     dialog.showMessageBox(mainWin || undefined, {
-      type: 'info', title: 'Über TransOil', message: 'TransOil Desktop ' + app.getVersion(),
+      type: 'info', title: 'Über TransOil', message: 'TransOil Desktop ' + version(),
       detail: 'Angemeldet: ' + (currentUser ? currentUser.fullName + ' (' + currentUser.name + ')' : '–') +
         '\nDaten verschlüsselt gespeichert (AES-256-GCM) in:\n' + DATA_DIR,
     });
@@ -965,7 +986,7 @@ function start() {
       helloUser: h ? h.name : '',
       minLength: config.minPasswordLength,
       lockMinutes: config.lockMinutes,
-      version: app.getVersion(),
+      version: version(),
       dataDir: active() ? DATA_DIR : '',
     };
   });
@@ -1118,12 +1139,12 @@ function start() {
 
   handle('news', async () => {
     if (!active()) throw new Error('Gesperrt.');
-    return { ok: true, version: app.getVersion(), entries: newsToShow };
+    return { ok: true, version: version(), entries: newsToShow };
   });
 
   handle('updateCheck', async () => {
     if (!active()) throw new Error('Gesperrt.');
-    if (!updater.configured()) return { ok: true, configured: false, current: app.getVersion(), latest: null };
+    if (!updater.configured()) return { ok: true, configured: false, current: version(), latest: null };
     const r = await checkUpdates();
     return { ok: true, configured: true, current: r.current, latest: r.latest && { version: r.latest.version, size: r.latest.size, date: r.latest.date } };
   });
@@ -1214,7 +1235,15 @@ function start() {
         req.end();
       }),
     });
+    let bau = {};
+    try { bau = JSON.parse(fs.readFileSync(path.join(__dirname, 'bau.json'), 'utf8')); } catch (e) { /* beim Entwickeln */ }
+    seiten = new Seiten({
+      dir: path.join(app.getPath('userData'), 'seiten'), web: WEB_DIR, version: app.getVersion(), publicKey: sec.updateKey, updater, neu: seitenNeu,
+      programm: (!app.isPackaged && process.env.TRANSOIL_PROGRAMM) || bau.programm || '',
+    });
+    updater.current = seiten.stand;
     updater.cleanup();
+    checkUpdates().catch(() => {}); // kleine Updates gelten so schon ab der ersten Seite
     ersteBefehle = steuerung.holen().then(() => { steuerung.pcMelden(''); }).catch(() => {});
     steuerung.start((!app.isPackaged && Number(process.env.TRANSOIL_STEUER_SEKUNDEN)) || config.steuerung.syncSeconds);
     registerProtocol(ses);
