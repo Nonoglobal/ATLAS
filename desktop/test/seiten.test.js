@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const seiten = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'));
 for (const f of seiten) {
   test(f + ': Skripte gültig, Prüfsumme passt', () => {
-    const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const html = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
     const csp = (/Content-Security-Policy" content="([^"]*)"/.exec(html) || [])[1] || '';
     for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
       assert.doesNotThrow(() => new vm.Script(m[1], { filename: f }));
@@ -21,5 +21,5 @@ for (const f of seiten) {
   });
 }
 for (const f of fs.readdirSync(ROOT).filter((x) => x.endsWith('.js'))) {
-  test(f + ': Skript gültig', () => { assert.doesNotThrow(() => new vm.Script(fs.readFileSync(path.join(ROOT, f), 'utf8'), { filename: f })); });
+  test(f + ': Skript gültig', () => { assert.doesNotThrow(() => new vm.Script(fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n'), { filename: f })); });
 }
