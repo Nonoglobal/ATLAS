@@ -120,6 +120,8 @@
       "code": [["desktop/lib/updater.js"], ["desktop/lib/restart.js"], ["desktop/lib/signing.js"], ["desktop/main.js", "// ---------- Updates ----------", "function openMain()"], ["desktop/lib/update-neustart.ps1"]] },
     { "id": "prog-klein", "in": "programm", "name": "Kleine Updates", "text": "Neue Seiten ohne Neustart. Unberührte Seiten wechseln sofort, sonst beim nächsten Öffnen. Dazu die Warteliste zum Veröffentlichen.",
       "code": [["desktop/lib/seiten.js"], ["desktop/main.js", "// ---------- Kleine Updates ohne Neustart", "// ---------- Pause und Update-Pflicht aus dem Terminal Dev"], ["desktop/ui/shim.js", "// Kleines Update während der Arbeit", "    var upd = function () {"], ["desktop/lib/freigabe.js"]] },
+    { "id": "prog-still", "in": "programm", "name": "Stille Updates", "text": "Aktualisiert TransOil im Hintergrund, solange es geschlossen ist. Eingeschaltet wird es hier unter PCs.",
+      "code": [["desktop/lib/hintergrund.js"], ["desktop/main.js", "/** Aufruf aus der Aufgabenplanung", "function start() {"], ["desktop/lib/netz.js"], ["desktop/build/installer.nsh"]] },
     { "id": "prog-steuerung", "in": "programm", "name": "Pause & Pflicht-Updates", "text": "Hört auf das Terminal Dev: Programm für alle anhalten oder einen PC zuerst aktualisieren lassen.",
       "code": [["desktop/lib/steuerung.js"], ["desktop/main.js", "// ---------- Pause und Update-Pflicht aus dem Terminal Dev", "  function softUnlock() {"], ["desktop/ui/login.js", "// ---------- Pause und „erst updaten, dann arbeiten“", "  api.onSperre(async () => {"], ["desktop/steuerung.json"]] },
     { "id": "prog-neu", "in": "programm", "name": "Was ist neu", "text": "Fenster mit den Änderungen nach jedem Update.",

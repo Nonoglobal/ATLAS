@@ -89,6 +89,7 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   await w.locator('.pc').first().locator('input').click();
   const befehle = () => { const f = g.speicher.get(S.BEFEHLE); return f && S.pruefen(pub.sign, JSON.parse(Buffer.from(f.content, 'base64'))); };
   pruefe('Update-Pflicht für alle kommt an', await bis(() => { const b = befehle(); return b && S.pflichtFuer(b, id, '2.2.1'); })); await bild('4-pcs');
+  await w.click('text=Im Hintergrund aktualisieren'); pruefe('Stille Updates lassen sich einschalten, die Pflicht bleibt', await bis(() => { const b = befehle(); return b.still && S.pflichtFuer(b, id, '2.2.1'); })); await bild('4-pcs-still');
   await w.click('[data-tafel=pause]'); await w.waitForSelector('.halten'); await w.waitForTimeout(700);
   const r = await w.locator('.halten').boundingBox(); await w.mouse.move(r.x + 40, r.y + 20); await w.mouse.down(); await w.waitForTimeout(400); await w.mouse.up(); await w.waitForTimeout(1400);
   pruefe('Kurz drücken löst keine Pause aus', !S.pauseFuer(befehle(), id));

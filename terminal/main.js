@@ -192,6 +192,7 @@ function start() {
   });
   handle('pause', async (o) => { brauchtToken(); return { befehle: await steuern.pause(o || {}) }; });
   handle('pauseEnde', async (o) => { brauchtToken(); return { befehle: await steuern.pauseEnde({ version: o && o.alleUpdaten && stand ? stand.version : '' }) }; });
+  handle('still', async (an) => { brauchtToken(); return { befehle: await steuern.still(!!an) }; });
   handle('pflicht', async (id, an) => {
     brauchtToken();
     if (an && !(stand && stand.version)) throw new Error('Die neueste Version ist gerade nicht bekannt. Bitte gleich nochmal versuchen.');

@@ -23,7 +23,7 @@ class Steuern {
   async aendern(fn) {
     for (let i = 0; ; i++) {
       const { sha, befehle } = await this.lesen(), p = befehle.pause, jetzt = Date.now();
-      const neu = { v: 1, nr: Math.max(befehle.nr + 1, Math.floor(jetzt / 1000)), am: new Date(jetzt).toISOString(), pflicht: befehle.pflicht, schau: befehle.schau || '',
+      const neu = { v: 1, nr: Math.max(befehle.nr + 1, Math.floor(jetzt / 1000)), am: new Date(jetzt).toISOString(), pflicht: befehle.pflicht, schau: befehle.schau || '', still: !!befehle.still,
         pause: p && p.bis > jetzt ? { ...p, von: new Date(p.von).toISOString(), bis: new Date(p.bis).toISOString() } : null };
       fn(neu);
       const datei = S.unterschreiben(this.schluessel(), neu);
@@ -52,6 +52,9 @@ class Steuern {
   pflicht(id, version) {
     return this.aendern((b) => { b.pflicht = { ...b.pflicht }; if (version) b.pflicht[id] = { mindest: version, am: b.am }; else delete b.pflicht[id]; });
   }
+
+  /** Dürfen sich PCs im Hintergrund aktualisieren, solange TransOil dort geschlossen ist? */
+  still(an) { return this.aendern((b) => { b.still = !!an; }); }
 
   /** Allen PCs sagen, dass es etwas Neues gibt: sie sehen dann in unter einer Minute nach. */
   schau() { return this.aendern((b) => { b.schau = b.am; }); }

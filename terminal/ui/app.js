@@ -360,9 +360,15 @@ function pcsBlatt(blatt, r) {
     } });
     return h('div', { class: 'pc' + (fehlt ? ' alt' : '') }, h('div', { class: 'bild' }, pcBild()), h('div', {}, h('b', {}, name), h('small', {}, unter)), h('label', { class: 'schalter', title: 'Muss zuerst updaten, bevor TransOil benutzt werden kann' }, s));
   };
-  fuellen(blatt, h('p', { class: 'hinweis', style: 'margin-bottom:12px' }, 'Schalter an: Der PC muss beim nächsten Anmelden zuerst auf ' + (S.version || 'die neueste Version') + ' updaten. Offene Arbeit wird nicht unterbrochen.'),
+  const still = h('input', { type: 'checkbox', checked: !!befehle.still, onchange: async () => {
+    const soll = still.checked, x = await ruf(() => dev.still(soll)); if (!x) { still.checked = !soll; return; }
+    befehleSetzen(x.befehle); melden(soll ? 'PCs aktualisieren sich jetzt im Hintergrund.' : 'Ausgeschaltet.');
+  } });
+  const lage = { admin: 'braucht Admin-Rechte, bitte dort einmal von Hand updaten', fehler: 'stilles Update klappt dort nicht, bitte von Hand updaten' };
+  fuellen(blatt, h('div', { class: 'block' }, h('label', { class: 'schalter' }, still, h('b', {}, 'Im Hintergrund aktualisieren')), h('p', { class: 'hinweis' }, 'Veröffentlichte Updates installieren sich von selbst, solange TransOil auf dem PC geschlossen ist. Der PC sieht etwa einmal pro Stunde nach.')),
+    h('h3', { class: 'zwischen' }, 'Zuerst updaten'), h('p', { class: 'hinweis', style: 'margin:0 4px 12px' }, 'Schalter an: Der PC muss beim nächsten Anmelden zuerst auf ' + (S.version || 'die neueste Version') + ' updaten. Offene Arbeit wird nicht unterbrochen.'),
     h('div', { class: 'liste' }, zeile('*', 'Alle PCs', 'Gilt auch für PCs, die hier noch fehlen'),
-      r.liste.map((p) => zeile(p.id, p.name + (p.dieser ? ' (dieser PC)' : ''), [p.user, p.version + (p.fehlt ? ', ' + anzahl(p.fehlt, 'Update fehlt', 'Updates fehlen') : ', aktuell'), 'zuletzt ' + wann(p.start)].filter(Boolean).join(' · '), p.fehlt, p.version))),
+      r.liste.map((p) => zeile(p.id, p.name + (p.dieser ? ' (dieser PC)' : ''), [p.user, p.version + (p.fehlt ? ', ' + anzahl(p.fehlt, 'Update fehlt', 'Updates fehlen') : ', aktuell'), p.start && 'zuletzt ' + wann(p.start), lage[p.hinweis]].filter(Boolean).join(' · '), p.fehlt, p.version))),
     !r.liste.length && h('p', { class: 'leer' }, 'Noch hat sich kein PC gemeldet. Jeder PC erscheint hier, sobald er die Version mit der Steuerung hat und TransOil einmal geöffnet wurde.'));
 }
 
