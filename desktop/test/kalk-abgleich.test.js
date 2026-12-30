@@ -5,8 +5,8 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const { LoginStore } = require('../lib/logins');
-const { KalkStore, AAD } = require('../lib/dev');
-const vault = require('../lib/vault');
+const { KalkStore, AAD } = require('../lib/kalk-abgleich');
+const { seal } = require('../lib/vault');
 const { fakeGitHub } = require('./fake-github');
 const K = require('../../kalk.js');
 
@@ -14,37 +14,28 @@ const FILE = 'logins/kalkulation.enc';
 function setup() {
   const gh = fakeGitHub('tok');
   const store = new LoginStore({ owner: 'o', repo: 'r', branch: 'main', path: 'logins/logins.enc', token: 'tok', fileKey: crypto.randomBytes(32), fetch: gh.fetch, apiBase: 'https://example.test' });
-  return { gh, store, a: new KalkStore(store, FILE, K), b: new KalkStore(store, FILE, K) };
+  return { gh, store, a: new KalkStore(store, FILE, K) };
 }
 const over = (v) => ({ v: 1, sheets: { heizoel: { cells: { 'pnr.w': v }, labels: {} } } });
 
-test('Kalkulationswerte: leer, speichern, laden, verschlüsselt', async () => {
-  const { gh, store, a, b } = setup();
-  assert.deepStrictEqual(await a.load(), { doc: null, sha: null });
-  const doc = await a.save(over(0.5), 0, 'Gustl');
-  assert.strictEqual(doc.rev, 1);
-  const got = (await b.load()).doc;
-  assert.strictEqual(got.sheets.heizoel.cells['pnr.w'], 0.5);
-  assert.strictEqual(got.by, 'Gustl');
-  const raw = gh.files.get(FILE).content.toString('utf8');
-  assert.ok(!raw.includes('heizoel') && !raw.includes('Gustl'));
-  // Format der Datei ist fest: andere Programmteile ziehen sie um
-  const outer = JSON.parse(raw);
-  assert.strictEqual(outer.v, 1);
-  assert.strictEqual(AAD, 'transoil:kalkulation');
-  assert.strictEqual(JSON.parse(vault.open(store.fileKey, outer.box, AAD).toString('utf8')).rev, 1);
-});
+/** legt einen Stand so ab, wie er im Speicher-Repo liegt */
+const put = (store, doc) => store.putFile(FILE, Buffer.from(JSON.stringify({ v: 1, box: seal(store.fileKey, Buffer.from(JSON.stringify(doc), 'utf8'), AAD) }), 'utf8'), null, 'test');
 
-test('Zwei PCs gleichzeitig: der zweite wird abgelehnt', async () => {
-  const { a, b } = setup();
-  await a.save(over(0.5), 0, 'Gustl');
-  await assert.rejects(b.save(over(0.7), 0, 'Gustl'), (e) => e.code === 'conflict');
-  assert.strictEqual((await b.save(over(0.7), 1, 'Gustl')).rev, 2);
+test('Kalkulationswerte: leer, dann vorhandenen Stand laden', async () => {
+  const { store, a } = setup();
+  assert.deepStrictEqual(await a.load(), { doc: null, sha: null });
+  // Format der Datei ist fest: so haben es frühere Versionen gespeichert
+  assert.strictEqual(AAD, 'transoil:kalkulation');
+  await put(store, { ...over(0.5), rev: 3, at: '2026-12-23', by: 'Gustl' });
+  const { doc } = await a.load();
+  assert.strictEqual(doc.sheets.heizoel.cells['pnr.w'], 0.5);
+  assert.strictEqual(doc.rev, 3);
+  assert.strictEqual(doc.by, 'Gustl');
 });
 
 test('Falscher Schlüssel und fremde Inhalte', async () => {
   const { gh, store, a } = setup();
-  await a.save({ v: 1, sheets: { heizoel: { cells: { 'pnr.w': 0.5, 'gibtsnicht.w': 1 } }, fremd: { cells: { x: 1 } } } }, 0, 'Gustl');
+  await put(store, { v: 1, rev: 1, sheets: { heizoel: { cells: { 'pnr.w': 0.5, 'gibtsnicht.w': 1 } }, fremd: { cells: { x: 1 } } } });
   assert.deepStrictEqual(Object.keys((await a.load()).doc.sheets), ['heizoel']);
   assert.deepStrictEqual(Object.keys((await a.load()).doc.sheets.heizoel.cells), ['pnr.w']);
   const other = new KalkStore(new LoginStore({ ...store, fileKey: crypto.randomBytes(32), fetch: gh.fetch }), FILE, K);
@@ -52,7 +43,7 @@ test('Falscher Schlüssel und fremde Inhalte', async () => {
 });
 
 test('Formeln laufen nie als Programmcode', () => {
-  for (const f of ['../kalk.js', 'lib/dev.js', 'ui/dev.js']) {
+  for (const f of ['../kalk.js', 'lib/kalk-abgleich.js']) {
     const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '');
     assert.ok(!/\beval\s*\(|new\s+Function|setTimeout\(\s*['"`]/.test(src), f);
   }

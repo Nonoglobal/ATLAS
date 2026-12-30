@@ -1,0 +1,16 @@
+/* Druckvorlage „Trans-Oil“ für alle Ausdrucke (siehe druck.js). Ein Blatt = A4 ohne Seitenrand, der Bogen geht bis an die Kante. */
+.to-blatt,.to-preisblatt{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.to-blatt{position:relative;box-sizing:border-box;width:210mm;height:296.8mm;overflow:hidden;background:#fff}
+.to-preisblatt{display:block;width:210mm;height:296.8mm}
+.to-ecke{position:absolute;left:0;top:0;width:210mm;height:54mm;display:block}
+.to-balken{display:block;width:34.5mm;height:4mm;border-radius:2mm;background:#F5D94C}
+.to-kopf{position:absolute;left:14mm;top:20mm;width:100mm;color:#1d1d1b}
+.to-kopf .to-balken{margin-left:-1.3mm}
+.to-blatt .to-kopf h1{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:15.5pt;line-height:1.2;font-weight:700;letter-spacing:0;margin:8mm 0 0;color:#1d1d1b}
+.to-unter{font:400 15.5pt/1.2 Arial,"Liberation Sans",Helvetica,sans-serif}
+.to-inhalt{position:absolute;left:14mm;right:14mm;top:56mm;height:219mm}
+.to-fuss{position:absolute;left:14mm;right:14mm;top:280.3mm}
+.to-strich{position:relative;margin-left:-1.3mm}
+.to-strich::after{content:"";position:absolute;left:34mm;right:0;top:1.9mm;border-top:.25mm solid #bfbfbd}
+.to-klein{display:flex;justify-content:space-between;gap:6mm;margin-top:1.4mm;font:400 6.6pt/1.25 Arial,"Liberation Sans",Helvetica,sans-serif;color:#5d5d5b}
+.to-klein span:last-child{text-align:right}

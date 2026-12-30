@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-K5VNe9qXLKYu5d/guEhJNzZDhmtiKocFaygLe42PQ+c='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-//FD616h8QDWiBfCVfer4aEhxmgmzRm5GlXV/lTxCKc='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -452,7 +452,7 @@ if(window.top!==window.self){try{window.top.location=window.location.href;}catch
 // HEIZÖL KALKULATION
 // Lagerpreis = Einkaufspreis + Lageraufschlag
 // Kundenpreis = Lagerpreis + Aufschlag je Menge (unter 1.000 l / über 1.000 l / über 10.000 l)
-// Alle Rechenwerte und Formeln stehen in kalk.js (Tabelle „Heizöl“), änderbar im DEV-Bereich des Windows-Programms
+// Alle Rechenwerte und Formeln stehen in kalk.js (Tabelle „Heizöl“), dazu gespeicherte Kalkulationswerte im Windows-Programm
 const K=TransoilKalk;
 const DEF={};function vorgaben(){const c=K.calc('heizoel',{});for(const k of ['gew','lager','pnr','moest','lag2','fracht','co2'])DEF[k]=c.num(k+'.w');}
 vorgaben();
@@ -539,7 +539,7 @@ $('copy').onclick=async()=>{const t=window.copyText||'';let ok=false;
     try{ok=document.execCommand('copy');}catch(e2){}a.remove();}
   $('copy').textContent=ok?'✓ Kopiert':'Nicht möglich';$('copy').classList.toggle('ok',ok);bounce($('copy'));};
 $('tog').onclick=()=>{const d=$('det');d.classList.toggle('show');$('tog').textContent=d.classList.contains('show')?'Aufschlüsselung ausblenden':'Aufschlüsselung anzeigen';};
-// Neue Werte aus dem DEV-Bereich: Vorgaben neu setzen, Eingaben bleiben
+// Neue gespeicherte Kalkulationswerte: Vorgaben neu setzen, Eingaben bleiben
 K.onUpdate(()=>{vorgaben();hideResult();render();});
 render();
 loader(3200,0);

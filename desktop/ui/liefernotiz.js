@@ -18,9 +18,8 @@
     const orders = day ? day.orders.filter((o) => showDone || !o.delivered) : [];
     const an = stil() === 'anduril';
     $('page').classList.toggle('an', an);
-    $('pPerson').textContent = info.user.fullName || '';
-    $('pTag').textContent = day ? deDate(day.day) : '–';
-    $('pAnzahl').textContent = day ? '· ' + weekday(day.day) + ' · ' + orders.length + (orders.length === 1 ? ' Bestellung' : ' Bestellungen') : '';
+    $('pKopf').innerHTML = TransoilDruck.ecke() + TransoilDruck.kopf('Liefernotiz Heizöl', day ? weekday(day.day) + ', ' + deDate(day.day) : '–');
+    $('pAnzahl').textContent = day ? orders.length + (orders.length === 1 ? ' Bestellung' : ' Bestellungen') : '';
     const body = $('pRows');
     body.replaceChildren();
     if (!orders.length) {
@@ -47,8 +46,8 @@
     $('aPerson').textContent = info.user.fullName || '–';
     $('pNotiz').textContent = $('notiz').value;
     const now = new Date();
-    $('pFoot').textContent = (an ? 'Trans-Oil // Liefernotiz – keine Rechnung // erstellt ' : 'TRANS-OIL · Liefernotiz – keine Rechnung · erstellt ') + now.toLocaleDateString('de-AT') + ' ' +
-      now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + (info.user.fullName ? ' von ' + info.user.fullName : '');
+    $('pFoot').innerHTML = TransoilDruck.fuss('Liefernotiz – keine Rechnung', 'Erstellt ' + now.toLocaleDateString('de-AT') + ' ' +
+      now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + (info.user.fullName ? ' von ' + info.user.fullName : ''));
     fit();
     return { ok: !!day && orders.length > 0, day: day ? day.day : '' };
   }
@@ -56,19 +55,23 @@
   // Beim Drucken alles auf eine A4-Seite bringen (bei vielen Bestellungen etwas verkleinern)
   // Bei wenigen Bestellungen werden die Zeilen höher, damit die Seite gut lesbar gefüllt ist.
   function fit() {
-    const pg = $('page'), root = document.documentElement.style;
+    const box = $('pInhalt'), root = document.documentElement.style, mm = 96 / 25.4, max = 219 * mm - 6;
     root.setProperty('--rowpad', '3mm');
-    pg.style.minHeight = '0';
-    let h = pg.getBoundingClientRect().height;
-    const max = 277 * 96 / 25.4 - 8;
-    const rows = pg.querySelectorAll('.pos tbody tr:not(.empty)').length;
+    box.style.zoom = ''; box.style.width = '';
+    let h = box.getBoundingClientRect().height;
+    const rows = box.querySelectorAll('.pos tbody tr:not(.empty)').length;
     if (rows && h < max) {
-      const mm = 96 / 25.4, extra = Math.min(14 * mm, (max - h - 4) / rows);
+      const extra = Math.min(14 * mm, (max - h - 4) / rows);
       if (extra > 0) root.setProperty('--rowpad', (3 * mm + extra / 2).toFixed(1) + 'px');
-      h = pg.getBoundingClientRect().height;
     }
-    pg.style.minHeight = '';
-    root.setProperty('--fit', String(h > max ? Math.max(0.35, max / h) : 1));
+    let z = 1;
+    for (let i = 0; i < 3; i++) {
+      h = box.getBoundingClientRect().height;
+      if (h * z <= max) break;
+      z = Math.max(0.3, max / h);
+      box.style.width = 182 / z + 'mm';
+    }
+    if (z < 1) box.style.zoom = String(z);
   }
 
   async function output(kind) {

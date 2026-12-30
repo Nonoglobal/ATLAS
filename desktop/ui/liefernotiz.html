@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Liefernotiz – TransOil</title>
+<link rel="stylesheet" href="/druck.css">
 <link rel="stylesheet" href="liefernotiz.css">
 </head>
 <body>
@@ -36,10 +37,10 @@
   </div>
 </aside>
 <main class="stage">
-  <article class="page" id="page">
+  <article class="page to-blatt" id="page">
+    <div id="pKopf"></div>
+    <div class="to-inhalt"><div id="pInhalt">
     <header class="an-hd" hidden>
-      <div class="an-top"><img src="logo-druck.png" alt="TRANSOIL"><span class="m">Liefernotiz · keine Rechnung</span><span class="an-ar" aria-hidden="true">↓</span></div>
-      <h1>Liefernotiz <i>Heizöl</i></h1>
       <div class="an-meta m">
         <div><i>Liefertag</i><b class="y" id="aTag"></b></div>
         <div><i>Bestellungen</i><b id="aAnzahl"></b></div>
@@ -47,27 +48,18 @@
         <div><i>Erstellt von</i><b id="aPerson"></b></div>
       </div>
     </header>
-    <header class="logo"><img src="logo-druck.png" alt="TRANSOIL"></header>
-    <section class="head">
-      <div class="from">
-        <div class="brand">TRANS-OIL</div>
-        <div class="person" id="pPerson"></div>
-      </div>
-      <div class="deliv">
-        <div class="lbl">Liefertag</div>
-        <div class="date" id="pTag"></div>
-      </div>
-    </section>
-    <h2 class="title">Vorbestellungen Heizöl <span id="pAnzahl"></span></h2>
+    <p class="title" id="pAnzahl"></p>
     <table class="pos">
       <thead><tr><th>Nr.</th><th>Kunde / Referenz</th><th class="r">Liter</th><th class="r">Brutto/l (netto)</th></tr></thead>
       <tbody id="pRows"></tbody>
     </table>
     <div class="total"><span>Gesamt</span><b id="pGesamt"></b></div>
     <p class="note" id="pNotiz"></p>
-    <footer class="foot" id="pFoot"></footer>
+    </div></div>
+    <div id="pFoot"></div>
   </article>
 </main>
+<script src="/druck.js"></script>
 <script src="liefernotiz.js"></script>
 </body>
 </html>

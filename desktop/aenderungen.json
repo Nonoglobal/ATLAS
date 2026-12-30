@@ -264,5 +264,15 @@
       "Hält Windows oder der Virenscanner die geladene Update-Datei kurz fest, bricht das Update nicht mehr mit „EPERM“ ab. TransOil wartet und versucht es von selbst weiter.",
       "Reste eines früheren Update-Versuchs stören nicht mehr."
     ]
+  },
+  {
+    "nr": 27,
+    "datum": "2026-12-30",
+    "titel": "Verkaufspreise drucken, neues Druckdesign",
+    "punkte": [
+      "Neuer Ausdruck „Heizölberechnung“: die aktuellen Verkaufspreise mit Berechnung und Kärnten-Karte auf einem A4-Blatt. Den Knopf findest du im Heizöl-Lager in der Übersicht und unter „Einstellungen & Daten“.",
+      "Vorbestellungen, Liefernotiz und Disposition haben jetzt dasselbe Druckdesign: Bogen mit TRANS-OIL rechts oben, gelber Balken über dem Titel und Balken mit Linie unten.",
+      "Startseite: Die LKWs auf der Karte fahren langsamer und lenken ruhig ein."
+    ]
   }
 ]
