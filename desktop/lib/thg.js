@@ -12,6 +12,8 @@ const { LoginError, nameKey } = require('./logins');
 
 const AAD = 'transoil:thg';
 const ARTEN = ['fahrzeug', 'halb', 'oeff'];
+// Nur bei „Privat (E-Auto)“: Wer meldet an? Leer bei Einträgen aus Versionen, die das noch nicht abgefragt haben.
+const HALTER = { person: 'Privatperson', firma: 'Firma' };
 const MAX_KWH = 1e9;
 // GitHub liefert Dateien nur bis 1 MB direkt aus, verschlüsselt wird der Inhalt rund ein Drittel größer
 const MAX_JSON = 600 * 1024;
@@ -31,7 +33,9 @@ function check(e) {
   if (!(kwh > 0 && kwh <= MAX_KWH)) throw new LoginError('Bitte die kWh als Zahl über 0 eintragen.', 'input');
   if (!ARTEN.includes(e.art)) throw new LoginError('Bitte die Art auswählen.', 'input');
   if (!Number.isInteger(e.jahr) || e.jahr < 2026 || e.jahr > 2100) throw new LoginError('Bitte auswählen, für welches Jahr die Prämie gilt.', 'input');
-  return { id: String(e.id), wer, kwh, art: e.art, ort: txt(e.ort, 60), jahr: e.jahr };
+  const halter = e.art === 'fahrzeug' ? String(e.halter || '') : '';
+  if (halter && !Object.hasOwn(HALTER, halter)) throw new LoginError('Bitte auswählen, ob es eine Privatperson oder eine Firma ist.', 'input');
+  return { id: String(e.id), wer, kwh, art: e.art, halter, ort: txt(e.ort, 60), jahr: e.jahr };
 }
 
 class ThgStore {
@@ -100,8 +104,8 @@ const datum = (t) => { const d = new Date(t); return isNaN(d) ? '' : zwei(d.getD
 function csv(entries) {
   // Beginnt ein Name wie eine Formel, stellt ein Hochkomma sicher, dass Excel ihn als Text liest
   const cell = (v) => { v = String(v === undefined || v === null ? '' : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  const rows = entries.map((x) => [x.wer, ART[x.art] || x.art, x.ort, x.jahr, String(x.kwh).replace('.', ','), x.von, datum(x.am), x.geaendertVon, x.geaendertAm ? datum(x.geaendertAm) : ''].map(cell).join(';'));
-  return '\ufeff' + ['name;art;ort;jahr;kwh;eingetragen von;eingetragen am;geändert von;geändert am', ...rows].join('\r\n') + '\r\n';
+  const rows = entries.map((x) => [x.wer, ART[x.art] || x.art, x.ort, x.jahr, String(x.kwh).replace('.', ','), x.von, datum(x.am), x.geaendertVon, x.geaendertAm ? datum(x.geaendertAm) : '', (x.art === 'fahrzeug' && HALTER[x.halter]) || ''].map(cell).join(';'));
+  return '\ufeff' + ['name;art;ort;jahr;kwh;eingetragen von;eingetragen am;geändert von;geändert am;halter', ...rows].join('\r\n') + '\r\n';
 }
 
 /**

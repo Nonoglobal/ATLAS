@@ -325,5 +325,15 @@
       "TransOil kann für ein großes Update kurz angehalten werden. Du bekommst eine Minute vorher Bescheid, offene Arbeit bleibt erhalten, danach geht es von selbst weiter.",
       "Fehlen auf einem PC viele Updates, kann TransOil beim Anmelden verlangen, zuerst zu aktualisieren. Ein Klick bringt alle auf einmal."
     ]
+  },
+  {
+    "nr": 34,
+    "datum": "2026-12-31",
+    "titel": "THG-Portal: Privatperson oder Firma",
+    "punkte": [
+      "Wählst du bei „kWh eintragen“ die Art „Privat (E-Auto)“, gibst du jetzt auch an, ob es eine Privatperson ist oder eine Firma, die ihre Firmenwagen anmeldet.",
+      "Die Angabe steht in der Liste, auf der Karte beim Antippen und im Backup von gustl. Die Suche findet sie auch.",
+      "Bisherige Einträge bleiben unverändert. Zum Ergänzen auf „Bearbeiten“ klicken und auswählen."
+    ]
   }
 ]
