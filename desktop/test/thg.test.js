@@ -63,6 +63,21 @@ test('Falsche Eingaben werden abgelehnt', async () => {
   assert.strictEqual(gh.files.size, 0);
 });
 
+test('Privatperson oder Firma: nur bei privat, alte Einträge bleiben ohne Angabe', async () => {
+  const { a } = setup();
+  for (const halter of ['person', 'firma', '']) await a.save(entry({ art: 'fahrzeug', halter }), '', 'A');
+  const halb = entry({ halter: 'firma' });
+  await a.save(halb, '', 'A');
+  const list = (await a.load()).entries;
+  assert.deepStrictEqual(list.map((x) => x.halter), ['person', 'firma', '', '']);
+  await assert.rejects(async () => a.save(entry({ art: 'fahrzeug', halter: 'constructor' }), '', 'A'), (x) => x.code === 'input');
+  // Von privat auf halböffentlich geändert: die Angabe verschwindet
+  const x = list[1];
+  assert.strictEqual((await a.save({ ...x, art: 'halb' }, x.am, 'B')).entries[1].halter, '');
+  const zeilen = csv([list[0], list[1], { ...list[2], halter: undefined }, list[3]]).split('\r\n');
+  assert.deepStrictEqual(zeilen.slice(0, 5).map((z) => z.split(';').pop()), ['halter', 'Privatperson', 'Firma', '', '']);
+});
+
 test('Unlesbare Datei: Fehler, nichts wird überschrieben', async () => {
   const { gh, store, a } = setup();
   await a.save(entry(), '', 'A');

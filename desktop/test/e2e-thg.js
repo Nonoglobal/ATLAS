@@ -102,6 +102,11 @@ function check(name, ok, info) {
   check('Anderer Nutzer am anderen PC sieht den Eintrag', await waitTotal(p2.m, '12500'), await total(p2.m));
   await p2.m.click('#neu'); await p2.m.fill('#fWer', 'E-Autos Firma'); await p2.m.fill('#fKwh', '3000'); await p2.m.check('#fArt input[value=fahrzeug]', { force: true });
   await p2.m.check('#fJahr input[value="2027"]', { force: true });
+  await p2.m.click('#fOk');
+  check('Privat: Privatperson oder Firma muss ausgewählt werden', /Privatperson oder eine Firma/.test(await p2.m.textContent('#fErr')));
+  await p2.m.check('#fArt input[value=halb]', { force: true });
+  check('Auswahl nur bei privat', await p2.m.isHidden('#fHalter'));
+  await p2.m.check('#fArt input[value=fahrzeug]', { force: true }); await p2.m.check('#fHalter input[value=firma]', { force: true });
   await p2.m.locator('#fOrt').pressSequentially('80331'); await p2.m.waitForSelector('.ort-list li[data-i]');
   await sleep(300); await shot(p2.m, 'thg-ort-auswaehlen.png');
   await p2.m.click('.ort-list li[data-i="0"]');
@@ -109,7 +114,8 @@ function check(name, ok, info) {
   await p2.m.click('#fOk');
   await waitTotal(p2.m, '15500');
   check('Deutschland taucht mit Punkt auf', await p2.m.locator('[data-land=DE] .pt.a-fahrzeug').count() === 1 && await p2.m.locator('.land').count() === 1 && await punkte(p2.m, '#mapsvg') === 1);
-  check('Backup auch nach dem Eintragen, Verlauf wächst', /E-Autos Firma/.test(aktuell()) && fs.readdirSync(path.join(p2.bak, 'Verlauf')).length >= 1);
+  check('Liste zeigt die Firma', /Firma \(Firmenwagen\)/.test(await p2.m.textContent('#tbl')));
+  check('Backup auch nach dem Eintragen, Verlauf wächst', /E-Autos Firma;.*;Firma\r/.test(aktuell()) && fs.readdirSync(path.join(p2.bak, 'Verlauf')).length >= 1);
   await p2.m.waitForSelector('.to-meldung.on', { timeout: 5000 }).catch(() => {});
   check('Meldung nach dem Speichern', /THG-Backup gespeichert/.test(await p2.m.textContent('#to-meldungen').catch(() => '')) && /2 Einträge/.test(await p2.m.textContent('#to-meldungen').catch(() => '')), await p2.m.textContent('#to-meldungen').catch(() => ''));
   await shot(p2.m, 'thg-backup-meldung.png');
@@ -129,7 +135,8 @@ function check(name, ok, info) {
   check('Bearbeiten: Felder ausgefüllt', await p2.m.inputValue('#fKwh') === '12.500' && await p2.m.inputValue('#fOrt') === 'Villach' && await p2.m.isChecked('#fArt input[value=halb]'));
   await p2.m.fill('#fKwh', '13.000,5'); await p2.m.click('#fOk');
   check('Geändert', await waitTotal(p2.m, '16001'), await total(p2.m));
-  await edit(p2.m, 'E-Autos'); await p2.m.click('#fDel');
+  await edit(p2.m, 'E-Autos'); check('Bearbeiten: Firma ist ausgewählt', await p2.m.isChecked('#fHalter input[value=firma]')); await sleep(1500); await shot(p2.m, 'thg-firma.png');
+  await p2.m.click('#fDel');
   check('Löschen fragt nach', await p2.m.textContent('#fDel') === 'Wirklich löschen?' && await total(p2.m) === '16001');
   await shot(p2.m, 'thg-bearbeiten.png');
   await p2.m.click('#fDel');
