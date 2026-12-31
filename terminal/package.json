@@ -30,17 +30,38 @@
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
-    "playwright-core": "1.63.0"
+    "playwright-core": "1.63.0",
+    "three": "0.188.0"
   },
   "build": {
     "appId": "at.transoil.terminaldev",
     "productName": "TransOil Terminal Dev",
     "copyright": "Trans-Oil",
     "npmRebuild": false,
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "lib/**", "gemeinsam/**", "fertig/**", "build/icon.ico", "build/icon.png", "package.json", "update.json"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "gemeinsam/**",
+      "fertig/**",
+      "build/icon.ico",
+      "build/icon.png",
+      "package.json",
+      "update.json"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico",
       "artifactName": "TransOil-Terminal-Dev-Setup-${version}.${ext}"
     },
@@ -52,7 +73,9 @@
       "shortcutName": "TransOil Terminal Dev",
       "deleteAppDataOnUninstall": false,
       "language": "1031",
-      "installerLanguages": ["de_DE"]
+      "installerLanguages": [
+        "de_DE"
+      ]
     },
     "electronFuses": {
       "runAsNode": false,
