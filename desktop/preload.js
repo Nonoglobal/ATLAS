@@ -35,6 +35,7 @@ if (isNotePage) {
     helloEnable: () => call('helloEnable'),
     helloDisable: () => call('helloDisable'),
     close: () => call('close'),
+    setLeistung: (wahl) => call('setLeistung', String(wahl)),
     news: () => call('news'),
     updateCheck: () => call('updateCheck'),
     updateInstall: () => call('updateInstall'),
@@ -57,6 +58,8 @@ if (isNotePage) {
     },
     // Kleine Meldung des Programms (z. B. Backup gespeichert)
     meldung: { holen: () => ipcRenderer.sendSync('meldung:holen'), onNeu: (cb) => { ipcRenderer.on('meldung', () => cb()); } },
+    // Startseite: mittlerer Bildabstand in ms (lib/leistung.js)
+    messung: (ms) => ipcRenderer.send('leistung:messung', Number(ms)),
     // Kleines Update: neue Seiten ohne Neustart
     seiten: { holen: () => ipcRenderer.sendSync('seiten:holen'), onNeu: (cb) => { ipcRenderer.on('seiten:neu', (_e, x) => cb({ titel: String((x && x.titel) || ''), zurueck: !!(x && x.zurueck) })); } },
     // Nur für thg.html, geprüft im Hauptprozess

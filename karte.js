@@ -155,10 +155,11 @@
   K.laender.forEach(function (l) { svg.appendChild(flaechen[l.id] = el('path', { d: l.d, 'class': 'k-pop' })); });
   svg.appendChild(el('path', { d: K.strassen.join(''), 'class': 'k-road' }));
   var a = K.orte[0], b = K.orte[1];
-  // Bogen Fürnitz–Zagreb wie auf der Webseite
-  svg.appendChild(el('path', { d: 'M' + a.x + ' ' + a.y + 'Q820 550 ' + b.x + ' ' + b.y, 'class': 'k-route' }));
-  var lkws = el('g', {});
-  svg.appendChild(lkws);
+  // Alles Bewegte (Bogen Fürnitz–Zagreb wie auf der Webseite, LKWs) liegt auf einer eigenen Zeichenfläche darüber.
+  // So muss die Karte mit ihren vielen Linien nicht bei jedem Bild neu gezeichnet werden.
+  var flaeche = document.createElement('canvas'), stift = flaeche.getContext('2d');
+  var oben = el('svg', { viewBox: '0 0 ' + K.w + ' ' + K.h, preserveAspectRatio: 'xMidYMid meet', focusable: 'false' });
+  oben.appendChild(svg.firstChild); // Verlauf für den Schein um die Standorte
   var orte = K.orte.map(function (o) {
     var g = el('g', {}, [
       el('circle', { r: 72, fill: 'url(#k-schein)' }),
@@ -166,10 +167,10 @@
       el('circle', { r: 5, 'class': 'k-dot' }),
       text({ x: 17, y: 3, 'class': 'k-name' }, o.name.toUpperCase()),
       text({ x: 17, y: 15, 'class': 'k-geo' }, o.geo)]);
-    svg.appendChild(g);
+    oben.appendChild(g);
     return { g: g, x: o.x, y: o.y };
   });
-  karte.appendChild(svg);
+  karte.appendChild(svg); karte.appendChild(flaeche); karte.appendChild(oben);
 
   /* ---- Straßennetz: Kanten und Knoten, damit die LKWs an Kreuzungen abbiegen können ---- */
   var knoten = {}, gesamt = 0;
@@ -220,31 +221,42 @@
   }
   // Abweichung zwischen Soll- und Ist-Richtung, immer der kürzere Weg herum
   function abweichung(t) { var d = kurs(t) - t.w; return Math.atan2(Math.sin(d), Math.cos(d)); }
-  function setzen(t) {
-    if (t.w === null) t.w = kurs(t);
-    var p = punkt(t.k, t.pos), ux = Math.cos(t.w), uy = Math.sin(t.w);
-    // Rechtsverkehr: etwas neben der Mittellinie
-    var x = p[0] - uy * 1.3 * U, y = p[1] + ux * 1.3 * U;
-    t.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' +
-      (Math.atan2(uy, ux) * 180 / Math.PI).toFixed(1) + ') scale(' + U.toFixed(3) + ')');
+  // Maße der Zeichenfläche: s = Bildpunkte je Karteneinheit, dx/dy = Rand, weil die Karte mittig sitzt
+  var M = { s: 0, dx: 0, dy: 0, dpr: 1 };
+  function zeichnen(strich) {
+    var c = stift, f = M.dpr;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, flaeche.width, flaeche.height);
+    if (!M.s) return;
+    c.setTransform(f * M.s, 0, 0, f * M.s, f * M.dx, f * M.dy);
+    c.strokeStyle = '#F7F635'; c.lineWidth = 1.6 * U; c.setLineDash([4 * U, 6 * U]); c.lineDashOffset = -strich * U;
+    c.beginPath(); c.moveTo(a.x, a.y); c.quadraticCurveTo(820, 550, b.x, b.y); c.stroke();
+    liste.forEach(function (t) {
+      if (t.w === null) t.w = kurs(t);
+      var p = punkt(t.k, t.pos), ux = Math.cos(t.w), uy = Math.sin(t.w);
+      // Rechtsverkehr: etwas neben der Mittellinie
+      var x = p[0] - uy * 1.3 * U, y = p[1] + ux * 1.3 * U;
+      c.setTransform(f * ux, f * uy, -f * uy, f * ux, f * (M.dx + x * M.s), f * (M.dy + y * M.s));
+      c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(-5, -1.1, 4.6, 2.2);
+      c.fillStyle = '#F7F635'; c.fillRect(0, -1.05, 2, 2.1);
+    });
   }
   for (var n = Math.round(gesamt / 170); n > 0; n--) {
     var z = Math.random() * gesamt, i = 0;
     while (i < kanten.length - 1 && z > kanten[i].len) { z -= kanten[i].len; i++; }
-    var g = el('g', {}, [
-      el('rect', { x: -5, y: -1.1, width: 4.6, height: 2.2, rx: 0.3, 'class': 'k-trailer' }),
-      el('rect', { x: 0, y: -1.05, width: 2, height: 2.1, rx: 0.4, 'class': 'k-cab' })]);
-    lkws.appendChild(g);
-    liste.push({ g: g, k: kanten[i], pos: Math.min(z, kanten[i].len), dir: Math.random() < 0.5 ? 1 : -1, v: 7 + Math.random() * 5, w: null });
+    liste.push({ k: kanten[i], pos: Math.min(z, kanten[i].len), dir: Math.random() < 0.5 ? 1 : -1, v: 7 + Math.random() * 5, w: null });
   }
 
   /* Beschriftung, Punkte und LKWs bleiben gleich groß, egal wie groß die Karte ist */
+  var strich = 0; // wie weit der gestrichelte Bogen gewandert ist
   function anpassen() {
     var r = karte.getBoundingClientRect();
     if (!r.width || !r.height) return;
     U = Math.max(K.w / r.width, K.h / r.height);
+    M = { s: 1 / U, dx: (r.width - K.w / U) / 2, dy: (r.height - K.h / U) / 2, dpr: Math.min(2, window.devicePixelRatio || 1) };
+    flaeche.width = Math.round(r.width * M.dpr); flaeche.height = Math.round(r.height * M.dpr);
     orte.forEach(function (o) { o.g.setAttribute('transform', 'translate(' + o.x + ' ' + o.y + ') scale(' + U.toFixed(3) + ')'); });
-    liste.forEach(setzen);
+    zeichnen(strich);
   }
   anpassen();
   if (window.ResizeObserver) new ResizeObserver(anpassen).observe(karte);
@@ -254,7 +266,11 @@
     var zuletzt = 0, laeuft = false;
     var schritt = function (jetzt) {
       if (document.hidden) { laeuft = false; return; }
+      requestAnimationFrame(schritt);
+      // 30 Bilder pro Sekunde reichen für die langsamen LKWs und halbieren die Arbeit
+      if (zuletzt && jetzt - zuletzt < 30) return;
       var dt = zuletzt ? Math.min(0.1, (jetzt - zuletzt) / 1000) : 0; zuletzt = jetzt;
+      strich = (strich + dt * 12.5) % 10;
       liste.forEach(function (t) {
         // weich einlenken (höchstens 35 Grad pro Sekunde); solange der LKW noch dreht, fährt er langsamer
         var ab = abweichung(t), max = 0.6 * dt;
@@ -262,13 +278,15 @@
         t.pos += t.v * dt * t.dir * Math.max(0.12, Math.cos(ab));
         if (t.pos >= t.k.len) { t.pos = t.k.len; weiter(t); }
         else if (t.pos <= 0) { t.pos = 0; weiter(t); }
-        setzen(t);
       });
-      requestAnimationFrame(schritt);
+      zeichnen(strich);
     };
     var los = function () { if (!laeuft && !document.hidden) { laeuft = true; zuletzt = 0; requestAnimationFrame(schritt); } };
     document.addEventListener('visibilitychange', los);
-    los();
+    // Hinter dem Ladebildschirm sieht man die Karte nicht: erst danach losfahren
+    var L = document.getElementById('load');
+    if (!L || L.classList.contains('hide') || !window.MutationObserver) los();
+    else new MutationObserver(function (x, mo) { if (L.classList.contains('hide')) { mo.disconnect(); los(); } }).observe(L, { attributes: true, attributeFilter: ['class'] });
   }
 
   /* ---- Buchstaben links: Maus darauf (oder antippen) füllt sie und lässt das Land aufpoppen ---- */
