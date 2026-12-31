@@ -254,6 +254,27 @@
     );
   }
 
+  // ---------- Darstellung: leichter Modus für schwächere PCs (lib/leistung.js) ----------
+  function tempoTeil() {
+    const m = msgEl(), text = h('p', { class: 'small' }), wahl = h('div', { class: 'wahl', role: 'group', 'aria-label': 'Darstellung' });
+    const zeigen = (l) => {
+      text.textContent = l.wahl === 'auto'
+        ? (l.leicht ? 'TransOil läuft auf diesem PC im leichten Modus (' + l.grund + ').' : 'TransOil zeigt auf diesem PC alle Bewegungen. Ruckelt es, schaltet es von selbst auf den leichten Modus.')
+        : (l.leicht ? 'Ohne Bewegungen und Ladevideo, Seiten sind sofort da.' : 'Immer alle Bewegungen, auch wenn der PC damit langsamer wird.');
+      wahl.replaceChildren(...[['auto', 'Automatisch'], ['leicht', 'Leicht'], ['voll', 'Voll']].map(([k, name]) => h('button', {
+        type: 'button', class: k === l.wahl ? 'an' : '', 'aria-pressed': String(k === l.wahl), 'data-wahl': k,
+        on: { click: async () => {
+          const r = await api.setLeistung(k);
+          if (!r.ok) return setMsg(m, r.error);
+          st.leistung = r.leistung; zeigen(r.leistung);
+          setMsg(m, 'Gespeichert. Offene Seiten wechseln, sobald du sie neu öffnest.', true);
+        } },
+      }, name)));
+    };
+    zeigen(st.leistung);
+    return [h('div', { class: 'sep' }), h('h1', {}, 'Darstellung', h('span', { class: 'badge' }, 'nur dieser PC')), text, wahl, m];
+  }
+
   // ---------- Konto-Einstellungen (aus dem Menü) ----------
   function kontoView() {
     const m1 = msgEl(), m2 = msgEl();
@@ -297,6 +318,7 @@
       nodes.push(h('p', { class: 'small' }, 'An diesem PC zusätzlich mit Fingerabdruck, Gesicht oder Windows-PIN anmelden.' +
         (st.helloUser ? ' (Ersetzt Windows Hello von ' + st.helloUser + '.)' : '')), on, m2);
     }
+    nodes.push(...tempoTeil());
     nodes.push(h('button', { class: 'link', type: 'button', on: { click: () => api.close() } }, 'Schließen'));
     nodes.push(h('div', { class: 'foot' }, 'TransOil ' + st.version + ' · Daten verschlüsselt in ' + st.dataDir));
     render(...nodes);

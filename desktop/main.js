@@ -3,6 +3,7 @@
 const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, dialog, safeStorage, screen, net, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const crypto = require('crypto');
 const config = require('./config');
 const { Vault } = require('./lib/vault');
@@ -15,6 +16,7 @@ const { Seiten } = require('./lib/seiten');
 const { setupKalk } = require('./lib/kalk-abgleich');
 const { setupThg } = require('./lib/thg');
 const { setupSteuerung } = require('./lib/steuerung');
+const { Leistung, ruhigCss, ruhigHtml } = require('./lib/leistung');
 const { Fenster, center, atPoint, displayOf, settle } = require('./lib/fenster');
 const { netz } = require('./lib/netz');
 const hintergrund = require('./lib/hintergrund');
@@ -134,11 +136,23 @@ function start() {
   const animatedPages = new Set(); // Bereiche, die in diesem Programmlauf schon aufgebaut wurden
   let failed = 0;
 
+  // ---------- Leichter Modus für schwächere PCs (lib/leistung.js) ----------
+  // Ob die Grafikkarte hilft, weiß Electron erst nach „gpu-info-update“
+  let grafikBekannt = false;
+  app.on('gpu-info-update', () => { grafikBekannt = true; });
+  const TEST_PC = !app.isPackaged && process.env.TRANSOIL_PC; // im Test: 'stark' oder 'schwach', egal worauf er läuft
+  const leistung = new Leistung({
+    file: path.join(app.getPath('userData'), 'leistung.json'),
+    technik: () => (TEST_PC ? { kerne: TEST_PC === 'schwach' ? 2 : 16, ram: 0, grafik: '' }
+      : { kerne: os.cpus().length, ram: os.totalmem(), grafik: grafikBekannt ? app.getGPUFeatureStatus().gpu_compositing : '' }),
+  });
+
   // ---------- Seiten ausliefern ----------
   const SHIM = fs.readFileSync(path.join(UI_DIR, 'shim.js'), 'utf8');
   const SHIM_HASH = "'sha256-" + crypto.createHash('sha256').update(SHIM, 'utf8').digest('base64') + "'";
 
   function injectShim(html) {
+    if (leistung.leicht) html = ruhigHtml(html);
     html = html.replace(/(<meta[^>]+Content-Security-Policy[^>]+content=")([^"]*)(")/i,
       (m, a, csp, z) => a + csp.replace(/script-src\s/i, 'script-src ' + SHIM_HASH + ' ') + z);
     return html.replace(/<head(\s[^>]*)?>/i, (m) => m + '<script>' + SHIM + '</script>');
@@ -165,6 +179,7 @@ function start() {
       let buf = base === WEB_DIR && seiten ? seiten.lesen(path.relative(base, file).split(path.sep).join('/')) : null;
       if (!buf) { try { buf = await fs.promises.readFile(file); } catch (e) { return notFound(); } }
       if (base === WEB_DIR && ext === '.html') buf = Buffer.from(injectShim(buf.toString('utf8')), 'utf8');
+      if (ext === '.css' && leistung.leicht) buf = Buffer.from(ruhigCss(buf.toString('utf8')), 'utf8');
       return new Response(buf, { status: 200, headers: { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store' } });
     });
   }
@@ -642,6 +657,13 @@ function start() {
     e.returnValue = m;
   });
 
+  // Die Startseite misst, ob die Bewegungen flüssig sind (ui/shim.js)
+  ipcMain.on('leistung:messung', (e, ms) => {
+    if (!fromContent(e) || !active() || !isRunning(mainWin) || e.sender !== mainWin.webContents || !leistung.messung(Number(ms))) return;
+    meldung = { ok: true, titel: 'Leichter Modus ist an', text: 'Die Bewegungen haben auf diesem PC geruckelt. Ab der nächsten Seite läuft TransOil ohne sie. Ändern kannst du das im Konto.', knopf: 'konto' };
+    mainWin.webContents.send('meldung');
+  });
+
   // ---------- Kleine Updates ohne Neustart (lib/seiten.js) ----------
   /** Neue Seiten gelten sofort für jede Seite, die ab jetzt geöffnet wird. Offene Seiten entscheidet ui/shim.js. */
   function seitenNeu(info) {
@@ -1028,6 +1050,7 @@ function start() {
       lockMinutes: config.lockMinutes,
       version: version(),
       dataDir: active() ? DATA_DIR : '',
+      leistung: leistung.status(),
     };
   });
 
@@ -1169,6 +1192,15 @@ function start() {
     data.setHello(null);
     if (old && old.accountId) await hello.remove(old.accountId);
     return { ok: true };
+  });
+
+  // Leicht, voll oder automatisch. Offene Seiten behalten ihre Eingaben und wechseln beim nächsten Öffnen, die Startseite sofort.
+  handle('setLeistung', async (e, wahl) => {
+    if (!active()) throw new Error('Gesperrt.');
+    const vorher = leistung.leicht;
+    leistung.waehlen(str(wahl));
+    if (leistung.leicht !== vorher && isRunning(mainWin) && new URL(mainWin.webContents.getURL()).pathname === '/index.html') mainWin.webContents.reload();
+    return { ok: true, leistung: leistung.status() };
   });
 
   handle('close', async (e) => {
