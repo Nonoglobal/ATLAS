@@ -58,6 +58,12 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:36px;-webkit-
 .news ul{margin:8px 0 0;padding-left:18px;color:#ddd;font-size:14px;line-height:1.45}
 .news li{margin:4px 0}
 
+/* Darstellung */
+.wahl{display:flex;gap:8px}
+.wahl button{flex:1;padding:10px 6px;border-radius:8px;border:1px solid var(--line);background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.wahl button:hover{border-color:var(--g)}
+.wahl button.an{background:var(--y);border-color:var(--y);color:#000}
+
 /* Sicherheit */
 .warn{color:var(--err);font-size:13px}
 

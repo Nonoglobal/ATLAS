@@ -3,6 +3,15 @@
 (function () {
   var b = window.transoilDesktop;
   if (!b || !b.storage) return;
+  // Leichter Modus (lib/leistung.js): für die Skripte der Seite gilt „Bewegungen reduzieren“, die Stile hat main.js schon umgestellt
+  var leicht = document.documentElement.hasAttribute('data-leicht');
+  if (leicht && window.matchMedia) {
+    var echt = window.matchMedia.bind(window), nichts = function () {};
+    window.matchMedia = function (q) {
+      if (!/prefers-reduced-motion/.test(q)) return echt(q);
+      return { matches: !/no-preference/.test(q), media: String(q), onchange: null, addEventListener: nichts, removeEventListener: nichts, addListener: nichts, removeListener: nichts };
+    };
+  }
   var data = Object.create(null);
   try { var init = b.storage.load(); if (init) Object.keys(init).forEach(function (k) { data[k] = String(init[k]); }); } catch (e) {}
   var has = function (k) { return Object.prototype.hasOwnProperty.call(data, k); };
@@ -92,7 +101,9 @@
     // Ablage: schwarzer Kopf wird um die Leiste höher, damit die Fensterknöpfe nichts verdecken
     + (isExtra ? '.top .back{display:none!important}' : '')
     + (isLager ? 'nav button.to-zieh{opacity:.45;border-style:dashed}html.to-zieht,html.to-zieht *{cursor:grabbing!important;user-select:none!important}' : '')
-    + (isAblage ? '.top{padding-top:' + (BAR + 10) + 'px!important}' : '');
+    + (isAblage ? '.top{padding-top:' + (BAR + 10) + 'px!important}' : '')
+    // Leichter Modus: auch in dieser Leiste und in effekte.js keine Bewegung, dazu nichts Unscharfes
+    + (leicht ? '*,*::before,*::after{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}#to-bar.scrolled{background:rgba(14,14,14,.92)}.panel,.panel>.inner{filter:none!important}' : '');
   try {
     var st = document.createElement('style'); st.id = 'to-style'; st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
@@ -181,7 +192,7 @@
       if (typeof window.toMeldung !== 'function') return; // bleibt liegen, bis eine Seite sie zeigen kann
       var m = null;
       try { m = b.meldung.holen(); } catch (e) {}
-      if (m) window.toMeldung(m.titel, m.pause ? { art: 'info', unter: m.text, dauer: 50000 } : { art: m.ok ? 'ok' : 'fehler', unter: m.text, dauer: 7000, knopf: { text: 'Ordner öffnen', klick: function () { if (b.ui) b.ui.action('thg-backup'); } } });
+      if (m) window.toMeldung(m.titel, m.pause ? { art: 'info', unter: m.text, dauer: 50000 } : { art: m.ok ? 'ok' : 'fehler', unter: m.text, dauer: m.knopf ? 12000 : 7000, knopf: m.knopf === 'konto' ? { text: 'Konto öffnen', klick: function () { if (b.ui) b.ui.action('konto'); } } : { text: 'Ordner öffnen', klick: function () { if (b.ui) b.ui.action('thg-backup'); } } });
     }
     if (b.meldung && !isAblage && !isExtra) { showMsg(); b.meldung.onNeu(showMsg); }
     // Kleines Update während der Arbeit: Eine Seite, in der noch niemand etwas gemacht hat, wechselt sofort weich.
@@ -212,6 +223,22 @@
     upd();
   }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+
+  // ---------- Startseite: läuft es auf diesem PC flüssig? ----------
+  // Misst nach dem Aufbau zwei Sekunden lang den Abstand der Bilder. Ruckelt es wiederholt, schaltet das Programm
+  // auf den leichten Modus. Ist das Fenster nicht vorne, zählt die Messung nicht (Windows bremst dann absichtlich).
+  function messen() {
+    var vorne = function () { return !document.hidden && document.hasFocus(); };
+    if (!vorne()) return;
+    var t0 = 0, n = 0;
+    requestAnimationFrame(function bild(t) {
+      if (!vorne()) return;
+      if (!t0) t0 = t; else n++;
+      if (t - t0 < 2000) { requestAnimationFrame(bild); return; }
+      b.messung((t - t0) / n);
+    });
+  }
+  if (isStart && !leicht && b.messung) window.addEventListener('load', function () { setTimeout(messen, 7500); });
 
   // ---------- Heizöl-Lager: Reiter aus dem Fenster ziehen ----------
   // Klicken bleibt Klicken. Erst ab ein paar Pixeln Bewegung wird gezogen; wohin, entscheidet das Programm (main.js).

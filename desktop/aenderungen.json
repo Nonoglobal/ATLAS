@@ -365,5 +365,16 @@
       "Bei „Extras“ vergleichst du beide Lieferanten über alle Lieferorte der Region.",
       "In der App öffnest du sie auch mit Strg+5."
     ]
+  },
+  {
+    "nr": 37,
+    "datum": "2026-12-31",
+    "titel": "Schneller auf schwächeren PCs",
+    "punkte": [
+      "Auf schwächeren PCs schaltet TransOil von selbst auf den leichten Modus: keine Bewegungen, kein Ladevideo, Seiten und Ergebnisse sind sofort da. Funktionen und Daten bleiben gleich.",
+      "Auf allen anderen PCs sieht alles aus wie bisher. Ruckelt es dort, wechselt TransOil ebenfalls und sagt dir Bescheid.",
+      "Umschalten kannst du im Konto unter „Darstellung“: Automatisch, Leicht oder Voll. Das gilt nur für den jeweiligen PC.",
+      "Die Karte auf der Startseite braucht auf allen PCs viel weniger Rechenleistung."
+    ]
   }
 ]

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Txhou2uzJzN8Dg+HKaukYOG7vWNEJYw1oJ027u1l6qQ='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-h1yB6sArZ4TxCmtWAp2OcuupOQxvB64YLORiJVtGZnA='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -307,7 +307,7 @@ body.enter .tile .ico{animation:inIco .8s cubic-bezier(.3,1.4,.5,1) both;animati
 /* ===== Karte des Liefergebiets und Länder-Buchstaben (karte.js) ===== */
 body.deckL{--hh:clamp(150px,30dvh,420px);--lw:46px;--rand:12px}
 #karte{position:absolute;top:calc(var(--hh) + 8px);bottom:8px;left:calc(var(--rand) + var(--lw) + 6px);right:8px;z-index:0;pointer-events:none}
-#karte svg{display:block;width:100%;height:100%;overflow:visible}
+#karte svg,#karte canvas{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
 #karte path{vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 #karte .k-laender{opacity:.32}
 #karte .k-land{fill:none;stroke:#fff;stroke-width:1.5}
@@ -315,10 +315,7 @@ body.deckL{--hh:clamp(150px,30dvh,420px);--lw:46px;--rand:12px}
 #karte .k-pop.an{opacity:1;animation:kPop .55s cubic-bezier(.2,.8,.3,1)}
 @keyframes kPop{0%{transform:scale(.9)}60%{transform:scale(1.045)}100%{transform:scale(1)}}
 #karte .k-road{fill:none;stroke:rgba(247,246,53,.42);stroke-width:1.1}
-#karte .k-route{fill:none;stroke:#F7F635;stroke-width:1.6;stroke-dasharray:4 6;stroke-linecap:butt;animation:kRoute 1.6s linear infinite}
-@keyframes kRoute{to{stroke-dashoffset:-20}}
-#karte .k-trailer{fill:rgba(255,255,255,.9)}
-#karte .k-cab,#karte .k-dot{fill:#F7F635}
+#karte .k-dot{fill:#F7F635}
 #karte .k-ring{fill:rgba(247,246,53,.24)}
 #karte .k-name,#karte .k-geo{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;paint-order:stroke;stroke:#000;stroke-width:3px;stroke-linejoin:round}
 #karte .k-name{fill:#fff;font-size:12px;font-weight:800;letter-spacing:.06em}
@@ -486,7 +483,8 @@ if(!RMe){document.body.classList.add('pre');[...document.querySelectorAll('.app>
 function enter(){if(RMe||document.body.classList.contains('enter'))return;document.body.classList.add('enter');
   setTimeout(()=>{document.body.classList.remove('pre','enter');},4000);}
 function hide(){load.classList.add('hide');enter();}
-{
+if(RMe){load.classList.add('hide');}
+else{
   try{const bin=atob(VIDEO_B64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
     vid.src=URL.createObjectURL(new Blob([u],{type:'video/mp4'}));const L0=document.getElementById('load');L0.classList.add('vwait');const p=vid.play();if(p&&p.catch)p.catch(()=>{L0.classList.remove('vwait');L0.classList.add('novideo');});setTimeout(()=>{L0.classList.remove('vwait');},700);}catch(e){load.classList.add('novideo');}
   vid.addEventListener('error',()=>load.classList.add('novideo'));

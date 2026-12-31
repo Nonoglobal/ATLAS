@@ -303,7 +303,8 @@
   let map = null, group = null, fitKey = '', placing = null, lastDraw = null;
   function ensureMap() {
     if (map) return map;
-    map = L.map('dpMap', { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
+    const weich = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    map = L.map('dpMap', { zoomControl: true, attributionControl: true, zoomSnap: 0.25, zoomAnimation: weich, fadeAnimation: weich, markerZoomAnimation: weich, inertia: weich });
     map.attributionControl.setPrefix(false);
     L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(map);
     maskPane(map);

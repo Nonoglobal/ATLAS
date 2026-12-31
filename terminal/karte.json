@@ -121,6 +121,8 @@
       "code": [["desktop/main.js", "// ---------- Start ----------"], ["desktop/preload.js"]] },
     { "id": "prog-anmeldung", "in": "programm", "name": "Anmeldung", "text": "Nutzername und Passwort, Login anlegen, Passwort vergessen.",
       "code": [["desktop/ui/login.js", "// ---------- Anmelden ----------", "// ---------- Konto-Einstellungen"], ["desktop/lib/logins.js"], ["desktop/main.js", "// ---------- Anmeldung ----------", "// ---------- Sicherheit: Notfall-"], ["desktop/ui/login.html"], ["desktop/ui/login.css"]] },
+    { "id": "prog-leistung", "in": "programm", "name": "Leichter Modus", "text": "Schwächere PCs laufen ohne Bewegungen und Ladevideo. Automatisch oder im Konto gewählt.",
+      "code": [["desktop/lib/leistung.js"], ["desktop/main.js", "// ---------- Leichter Modus für schwächere PCs", "// ---------- Seiten ausliefern ----------"], ["desktop/ui/login.js", "// ---------- Darstellung: leichter Modus", "// ---------- Konto-Einstellungen"], ["desktop/ui/shim.js", "// ---------- Startseite: läuft es auf diesem PC flüssig?", "// ---------- Heizöl-Lager: Reiter aus dem Fenster ziehen"]] },
     { "id": "prog-hello", "in": "programm", "name": "Windows Hello", "text": "Anmelden mit Fingerabdruck, Gesicht oder PIN.", "code": [["desktop/lib/hello.js"]] },
     { "id": "prog-sicherheit", "in": "programm", "name": "Verschlüsselung", "text": "Daten auf dem PC, Schlüssel und Notfall-Passwort.",
       "code": [["desktop/lib/datavault.js"], ["desktop/lib/vault.js"], ["desktop/lib/keys.js"], ["desktop/ui/login.js", "// ---------- Sicherheit: Notfall-", "// ---------- Programm-Update"], ["desktop/lib/secrets.js"]] },

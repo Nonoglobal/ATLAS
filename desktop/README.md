@@ -78,6 +78,16 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   Änderung unter `Dokumente\TransOil\THG-Backup` ab: `THG-kWh aktuell.csv` und bei jeder Änderung eine Datei mit Datum in `Verlauf`.
   Die Dateien sind **unverschlüsselt**, damit sie sich in Excel öffnen lassen. Nach jedem Speichern erscheint eine Meldung.
 
+## Leichter Modus für schwächere PCs
+
+Auf PCs mit höchstens 4 logischen Prozessorkernen, unter 6 GB Arbeitsspeicher oder ohne Grafikbeschleunigung läuft
+TransOil von selbst ohne Bewegungen, Ladevideo und Unschärfe. Auf anderen PCs misst die Startseite, ob es ruckelt, und
+schaltet nach zwei schlechten Messungen hintereinander um. Im Konto unter „Darstellung“ lässt sich das je PC fest
+einstellen (Automatisch, Leicht, Voll), gemerkt in `leistung.json` im Benutzerordner des Programms.
+
+Technisch gilt dann auf allen Seiten „Bewegungen reduzieren“ (`prefers-reduced-motion`), siehe `lib/leistung.js`. Neue
+Animationen müssen diese Einstellung also beachten. Zum Ausprobieren beim Entwickeln: `TRANSOIL_PC=schwach npm start`.
+
 ## Schutz der Daten
 
 - **Daten am PC** (`%APPDATA%\TransOil\daten`): `daten2.enc` ist mit AES-256-GCM verschlüsselt. Der Datenschlüssel liegt
