@@ -22,7 +22,7 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   const extra = Object.fromEntries(git('ls-files', '-mo', '--exclude-standard').trim().split('\n').filter((p) => /\.(js|json|html|css)$/.test(p) && fs.existsSync(path.join(HAUPT, p))).map((p) => [p, lies(p)]));
   const g = await fakeGithub({ extra: { ...extra, 'terminal/karte.json': lies('terminal/karte.json') } }), ud = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-e2e-'));
   const starten = async () => {
-    const app = await _electron.launch({ executablePath: require('electron'), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), path.join(__dirname, '..')], env: { ...process.env, TERMINAL_API: g.url, TERMINAL_USER_DATA: ud, TERMINAL_TAKT: '1500', TERMINAL_HASH: HASH, TERMINAL_UPDATE_KEY: signing.publicKeyOf(fassungKey) } });
+    const app = await _electron.launch({ executablePath: require('electron'), args: ['--enable-unsafe-swiftshader', ...(process.platform === 'linux' ? ['--no-sandbox', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] : []), path.join(__dirname, '..')], env: { ...process.env, TERMINAL_API: g.url, TERMINAL_USER_DATA: ud, TERMINAL_TAKT: '1500', TERMINAL_HASH: HASH, TERMINAL_UPDATE_KEY: signing.publicKeyOf(fassungKey) } });
     const w = await app.firstWindow(), fehler = [];
     w.on('pageerror', (e) => fehler.push(e.message)); w.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 860));
@@ -50,6 +50,7 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   const blick = () => w.evaluate(() => { const k = window.__karte; return { az: k.ziel.az, ne: k.ziel.ne, raum: !!k.gl }; }), vorher = await blick();
   await w.mouse.move(760, 640); await w.mouse.down(); await w.mouse.move(860, 610, { steps: 6 }); await w.mouse.up(); const nachher = await blick();
   pruefe('Ziehen dreht die Mindmap im Raum', Math.abs(nachher.az - vorher.az) > .05 && nachher.ne !== vorher.ne, JSON.stringify([vorher, nachher])); console.log('        Zeichnung: ' + (nachher.raum ? '3D-Szene' : 'ohne Grafikkarte'));
+  pruefe('Alle Blasen stehen innerhalb der Firewall', await w.evaluate(() => { const k = window.__karte, e = k.mauer; return !!e && [...k.knoten.values()].every((b) => ((b.zx - e.x) / e.rx) ** 2 + ((b.zz - e.z) / e.rz) ** 2 < 1); }));
   await w.click('[data-z="0"]'); await w.waitForTimeout(500);
 
   // Zwei veröffentlichte Versionen, eine kleine und eine große warten
@@ -120,7 +121,19 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   pruefe('Kurz drücken löst keine Pause aus', !S.pauseFuer(befehle(), id));
   await w.mouse.down(); pruefe('Lange drücken hält alle PCs an', await bis(() => S.pauseFuer(befehle(), id), 6000)); await w.mouse.up(); await w.waitForTimeout(500); await bild('5-pause');
   await w.click('text=Pause beenden'); pruefe('Pause lässt sich beenden', await bis(() => !S.pauseFuer(befehle(), id)));
-  pruefe('Keine Fehler im Fenster', !fehler.length, fehler.join(' | '));
+  // Der Prüfrechner hat keine Grafikkarte. Darum hier ein einzelnes kleines Bild der 3D-Szene: Grafikprogramme übersetzt, Gelände und Firewall gezeichnet
+  const raum = await w.evaluate(async () => {
+    const k = window.__karte, c = document.createElement('canvas'), warnung = [], alt = console.error; console.error = (...x) => warnung.push(x.join(' ').slice(0, 600));
+    try {
+      if (!document.createElement('canvas').getContext('webgl2')) return { fehlt: true };
+      const s = new k.Szene(c), A = k.A, m = k.kam, l = [...k.knoten.values()]; s.groesse(480, 300, 1);
+      for (const t of [1000, 9000]) s.zeichnen({ knoten: l, kanten: k.kanten, wellen: [], t, halt: 0, da: 1, ruhig: false, mitte: [240, 150], mauer: k.mauer, gedimmt: 1, kam: { pos: [m.x + A.d[0] * m.ab, m.h + A.d[1] * m.ab, m.z + A.d[2] * m.ab], ziel: [m.x, m.h, m.z], abstand: m.ab } });
+      const g = s.r.getContext(), b = new Uint8Array(480 * 300 * 4); g.readPixels(0, 0, 480, 300, g.RGBA, g.UNSIGNED_BYTE, b); let voll = 0, hell = 0; for (let i = 0; i < b.length; i += 4) { if (b[i + 3] > 40) voll++; if (b[i] > 200) hell++; }
+      const e = { voll, hell, aufrufe: s.r.info.render.calls, warnung }; s.r.dispose(); return e;
+    } catch (e) { return { warnung: [String(e), ...warnung] }; } finally { console.error = alt; }
+  });
+  if (raum.fehlt) console.log('        3D-Szene hier nicht prüfbar, kein WebGL'); else pruefe('3D-Szene mit Firewall wird gezeichnet', !raum.warnung.length && raum.voll > 40000 && raum.hell > 100, JSON.stringify(raum));
+  pruefe('Keine Fehler im Fenster', !fehler.length, [...new Set(fehler)].join(' | '));
   await app.close();
 
   ({ app, w, fehler, bild } = await starten());

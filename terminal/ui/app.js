@@ -475,8 +475,18 @@ function pauseBlatt(blatt, r) {
   }
   const text = h('textarea', { class: 'feld', rows: 2, maxLength: 200, placeholder: 'Zum Beispiel: Kurze Pause wegen eines großen Updates.' }), ich = h('input', { type: 'checkbox', checked: true });
   const knopf = h('button', { class: 'halten', type: 'button' }, h('i'), h('span', {}, 'Gedrückt halten zum Anhalten')); let t = null;
-  const start = () => { if (knopf.disabled || t) return; knopf.classList.add('druck'); t = setTimeout(async () => { t = null; const x = await ruf(() => dev.pause({ minuten: min, text: text.value, ausser: ich.checked ? eigen : [] })); knopf.classList.remove('druck'); if (x) { befehleSetzen(x.befehle); melden('TransOil hält auf allen PCs an.'); pauseBlatt(blatt, r); } }, 1300); };
-  const stopp = () => { if (t) { clearTimeout(t); t = null; knopf.classList.remove('druck'); } };
+  // Gezählt wird nur, solange das Fenster wirklich läuft: hängt es kurz, wird aus einem Antippen kein Halten
+  const balken = knopf.firstChild, stopp = () => { if (t) { cancelAnimationFrame(t); t = null; knopf.classList.remove('druck'); balken.style.transform = ''; } };
+  const start = () => {
+    if (knopf.disabled || t) return; knopf.classList.add('druck'); let vor = performance.now(), da = 0;
+    const weiter = async (jetzt) => {
+      da += Math.min(100, Math.max(0, jetzt - vor)); vor = jetzt; balken.style.transform = `scaleX(${Math.min(1, da / 1300)})`;
+      if (da < 1300) { t = requestAnimationFrame(weiter); return; }
+      const x = await ruf(() => dev.pause({ minuten: min, text: text.value, ausser: ich.checked ? eigen : [] })); stopp();
+      if (x) { befehleSetzen(x.befehle); melden('TransOil hält auf allen PCs an.'); pauseBlatt(blatt, r); }
+    };
+    t = requestAnimationFrame(weiter);
+  };
   knopf.addEventListener('pointerdown', start); for (const e of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) knopf.addEventListener(e, stopp);
   knopf.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) start(); }); knopf.addEventListener('keyup', stopp);
   blatt.replaceChildren(h('div', { class: 'block' }, h('h3', {}, 'Wie lange höchstens?'), h('p', { class: 'hinweis' }, 'Du kannst jederzeit früher beenden.'), wahl(60, (m) => { min = m; })),
