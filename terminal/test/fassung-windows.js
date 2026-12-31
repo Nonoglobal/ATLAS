@@ -37,12 +37,6 @@ const zu = (pid) => ps(`(Get-Process -Id ${pid}).CloseMainWindow() | Out-Null`);
   };
   const bleibtOffen = async (n, alt) => { const p = await bis(offen, 40e3); await warte(12e3); pruefe(n, p && p !== alt && offen() === p, p + ' ' + offen()); };
 
-  if (process.env.HEUTE) { // Weg der Fassungen bis 1.0.19
-    const R = require('../../desktop/lib/restart'); auf(); const pid = await bis(offen, 40e3), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'heute-')), setup = path.join(tmp, path.basename(SETUP)); fs.copyFileSync(SETUP, setup);
-    const r = R.startUpdateRestart({ dir: tmp, setup, app, logo: null, version: '99.0.0', extraEnv: { TO_LOG: path.join(tmp, 'log.txt') } }), ok = await R.waitForFile(r.ready, 6000); console.log('HEUTE Ladefenster', ok); if (!ok) R.giveUp(r, setup); zu(pid);
-    for (let i = 0; i < 30; i++) { await warte(2000); console.log('HEUTE', (i + 1) * 2, 's Fenster', offen(), 'Prozesse', laeuft()); }
-    try { console.log(fs.readFileSync(path.join(tmp, 'log.txt'), 'utf8').slice(-1500)); } catch (e) { console.log('kein Protokoll'); }
-  }
   await bleibtOffen('Neu starten: geht wieder auf und bleibt offen', await lauf(true));
   await lauf(false); await warte(8000);
   pruefe('Nur geschlossen: bleibt zu', laeuft() === 0);

@@ -99,8 +99,6 @@ jobs:
       # Echtes Setup: Schließt das Programm nur, wenn der Nutzer es will, und geht es danach wieder auf?
       - name: Neue Fassung wirklich einspielen
         run: node test/fassung-windows.js
-        env:
-          HEUTE: '1'
 
       - name: Setup ablegen
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
