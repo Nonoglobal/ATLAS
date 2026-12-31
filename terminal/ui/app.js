@@ -66,6 +66,7 @@ dev.beiStand((neu) => {
   // Nur neu zeichnen, wenn sich wirklich etwas geändert hat
   const kenn = JSON.stringify([neu.warten, neu.baut, neu.wartenFehler]);
   if (auf === 'updates' && !neu.leer && kenn !== updatesKenn) updatesBlatt();
+  if (auf === 'verlauf' && !neu.leer && (!alt || alt.commit !== neu.commit || kenn !== updatesKenn)) setTimeout(() => { if (auf === 'verlauf') ganzerVerlauf(I.querySelector('.blatt')); });
   updatesKenn = kenn;
   document.querySelector('[data-tafel=verbindung]').classList.toggle('punkt', !neu.verbunden.aktiv);
   if (neu.fehler && !alt) melden(neu.fehler, true);
@@ -141,7 +142,7 @@ $('#lupe').addEventListener('click', (e) => { const z = Number((e.target.closest
 function verlaufZeigen() {
   const ol = $('#zeit ol'), erst = !ol.children.length;
   ol.replaceChildren(...S.verlauf.map((v, i) => {
-    const n = v.neu.length, g = v.geaendert.length, was = n || g ? [n && n + ' neu', g && g + ' geändert'].filter(Boolean).join(', ') : 'nur im Hintergrund';
+    const n = v.neu.length, g = v.geaendert.length, was = n || g ? [n && n + ' neu', g && g + ' geändert'].filter(Boolean).join(', ') : 'unter der Haube';
     const li = h('li', { class: i < 3 ? 'frisch' : '', tabIndex: 0, onclick: () => ereignisWaehlen(ereignis === v ? null : v), onkeydown: (e) => { if (e.key === 'Enter') e.target.click(); } }, v.titel, h('small', {}, wann(v.datum) + ', ' + was));
     li.style.animationDelay = erst ? .7 + Math.min(i, 14) * .045 + 's' : '0s'; if (!erst) li.style.animationDuration = '.01s'; li.v = v;
     return li;
@@ -177,10 +178,20 @@ addEventListener('keydown', (e) => {
 });
 
 // ---------- Rechte Tafel ----------
-const T = $('#tafel'), I = T.querySelector('.inhalt'); let auf = null, ansichten = [], takt = null;
+const T = $('#tafel'), I = T.querySelector('.inhalt'); let auf = null, ansichten = [], takt = null, ruht = null;
 function raeumen() { ansichten.forEach((a) => a.weg()); ansichten = []; clearInterval(takt); }
+// Groß: die Tafel füllt das Fenster, die Mindmap ruht dahinter. Für Updates, PCs, Pause und Verbindung merkt sich das Programm die Wahl.
+let vollMerken = localStorage.getItem('voll') === '1';
+function vollSetzen(an) {
+  T.classList.toggle('voll', an); const k = T.querySelector('.voll-knopf'); k.setAttribute('aria-pressed', an); k.title = an ? 'Wieder klein an der Seite' : 'Groß über den ganzen Bildschirm'; k.setAttribute('aria-label', k.title);
+}
+T.querySelector('.voll-knopf').addEventListener('click', () => { const an = !T.classList.contains('voll'); if (NAV.includes(auf)) { vollMerken = an; localStorage.setItem('voll', an ? '1' : ''); } vollSetzen(an); platzMachen(); if (offen && !an) mm.hin(offen.id); });
+$('#verlaufGross').addEventListener('click', () => tafel('verlauf'));
+const NAV = ['updates', 'pcs', 'pause', 'verbindung', 'hochladen'];
+
 function platzMachen() {
-  const an = T.classList.contains('an'), b = an ? T.offsetWidth : 0, eng = innerWidth - b < 760;
+  const voll = T.classList.contains('an') && T.classList.contains('voll'); clearTimeout(ruht); if (voll) ruht = setTimeout(() => { mm.verdeckt = true; }, 800); else mm.verdeckt = false;
+  const an = T.classList.contains('an') && !voll, b = an ? T.offsetWidth : 0, eng = innerWidth - b < 760;
   mm.rand = { l: !eng ? 312 : 0, r: b || (innerWidth > 1100 ? 190 : 0), t: 84, b: 84 };
   const frei = innerWidth - b - (eng ? 0 : 304), radar = frei > 620; document.body.classList.toggle('knapp', !radar);
   document.documentElement.style.setProperty('--mitte', (eng ? 0 : 304) + (frei - (radar && innerWidth > 900 ? 190 : 0)) / 2 + 'px');
@@ -192,7 +203,7 @@ function platzMachen() {
   if (mm.uebersicht && mm.knoten.size) mm.alles();
 }
 addEventListener('resize', platzMachen); platzMachen();
-function tafelAuf(schmal) { document.body.classList.add('offen'); T.classList.toggle('schmal', schmal); T.classList.add('an'); T.setAttribute('aria-hidden', 'false'); platzMachen(); }
+function tafelAuf(schmal, voll) { vollSetzen(!!voll); document.body.classList.add('offen'); T.classList.toggle('schmal', schmal); T.classList.add('an'); T.setAttribute('aria-hidden', 'false'); platzMachen(); }
 function zu(sofort) { document.body.classList.remove('offen'); T.classList.remove('an'); T.setAttribute('aria-hidden', 'true'); const war = offen; offen = null; auf = null; mm.wahl = null; navZeigen(); platzMachen(); if (war || !sofort) mm.alles(); setTimeout(() => { if (!T.classList.contains('an')) { raeumen(); I.replaceChildren(); } }, sofort === true ? 0 : 650); }
 T.querySelector('.zu-knopf').addEventListener('click', () => zu());
 const navZeigen = () => document.querySelectorAll('#kopf nav button').forEach((b) => b.classList.toggle('an', b.dataset.tafel === (auf === 'hochladen' ? 'updates' : auf)));
@@ -332,10 +343,11 @@ async function vorgaengeLaden() {
 const pcBild = () => h('div', { class: 'geraet' }, ['vorn', 'hinten', 'links', 'rechts', 'oben', 'fuss', 'platte'].map((f) => h('i', { class: f })));
 function befehleSetzen(b) { befehle = b; mm.haelt = !!(b && b.pause && b.pause.bis > Date.now()); document.body.classList.toggle('pausiert', mm.haelt); }
 async function tafel(name) {
-  raeumen(); ++lauf; offen = null; mm.wahl = null; auf = name; navZeigen(); T.classList.toggle('breit', name === 'updates'); tafelAuf(true); mm.alles();
-  const blatt = h('div', { class: 'blatt' }), kopf = (t, u) => h('div', { class: 'kopf', style: 'padding-bottom:8px' }, h('h1', {}, t), h('p', {}, u));
+  raeumen(); ++lauf; offen = null; mm.wahl = null; auf = name; navZeigen(); T.classList.toggle('breit', name === 'updates' || name === 'verlauf'); tafelAuf(true, name === 'verlauf' || vollMerken); mm.alles();
+  const blatt = h('div', { class: 'blatt ' + name }), kopf = (t, u) => h('div', { class: 'kopf', style: 'padding-bottom:8px' }, h('h1', {}, t), h('p', {}, u));
   if (name === 'hochladen') { I.replaceChildren(kopf('Dateien hochladen', 'Geänderte Dateien von TransOil hier hineinziehen. Sie werden geprüft und warten dann bei „Updates“, bis du sie veröffentlichst.'), blatt); return hochladenBlatt(); }
   if (name === 'updates') { I.replaceChildren(kopf('Updates', 'Fertige Updates warten hier, bis du sie veröffentlichst.'), blatt); return updatesBlatt(); }
+  if (name === 'verlauf') { I.replaceChildren(kopf('Verlauf', 'Alles, was sich an TransOil und am Terminal Dev geändert hat. Ein Klick auf eine Funktion öffnet sie.'), blatt); return ganzerVerlauf(blatt); }
   if (name === 'verbindung') { I.replaceChildren(kopf('Verbindung', 'Einmal einrichten, dann bleibt alles auf diesem PC gespeichert.'), blatt); return verbindung(blatt); }
   I.replaceChildren(name === 'pcs' ? kopf('PCs', 'Hier stehen alle PCs, auf denen TransOil läuft.') : kopf('Pause', 'Hält TransOil auf allen PCs an, zum Beispiel für ein großes Update.'), blatt);
   if (!S || !S.verbunden.token || !S.verbunden.schluessel) return blatt.append(h('div', { class: 'block' }, h('h3', {}, 'Noch nicht verbunden'), h('p', { class: 'hinweis' }, 'Damit nur dein PC Befehle geben kann, braucht das Terminal einmalig eine Verbindung und einen eigenen Schlüssel.'), h('button', { class: 'knopf', type: 'button', onclick: () => tafel('verbindung') }, 'Jetzt einrichten')));
@@ -407,12 +419,29 @@ const neuer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').m
 const STILL_AB = '2.2.112'; // erste TransOil-Fassung, die sich im Hintergrund aktualisieren kann
 let befehleHolen = false;
 
+/** Der ganze Verlauf, nach Tagen sortiert */
+function ganzerVerlauf(blatt) {
+  if (!S || S.leer) return fuellen(blatt, h('p', { class: 'leer' }, 'Wird geladen …'));
+  const raus = (S.warten || []).find((v) => !v.neuer && v.setup === 'sig'), tage = new Map(), heute = new Date().toDateString(), gestern = new Date(Date.now() - 864e5).toDateString();
+  for (const v of S.verlauf) { const t = new Date(v.datum).toDateString(); if (!tage.has(t)) tage.set(t, []); tage.get(t).push(v); }
+  const funktion = (id, neu) => { const b = blasen.get(id); return b && h('button', { type: 'button', class: neu ? 'neu' : '', title: neu ? 'Neu dazugekommen' : 'Geändert', onclick: () => oeffnen(id) }, b.name); };
+  const zeile = (v) => h('div', { class: 'eintrag' }, h('time', {}, uhr(v.datum)), h('div', {}, h('b', {}, v.titel), h('div', { class: 'funktionen' }, [...v.neu.map((id) => funktion(id, true)), ...v.geaendert.map((id) => funktion(id))].filter(Boolean), !v.neu.length && !v.geaendert.length && h('small', {}, 'Unter der Haube, betrifft keine einzelne Funktion'))),
+    h('small', {}, v.version ? [v.version, raus && h('em', { class: neuer(v.version, raus.version) ? 'wartet' : '' }, neuer(v.version, raus.version) ? 'wartet' : 'veröffentlicht')] : ''));
+  fuellen(blatt, [...tage].map(([t, l]) => h('section', { class: 'tag' }, h('h3', {}, t === heute ? 'Heute' : t === gestern ? 'Gestern' : new Date(l[0].datum).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' }), h('small', {}, anzahl(l.length, 'Änderung', 'Änderungen'))), h('div', {}, l.map(zeile)))));
+}
+
+// Zeichnet sich eine Tafel genau zwischen Drücken und Loslassen neu, geht der Klick verloren. Darum wartet sie so lange.
+let gedrueckt = false, nachholen = false;
+addEventListener('pointerdown', () => { gedrueckt = true; }, true);
+for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, () => setTimeout(() => { gedrueckt = false; if (nachholen) { nachholen = false; if (auf === 'updates') updatesBlatt(); } }), true);
+
 /** Warteliste: was ist fertig, was davon geht klein (ohne Neustart), was ist draußen. */
 function updatesBlatt() {
   const blatt = I.querySelector('.blatt'); if (!blatt || !S) return;
+  if (gedrueckt) { nachholen = true; return; }
   if (!S.verbunden.token) return fuellen(blatt, h('div', { class: 'block' }, h('h3', {}, 'Noch nicht verbunden'), h('p', { class: 'hinweis' }, 'Zum Veröffentlichen braucht das Terminal einmalig die Verbindung mit GitHub.'), h('button', { class: 'knopf', type: 'button', onclick: () => tafel('verbindung') }, 'Jetzt einrichten')));
   const alle = S.warten || [], neu = alle.filter((v) => v.neuer), raus = alle.filter((v) => !v.neuer && v.setup === 'sig');
-  const namen = (v) => { const l = v.blasen.map((id) => blasen.get(id)).filter(Boolean).map((b) => b.name); return l.length ? l.slice(0, 5).join(', ') + (l.length > 5 ? ' und ' + (l.length - 5) + ' weitere' : '') : 'Nur im Hintergrund'; };
+  const namen = (v) => { const l = v.blasen.map((id) => blasen.get(id)).filter(Boolean).map((b) => b.name); return l.length ? l.slice(0, 5).join(', ') + (l.length > 5 ? ' und ' + (l.length - 5) + ' weitere' : '') : 'Unter der Haube'; };
   const zeigen = (v) => { const e = S.verlauf.find((x) => x.version === v.version); if (e) { zu(); ereignisWaehlen(e); } };
   // Die Rückfrage gilt vier Sekunden und übersteht es, wenn dazwischen neue Daten kommen
   const fragt = (v, art) => frage.was === v.version + art && Date.now() < frage.bis;
@@ -427,7 +456,7 @@ function updatesBlatt() {
   const laeuftStill = !!(befehle && befehle.still), bereit = S.verbunden.aktiv, erstDanach = !raus[0] || neuer(STILL_AB, raus[0].version);
   const weg = (v, art, titel, text, geht, stark, fertig) => h('div', { class: geht ? '' : 'aus' }, h('div', {}, h('b', {}, titel), h('p', { class: 'hinweis' }, text)), h('button', { class: 'knopf' + (stark ? '' : ' leise'), type: 'button', disabled: !geht, onclick: (e) => senden(v, art, e.currentTarget, fertig) }, wort(v, art, art === 'still' ? 'Im Hintergrund veröffentlichen' : titel.split(' ')[0].replace(/es$/, '') + ' veröffentlichen')));
   const spitze = neu[0], mb = (n) => Math.max(1, Math.round(n / 1048576)) + ' MB';
-  fuellen(blatt,
+  fuellen(blatt, h('div', { class: 'spalte' },
     S.baut && h('p', { class: 'hinweis bau' }, h('i', { class: 'dreh' }), 'Version ' + S.baut + ' wird gerade gebaut und geprüft.'),
     S.wartenFehler && h('p', { class: 'fehler-text' }, S.wartenFehler),
     spitze ? h('div', { class: 'block frei' },
@@ -436,13 +465,13 @@ function updatesBlatt() {
       h('div', { class: 'wege' },
         weg(spitze, 'klein', 'Kleines Update', spitze.klein ? 'Ohne Neustart. Erscheint beim Start und während der Arbeit, ' + mb(spitze.paket) + '.' : 'Geht hier nicht, weil sich auch das Windows-Programm selbst geändert hat.', spitze.klein, spitze.klein, 'Veröffentlicht. Die PCs holen es sich in etwa einer Minute.'),
         weg(spitze, 'still', 'Im Hintergrund', !bereit ? 'Dafür muss zuerst der Schlüssel unter „Verbindung“ eingerichtet sein.' : 'Installiert sich von selbst, solange TransOil auf dem PC geschlossen ist. Beim nächsten Öffnen ist es da. Wer gerade arbeitet, sieht nur den Hinweis oben.' + (erstDanach ? ' Die PCs können das ab Version ' + STILL_AB + ', ältere bekommen es noch als normales Update.' : ''), bereit, !spitze.klein && bereit, 'Veröffentlicht. Geschlossene PCs holen es sich innerhalb einer Stunde.'),
-        weg(spitze, 'normal', 'Normales Update', 'Jeder installiert es selbst über den Hinweis oben im Programm, mit Neustart, ' + mb(spitze.groesse) + '.' + (laeuftStill ? ' Geschlossene PCs holen es sich trotzdem von selbst, weil das unter „PCs“ eingeschaltet ist.' : ''), true, !spitze.klein && !bereit, 'Veröffentlicht. Alle PCs bekommen den Hinweis.'))) : !S.baut && h('p', { class: 'leer' }, 'Alles Fertige ist veröffentlicht.'),
+        weg(spitze, 'normal', 'Normales Update', 'Jeder installiert es selbst über den Hinweis oben im Programm, mit Neustart, ' + mb(spitze.groesse) + '.' + (laeuftStill ? ' Geschlossene PCs holen es sich trotzdem von selbst, weil das unter „PCs“ eingeschaltet ist.' : ''), true, !spitze.klein && !bereit, 'Veröffentlicht. Alle PCs bekommen den Hinweis.'))) : !S.baut && h('p', { class: 'leer' }, 'Alles Fertige ist veröffentlicht.')), h('div', { class: 'spalte' },
     neu.length > 0 && h('h3', { class: 'zwischen' }, 'Das ist drin'),
     neu.map((v) => h('button', { class: 'version', type: 'button', onclick: () => zeigen(v) }, h('span', { class: 'art' + (v.klein ? ' klein' : '') }, v.klein ? 'klein' : 'groß'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, namen(v))), h('small', {}, v.version))),
     h('button', { class: 'ablage klein', type: 'button', onclick: () => tafel('hochladen') }, h('b', {}, 'Eigene Dateien hochladen'), h('span', { class: 'hinweis' }, 'auswählen oder einfach ins Fenster ziehen')),
     raus.length > 0 && h('h3', { class: 'zwischen' }, 'Schon veröffentlicht'),
-    raus.slice(0, 6).map((v, i) => h('div', { class: 'version' }, h('span', { class: 'art' + (v.seiten === 'sig' ? ' klein' : '') }, v.seiten === 'sig' ? 'klein' : 'normal'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, v.version + (v.am ? ', gebaut ' + wann(v.am) : ''))),
-      i === 0 && raus.length > 1 && h('button', { class: 'knopf leise klein', type: 'button', title: v.seiten === 'sig' ? 'Alle PCs kehren zur Fassung davor zurück' : 'Wer es noch nicht installiert hat, bekommt es nicht mehr angeboten', onclick: (e) => senden(v, 'zurueck', e.currentTarget, v.seiten === 'sig' ? 'Zurückgenommen. Die PCs kehren in etwa einer Minute zurück.' : 'Zurückgenommen. Wer es schon installiert hat, behält es bis zum nächsten Update.') }, wort(v, 'zurueck', 'Zurücknehmen')))));
+    raus.slice(0, 12).map((v, i) => h('div', { class: 'version' }, h('span', { class: 'art' + (v.seiten === 'sig' ? ' klein' : '') }, v.seiten === 'sig' ? 'klein' : 'normal'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, v.version + (v.am ? ', gebaut ' + wann(v.am) : ''))),
+      i === 0 && raus.length > 1 && h('button', { class: 'knopf leise klein', type: 'button', title: v.seiten === 'sig' ? 'Alle PCs kehren zur Fassung davor zurück' : 'Wer es noch nicht installiert hat, bekommt es nicht mehr angeboten', onclick: (e) => senden(v, 'zurueck', e.currentTarget, v.seiten === 'sig' ? 'Zurückgenommen. Die PCs kehren in etwa einer Minute zurück.' : 'Zurückgenommen. Wer es schon installiert hat, behält es bis zum nächsten Update.') }, wort(v, 'zurueck', 'Zurücknehmen'))))));
 }
 
 function pcsBlatt(blatt, r) {

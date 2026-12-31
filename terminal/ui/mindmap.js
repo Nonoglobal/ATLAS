@@ -58,7 +58,7 @@ export class Mindmap {
     this.bedienen();
     let vor = 0;
     const bild = (t) => {
-      requestAnimationFrame(bild); if (document.hidden) return;
+      requestAnimationFrame(bild); if (document.hidden || this.verdeckt) return;
       const dt = t - vor; if (dt < (document.hasFocus() ? 8 : 45)) return; // im Hintergrund langsamer, das schont den Akku
       if ((document.hasFocus() || dt > 200) && dt < 5000) this.tempoPruefen(dt);
       vor = t; this.zeichnen(t, Math.min(50, dt || 16));
