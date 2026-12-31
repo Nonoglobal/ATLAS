@@ -4,6 +4,7 @@ import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Color, Matrix4, Quate
   SphereGeometry, IcosahedronGeometry, OctahedronGeometry, TorusGeometry, RingGeometry, PlaneGeometry, BufferGeometry, InstancedBufferGeometry, BufferAttribute, InstancedBufferAttribute,
   MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, LineBasicMaterial, LineSegments, Points, DynamicDrawUsage, AdditiveBlending, DoubleSide } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Firewall } from './firewall.js';
 
 export const BLICK = 32, NEBEL = '#33353a', SIGNAL = '#ff6b3d';
 const TAU = Math.PI * 2, MAX = 420;
@@ -102,6 +103,7 @@ export class Szene {
     this.mass = { value: 1 }; this.lichter = new Points(licht, new ShaderMaterial({ uniforms: { mass: this.mass }, vertexShader: LICHT_V, fragmentShader: LICHT_F, transparent: true, depthWrite: false, blending: AdditiveBlending })); this.lichter.frustumCulled = false; this.lichter.renderOrder = -1; this.s.add(this.lichter);
 
     this.wellen = Array.from({ length: 14 }, () => { const m = new Mesh(new RingGeometry(.965, 1, 96), new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false })); m.rotation.x = -Math.PI / 2; m.visible = false; this.s.add(m); return m; });
+    this.mauer = new Firewall(this.s, this.uhr, boden);
     this.t = { m: new Matrix4(), q: new Quaternion(), p: new Vector3(), g: new Vector3(), e: new Euler(), c: new Color(), n: new Color(NEBEL), signal: new Color(SIGNAL), weiss: new Color('#ffffff') };
   }
 
@@ -154,6 +156,8 @@ export class Szene {
     this.leitungen.geometry.instanceCount = i; for (const q of ['iA', 'iB', 'iF', 'iS', 'iP']) a[q].needsUpdate = true;
 
     this.wellen.forEach((m, j) => { const w = o.wellen[j]; m.visible = !!w; if (w) { m.position.set(w.k.x, w.k.y, w.k.z); m.scale.setScalar(w.k.kr + 170 * (1 - (1 - w.p) ** 2)); m.material.opacity = (1 - w.p) ** 2 * .9; } });
+
+    this.mauer.zeichnen(o.mauer, sek, o.knoten.length > 0, o.gedimmt, o.ruhig);
 
     const K = this.k, [mx, my] = o.mitte; K.aspect = this.b / this.h; K.position.set(...kam.pos); K.up.set(0, 1, 0); K.lookAt(...kam.ziel);
     K.setViewOffset(this.b, this.h, this.b / 2 - mx, this.h / 2 - my, this.b, this.h);

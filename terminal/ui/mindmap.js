@@ -1,6 +1,7 @@
 // Lagebild: die Mindmap als 3D-Szene. TransOil steht oben in der Mitte, jede Ebene darunter liegt tiefer über dem Gelände.
 // Hier: Anordnung (d3-force), Kamera, Bedienung und alles, was flach darüber liegt (Namen, Kurs, Zielrahmen, Radar). Das Räumliche zeichnet szene.js.
 import { forceSimulation, forceLink, forceManyBody, forceCollide, forceX, forceY } from 'd3-force';
+import { WANDHOCH } from './firewall.js';
 import { Szene, boden, BLICK, SIGNAL } from './szene.js';
 
 const TAU = Math.PI * 2, GRAD = Math.PI / 180, F = .5 / Math.tan(BLICK / 2 * GRAD);
@@ -25,6 +26,13 @@ function schriftPlatz() {
   return kraft;
 }
 
+/** Gibt es eine echte Grafikkarte? Vom Prozessor nachgerechnetes 3D wäre so zäh, dass das ganze Programm hängt. */
+function grafikkarte() {
+  const g = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: !window.RAUM_IMMER }); if (!g) return false;
+  const i = g.getExtension('WEBGL_debug_renderer_info'), name = i ? String(g.getParameter(i.UNMASKED_RENDERER_WEBGL)) : ''; g.getExtension('WEBGL_lose_context')?.loseContext();
+  return window.RAUM_IMMER || !/swiftshader|llvmpipe|basic render|software/i.test(name);
+}
+
 export class Mindmap {
   /** @param {HTMLCanvasElement} canvas Schrift und Bedienung  @param {object} auf { klick(id), leer(), hover(id), kamera(werte) }  @param {object} o { szene: canvas für 3D, radar: canvas } */
   constructor(canvas, auf, o = {}) {
@@ -44,7 +52,7 @@ export class Mindmap {
       .force('y', forceY((d) => d.hy).strength((d) => d.tiefe === 0 ? .5 : d.idee ? 0 : .085));
     document.fonts.addEventListener('loadingdone', () => { gemerkt.clear(); this.schrift++; });
     this.fein = 1.5;
-    try { this.gl = o.szene && document.createElement('canvas').getContext('webgl2') ? new Szene(o.szene) : null; } catch (e) { this.gl = null; } // keine 3D-Grafik: einfache Zeichnung in flach()
+    try { this.Szene = Szene; this.gl = o.szene && grafikkarte() ? new Szene(o.szene) : null; } catch (e) { this.gl = null; } // keine 3D-Grafik: einfache Zeichnung in flach()
     if (this.gl) { o.szene.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.verloren = true; }); o.szene.addEventListener('webglcontextrestored', () => { this.verloren = false; }); }
     new ResizeObserver(() => this.messen()).observe(canvas); this.messen();
     this.bedienen();
@@ -52,7 +60,7 @@ export class Mindmap {
     const bild = (t) => {
       requestAnimationFrame(bild); if (document.hidden) return;
       const dt = t - vor; if (dt < (document.hasFocus() ? 8 : 45)) return; // im Hintergrund langsamer, das schont den Akku
-      if (document.hasFocus() && dt < 1000) this.tempoPruefen(dt);
+      if ((document.hasFocus() || dt > 200) && dt < 5000) this.tempoPruefen(dt);
       vor = t; this.zeichnen(t, Math.min(50, dt || 16));
     };
     requestAnimationFrame(bild);
@@ -61,11 +69,11 @@ export class Mindmap {
   // Schwache Grafik: erst gröber zeichnen, dann ohne Raum. Einzelne Hänger zählen nicht, nur ein dauerhaft zähes Bild.
   tempoPruefen(dt) {
     if (!this.gl) return;
-    const p = this.probe ||= []; p.push(dt); if (p.length < 24) return;
-    const mitte = p.sort((a, b) => a - b)[12]; this.probe = null; if (mitte < 42) { this.zaeh = 0; return; }
-    if (this.fein > .7) { this.fein = this.fein > 1 ? 1 : .7; this.gl.groesse(this.b, this.h, Math.min(this.fein, this.d)); return; }
+    const p = this.probe ||= []; p.push(dt); if (p.length < 24 && (p.length < 6 || p.reduce((a, b) => a + b) < 2500)) return;
+    const mitte = p.sort((a, b) => a - b)[p.length >> 1]; this.probe = null; if (mitte < 42) { this.zaeh = 0; return; }
+    if (this.fein > .7 && mitte < 300) { this.fein = this.fein > 1 ? 1 : .7; this.gl.groesse(this.b, this.h, Math.min(this.fein, this.d)); return; }
     this.zaeh = mitte > 90 ? (this.zaeh || 0) + 1 : 0;
-    if (this.zaeh > 3) { this.gl.r.domElement.style.display = 'none'; this.gl.r.dispose(); this.gl = null; }
+    if (this.zaeh > 3 || mitte >= 300) { this.gl.r.domElement.style.display = 'none'; this.gl.r.dispose(); this.gl = null; }
   }
 
   messen() {
@@ -132,8 +140,19 @@ export class Mindmap {
     for (const k of this.knoten.values()) if (k.weg) { k.y = k.oy; }
     for (const k of lebend) if (k.neu) { const e = this.knoten.get(k.in); k.x = e ? e.x : 0; k.z = e ? e.z : 0; k.y = k.oy = e ? e.y : -40; }
     this.wachsen = this.wachsen || lebend.some((k) => k.neu);
+    this.mauerRechnen(lebend);
     if (erst) this.alles(true); else if (this.uebersicht) this.alles();
   }
+
+  /** Oval, in das alle Blasen passen: darauf steht die Firewall */
+  mauerRechnen(l) {
+    if (!l.length) return;
+    const xs = l.map((k) => k.zx), zs = l.map((k) => k.zz), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), x = (x0 + x1) / 2, z = (z0 + z1) / 2, a = Math.max(60, (x1 - x0) / 2), b = Math.max(60, (z1 - z0) / 2);
+    const f = Math.sqrt(Math.max(...l.map((k) => ((k.zx - x) / a) ** 2 + ((k.zz - z) / b) ** 2))), neu = { x, z, rx: a * f + 62, rz: b * f + 62 }, alt = this.mauer;
+    if (!alt || Object.keys(neu).some((w) => Math.abs(neu[w] - alt[w]) > 6)) this.mauer = neu;
+  }
+  /** Punkte rund um die Firewall, für den Bildausschnitt, die flache Zeichnung und das Radar */
+  mauerPunkte(n = 48) { const e = this.mauer; return e ? Array.from({ length: n }, (_, i) => { const w = i / n * TAU, x = e.x + Math.cos(w) * e.rx, z = e.z + Math.sin(w) * e.rz; return [x, boden(x, z), z]; }) : []; }
 
   // ---------- Kamera ----------
   mitte() { const r = this.randJetzt; return [r.l + (this.b - r.l - r.r) / 2, r.t + (this.h - r.t - r.b) / 2]; }
@@ -147,11 +166,12 @@ export class Mindmap {
   alles(sofort) {
     this.uebersicht = true; this.folge = null;
     const l = [...this.knoten.values()].filter((k) => !k.weg && !k.idee); if (!l.length || !this.b) return;
-    const b = Math.max(120, this.b - this.rand.l - this.rand.r), h = Math.max(120, this.h - this.rand.t - this.rand.b), k = { x: 0, z: 0, h: 60, az: naechster(this.kam.az, START.az), ne: START.ne, ab: 2000 }, A = this.achsen(k);
+    const b = Math.max(120, this.b - this.rand.l - this.rand.r), h = Math.max(120, this.h - this.rand.t - this.rand.b), k = { x: 0, z: 0, h: 60, az: naechster(this.kam.az, START.az), ne: START.ne, ab: 2000 }, A = this.achsen(k), ring = this.mauerPunkte(24);
     // Mitte und Abstand so lange nachstellen, bis alles samt Namen gerade hineinpasst
     for (let i = 0; i < 14; i++) {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const n of l) { const p = this.punkt(n.zx, n.zy, n.zz, k, A, [0, 0]), r = n.kr * p.m, seite = n.tiefe > 1 ? 70 : 24; x0 = Math.min(x0, p.x - r - seite); x1 = Math.max(x1, p.x + r + seite); y0 = Math.min(y0, p.y - r - 12); y1 = Math.max(y1, p.y + r + 26); }
+      for (const [x, y, z] of ring) { const p = this.punkt(x, y + 20, z, k, A, [0, 0]); x0 = Math.min(x0, p.x - 6); x1 = Math.max(x1, p.x + 6); y0 = Math.min(y0, p.y - 40 * p.m); y1 = Math.max(y1, p.y); }
       const m = F * this.h / k.ab, dx = (x0 + x1) / 2 / m, dy = -(y0 + y1) / 2 / m / Math.sin(k.ne);
       k.x += dx * A.r[0] - dy * Math.sin(k.az); k.z += dx * A.r[2] - dy * Math.cos(k.az);
       k.ab = klemm(k.ab * (1 + (Math.max((x1 - x0) / b, (y1 - y0) / h) - 1) * .8), 700, 5200);
@@ -223,7 +243,7 @@ export class Mindmap {
     c.addEventListener('pointerleave', () => { if (!zug && this.maus) { this.maus = null; this.auf.hover(null); } });
     c.addEventListener('dblclick', (e) => { if (!this.treffer(...ort(e))) this.alles(); });
     if (this.radar) this.radar.addEventListener('pointerdown', (e) => {
-      const r = this.radar.getBoundingClientRect(), s = r.width / 2 / 1000, u = (e.clientX - r.left - r.width / 2) / s, v = (e.clientY - r.top - r.height / 2) / s, a = this.kam.az;
+      const r = this.radar.getBoundingClientRect(), s = r.width / 2 / this.radarWeite(), u = (e.clientX - r.left - r.width / 2) / s, v = (e.clientY - r.top - r.height / 2) / s, a = this.kam.az;
       this.anfassen(); this.ziel = { ...this.ziel, x: u * Math.cos(a) + v * Math.sin(a), z: v * Math.cos(a) - u * Math.sin(a), h: 60, ab: Math.min(this.ziel.ab, 1100) }; this.uebersicht = false; this.folge = null;
     });
   }
@@ -272,7 +292,7 @@ export class Mindmap {
 
     const knoten = this.an ? alle.filter((k) => k.g > 0) : [], kanten = this.an ? this.kanten : [];
     g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.b, this.h);
-    if (this.gl && !this.verloren) this.gl.zeichnen({ knoten, kanten, wellen: this.an ? wellen : [], t, halt: this.halt, da: this.da, ruhig: this.ruhig, mitte: M,
+    if (this.gl && !this.verloren) this.gl.zeichnen({ knoten, kanten, wellen: this.an ? wellen : [], t, halt: this.halt, da: this.da, ruhig: this.ruhig, mitte: M, mauer: this.mauer, gedimmt: this.wandJ = zu(this.wandJ ?? 1, hell ? .45 : 1, 5),
       kam: { pos: [kam.x + A.d[0] * kam.ab, kam.h + A.d[1] * kam.ab, kam.z + A.d[2] * kam.ab], ziel: [kam.x, kam.h, kam.z], abstand: kam.ab } });
     else this.flach(g, knoten, kanten);
     if (!this.an) return;
@@ -283,6 +303,10 @@ export class Mindmap {
 
   /** Ersatz ohne 3D-Grafik: gleiche Orte, einfache Kreise */
   flach(g, knoten, kanten) {
+    if (this.mauer && !this.wachsen) for (const [h, al] of [[0, .3], [WANDHOCH, .7]]) { // Firewall als zwei Linien
+      g.globalAlpha = al; g.strokeStyle = '#dfe2ea'; g.lineWidth = 1; g.beginPath(); let vor = false;
+      const l = this.mauerPunkte(); for (const [x, y, z] of [...l, l[0]]) { const p = this.punkt(x, y + h, z); if (p.m) { if (vor) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); } vor = !!p.m; } g.stroke();
+    }
     for (const e of kanten) { const a = e.source.p, b = e.target.p; if (!a || !b || !a.m || !b.m) continue; g.globalAlpha = Math.min(e.source.a, e.target.a) * .6; g.strokeStyle = e.target.arbeit ? SIGNAL : '#c8cbd4'; g.lineWidth = e.hell ? 2 : 1; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
     for (const k of [...knoten].sort((a, b) => b.p.t - a.p.t)) {
       const { x, y, m } = k.p, r = k.kr * k.g * m; if (r < .3) continue;
@@ -348,11 +372,14 @@ export class Mindmap {
   }
 
   /** Radar: alles von oben, die Blickrichtung zeigt nach oben */
+  /** So weit reicht das Radar: die Firewall passt gerade hinein */
+  radarWeite() { const e = this.mauer; return e ? Math.max(e.rx + Math.abs(e.x), e.rz + Math.abs(e.z)) * 1.1 : 1000; }
   radarZeichnen(t) {
-    const g = this.rx, w = this.rb, c = w / 2, s = c / 1000, a = this.kam.az, ca = Math.cos(a), sa = Math.sin(a), ort = (x, z) => [c + (x * ca - z * sa) * s, c + (x * sa + z * ca) * s];
+    const g = this.rx, w = this.rb, c = w / 2, s = c / this.radarWeite(), a = this.kam.az, ca = Math.cos(a), sa = Math.sin(a), ort = (x, z) => [c + (x * ca - z * sa) * s, c + (x * sa + z * ca) * s];
     g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, w, w); g.save(); g.beginPath(); g.arc(c, c, c - 1, 0, TAU); g.fillStyle = 'rgba(44,46,51,.86)'; g.fill(); g.clip();
     const strahl = this.ruhig ? -1 : t / 1000 * .045 * TAU, k0 = strahl + a; if (!this.ruhig) { const f = g.createConicGradient(k0 - TAU * .18, c, c); f.addColorStop(0, 'rgba(236,237,241,0)'); f.addColorStop(.18, 'rgba(236,237,241,.26)'); f.addColorStop(.1801, 'rgba(236,237,241,0)'); g.fillStyle = f; g.fillRect(0, 0, w, w); }
     g.strokeStyle = 'rgba(205,208,218,.22)'; g.lineWidth = 1; for (const r of [.33, .66]) { g.beginPath(); g.arc(c, c, c * r, 0, TAU); g.stroke(); } g.beginPath(); g.moveTo(c, 0); g.lineTo(c, w); g.moveTo(0, c); g.lineTo(w, c); g.stroke();
+    if (this.an) { g.strokeStyle = 'rgba(236,237,241,.75)'; g.beginPath(); for (const [x, , z] of this.mauerPunkte()) g.lineTo(...ort(x, z)); g.closePath(); g.stroke(); }
     // Sichtfeld auf dem Boden
     const k = this.kam, p = [k.x + Math.sin(a) * k.ab * Math.cos(k.ne), k.z + Math.cos(a) * k.ab * Math.cos(k.ne)], [px, py] = ort(...p), b = Math.atan(.5 * (this.b - this.randJetzt.l - this.randJetzt.r) / (F * this.h)), l = w * 1.6;
     g.fillStyle = 'rgba(236,237,241,.09)'; g.strokeStyle = 'rgba(236,237,241,.4)'; g.beginPath(); g.moveTo(px - Math.sin(b) * l, py - Math.cos(b) * l); g.lineTo(px, py); g.lineTo(px + Math.sin(b) * l, py - Math.cos(b) * l); g.fill(); g.stroke();
