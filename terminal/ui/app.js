@@ -403,6 +403,10 @@ addEventListener('dragleave', (e) => { if (hatDateien(e) && --zugTiefe <= 0) { z
 addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = hatDateien(e) ? 'copy' : 'none'; });
 addEventListener('drop', async (e) => { e.preventDefault(); zugTiefe = 0; document.body.classList.remove('zieht'); if (hatDateien(e)) hochNehmen(await ausZug(e.dataTransfer)); });
 
+const neuer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+const STILL_AB = '2.2.112'; // erste TransOil-Fassung, die sich im Hintergrund aktualisieren kann
+let befehleHolen = false;
+
 /** Warteliste: was ist fertig, was davon geht klein (ohne Neustart), was ist draußen. */
 function updatesBlatt() {
   const blatt = I.querySelector('.blatt'); if (!blatt || !S) return;
@@ -416,8 +420,12 @@ function updatesBlatt() {
   const senden = async (v, art, knopf, text) => {
     if (!fragt(v, art)) { frage = { was: v.version + art, bis: Date.now() + 4000 }; updatesBlatt(); setTimeout(() => { if (auf === 'updates' && Date.now() >= frage.bis && frage.was) { frage = { was: '', bis: 0 }; updatesBlatt(); } }, 4050); return; }
     frage = { was: '', bis: 0 }; knopf.textContent = 'Einen Moment …';
-    if (await ruf(() => dev.veroeffentlichen(v.version, art), knopf)) melden(text); if (auf === 'updates') updatesBlatt();
+    if (await ruf(() => dev.veroeffentlichen(v.version, art), knopf)) { if (art === 'still') befehleSetzen({ pflicht: {}, ...befehle, still: true }); melden(text); } if (auf === 'updates') updatesBlatt();
   };
+  // Ob „Im Hintergrund“ schon läuft, steht bei den Befehlen für die PCs
+  if (!befehle && S.verbunden.schluessel && !befehleHolen) { befehleHolen = true; dev.pcs().then((r) => { befehleHolen = false; if (r.ok) { befehleSetzen(r.befehle); if (auf === 'updates') updatesBlatt(); } }); }
+  const laeuftStill = !!(befehle && befehle.still), bereit = S.verbunden.aktiv, erstDanach = !raus[0] || neuer(STILL_AB, raus[0].version);
+  const weg = (v, art, titel, text, geht, stark, fertig) => h('div', { class: geht ? '' : 'aus' }, h('div', {}, h('b', {}, titel), h('p', { class: 'hinweis' }, text)), h('button', { class: 'knopf' + (stark ? '' : ' leise'), type: 'button', disabled: !geht, onclick: (e) => senden(v, art, e.currentTarget, fertig) }, wort(v, art, art === 'still' ? 'Im Hintergrund veröffentlichen' : titel.split(' ')[0].replace(/es$/, '') + ' veröffentlichen')));
   const spitze = neu[0], mb = (n) => Math.max(1, Math.round(n / 1048576)) + ' MB';
   fuellen(blatt,
     S.baut && h('p', { class: 'hinweis bau' }, h('i', { class: 'dreh' }), 'Version ' + S.baut + ' wird gerade gebaut und geprüft.'),
@@ -426,8 +434,9 @@ function updatesBlatt() {
       h('div', { class: 'stapel', 'aria-hidden': 'true' }, [...neu.slice(0, 5), ...raus.slice(0, 2).map(() => null)].map((v, i, l) => { const e = h('i', { class: !v ? 'raus' : v.klein ? 'klein' : '' }); e.style.setProperty('--n', l.length - 1 - i); return e; })),
       h('div', { class: 'gross' }, spitze.version), h('p', { class: 'hinweis' }, neu.length > 1 ? 'Bringt alle ' + neu.length + ' wartenden Updates auf einmal.' : 'Bereit zum Veröffentlichen.'),
       h('div', { class: 'wege' },
-        h('div', { class: spitze.klein ? '' : 'aus' }, h('b', {}, 'Kleines Update'), h('p', { class: 'hinweis' }, spitze.klein ? 'Ohne Neustart. Erscheint unten beim Start und während der Arbeit, ' + mb(spitze.paket) + '.' : 'Geht hier nicht, weil sich auch das Windows-Programm selbst geändert hat.'), h('button', { class: 'knopf', type: 'button', disabled: !spitze.klein, onclick: (e) => senden(spitze, 'klein', e.currentTarget, 'Veröffentlicht. Die PCs holen es sich in etwa einer Minute.') }, wort(spitze, 'klein', 'Klein veröffentlichen'))),
-        h('div', {}, h('b', {}, 'Normales Update'), h('p', { class: 'hinweis' }, 'Mit Installation und Neustart. Jeder bekommt den Hinweis oben im Programm, ' + mb(spitze.groesse) + '.'), h('button', { class: 'knopf' + (spitze.klein ? ' leise' : ''), type: 'button', onclick: (e) => senden(spitze, 'normal', e.currentTarget, 'Veröffentlicht. Alle PCs bekommen den Hinweis.') }, wort(spitze, 'normal', 'Normal veröffentlichen'))))) : !S.baut && h('p', { class: 'leer' }, 'Alles Fertige ist veröffentlicht.'),
+        weg(spitze, 'klein', 'Kleines Update', spitze.klein ? 'Ohne Neustart. Erscheint beim Start und während der Arbeit, ' + mb(spitze.paket) + '.' : 'Geht hier nicht, weil sich auch das Windows-Programm selbst geändert hat.', spitze.klein, spitze.klein, 'Veröffentlicht. Die PCs holen es sich in etwa einer Minute.'),
+        weg(spitze, 'still', 'Im Hintergrund', !bereit ? 'Dafür muss zuerst der Schlüssel unter „Verbindung“ eingerichtet sein.' : 'Installiert sich von selbst, solange TransOil auf dem PC geschlossen ist. Beim nächsten Öffnen ist es da. Wer gerade arbeitet, sieht nur den Hinweis oben.' + (erstDanach ? ' Die PCs können das ab Version ' + STILL_AB + ', ältere bekommen es noch als normales Update.' : ''), bereit, !spitze.klein && bereit, 'Veröffentlicht. Geschlossene PCs holen es sich innerhalb einer Stunde.'),
+        weg(spitze, 'normal', 'Normales Update', 'Jeder installiert es selbst über den Hinweis oben im Programm, mit Neustart, ' + mb(spitze.groesse) + '.' + (laeuftStill ? ' Geschlossene PCs holen es sich trotzdem von selbst, weil das unter „PCs“ eingeschaltet ist.' : ''), true, !spitze.klein && !bereit, 'Veröffentlicht. Alle PCs bekommen den Hinweis.'))) : !S.baut && h('p', { class: 'leer' }, 'Alles Fertige ist veröffentlicht.'),
     neu.length > 0 && h('h3', { class: 'zwischen' }, 'Das ist drin'),
     neu.map((v) => h('button', { class: 'version', type: 'button', onclick: () => zeigen(v) }, h('span', { class: 'art' + (v.klein ? ' klein' : '') }, v.klein ? 'klein' : 'groß'), h('div', {}, h('b', {}, v.titel || 'Version ' + v.version), h('small', {}, namen(v))), h('small', {}, v.version))),
     h('button', { class: 'ablage klein', type: 'button', onclick: () => tafel('hochladen') }, h('b', {}, 'Eigene Dateien hochladen'), h('span', { class: 'hinweis' }, 'auswählen oder einfach ins Fenster ziehen')),
@@ -437,7 +446,6 @@ function updatesBlatt() {
 }
 
 function pcsBlatt(blatt, r) {
-  const neuer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   const zeile = (id, name, unter, fehlt, version) => {
     const p = befehle.pflicht[id], an = !!p && (!version || neuer(p.mindest, version));
     const s = h('input', { type: 'checkbox', checked: an, disabled: !an && version && !fehlt, onchange: async () => {
