@@ -8,7 +8,8 @@ const crypto = require('crypto');
 const K = require('../../kalk.js');
 
 const root = path.resolve(__dirname, '..', '..');
-const lies = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+// Unter Windows holt git die Dateien mit \r\n, der Browser rechnet die Prüfsumme immer mit \n
+const lies = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 const none = { v: 1, sheets: {} };
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, msg + ': ' + a + ' statt ' + b);
 const s = K.sheet('bitumen');
