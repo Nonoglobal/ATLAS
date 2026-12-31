@@ -70,6 +70,14 @@ if (isNotePage) {
         schaetz: entry.schaetz === true, ab: String(entry.ab || ''),
       }, String(stand || '')),
       remove: (id, stand) => ipcRenderer.invoke('thg:remove', String(id), String(stand || '')),
+      // Google-Formular fürs Handy (lib/thg-formular.js)
+      formular: {
+        stand: () => ipcRenderer.invoke('thg:formularStand'),
+        vorlage: () => ipcRenderer.invoke('thg:formularVorlage'),
+        verbinden: (url, jahre) => ipcRenderer.invoke('thg:formularVerbinden', String(url), [].concat(jahre || []).map(Number)),
+        holen: () => ipcRenderer.invoke('thg:formularHolen'),
+        trennen: () => ipcRenderer.invoke('thg:formularTrennen'),
+      },
     },
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),

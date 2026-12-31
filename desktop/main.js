@@ -644,6 +644,8 @@ function start() {
   const thg = setupThg({
     config, ipcMain, origin: ORIGIN, active, getStore: () => store, getData: () => data, user: () => currentUser,
     backupDir, melden: (m) => { meldung = m; if (isRunning(mainWin)) mainWin.webContents.send('meldung'); },
+    fetch: (url, opts) => netz(net, session.fromPartition(PARTITION)).fetch(url, opts), formularTest: (!app.isPackaged && process.env.TRANSOIL_FORMULAR_TEST) || '',
+    formularSekunden: (!app.isPackaged && Number(process.env.TRANSOIL_FORMULAR_SEKUNDEN)) || 0,
   });
 
   // Kleine Meldung unten rechts im Hauptfenster (ui/shim.js). Bleibt liegen, bis eine Seite sie abholt.

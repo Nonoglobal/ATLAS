@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const { seal, open: unseal } = require('./vault');
 const { LoginError, nameKey } = require('./logins');
+const { setupFormular } = require('./thg-formular');
 
 const AAD = 'transoil:thg';
 const ARTEN = ['fahrzeug', 'halb', 'oeff'];
@@ -92,6 +93,16 @@ class ThgStore {
       if (alt && stand(x) !== alt) throw new LoginError('Diesen Eintrag hat inzwischen jemand geändert.', 'changed');
       return list.map((y, k) => (k === i ? { ...y, ...e, geaendertVon: by, geaendertAm: now } : y));
     }, 'TransOil: THG-kWh eingetragen');
+  }
+
+  /** Einträge vom Handy-Formular anhängen. Hat sie ein anderer PC schon übernommen, passiert nichts. */
+  async uebernehmen(liste) {
+    let neu = [];
+    const r = await this.change((list) => {
+      neu = liste.filter((e) => !list.some((x) => x.id === e.id));
+      return neu.length ? [...list, ...neu] : null;
+    }, 'TransOil: THG-kWh vom Handy-Formular');
+    return { ...r, neu };
   }
 
   remove(id, alt) {
@@ -204,7 +215,9 @@ function setupThg(o) {
   handle('save', async (entry, alt) => danach(await thg().save(entry, String(alt || ''), o.user().fullName)));
   handle('remove', async (id, alt) => danach(await thg().remove(String(id), String(alt || ''))));
 
-  return { start };
+  const formular = setupFormular(o, { handle, check, uebernehmen: async (liste) => { const r = await thg().uebernehmen(liste); danach(r); return r.neu; } });
+
+  return { start: () => { start(); formular.start(); } };
 }
 
-module.exports = { setupThg, ThgStore, writeBackup, csv, AAD };
+module.exports = { setupThg, ThgStore, writeBackup, csv, check, AAD };

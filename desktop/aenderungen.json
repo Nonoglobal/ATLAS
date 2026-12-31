@@ -387,5 +387,15 @@
       "Am Jahresende erinnert dich das Portal. Trägst du dann den Wert vom Zähler ein, gilt er als tatsächlicher Wert und bleibt fest.",
       "Bisherige Einträge bleiben unverändert."
     ]
+  },
+  {
+    "nr": 40,
+    "datum": "2026-12-31",
+    "titel": "THG-Portal: Kunden am Handy eintragen",
+    "punkte": [
+      "Neuer Knopf „Handy-Formular“ im THG-Portal: Wer unterwegs einen Kunden gewinnt, füllt am Handy ein Google-Formular aus. Der Kunde erscheint nach ein paar Minuten auf allen PCs, sobald TransOil irgendwo angemeldet ist.",
+      "Das Formular wird einmal eingerichtet und liegt in eurem Google-Konto. Die Schritte stehen im Fenster, danach gilt es für alle PCs.",
+      "Den Link zum Formular gibt es dort als QR-Code für die Handykamera."
+    ]
   }
 ]

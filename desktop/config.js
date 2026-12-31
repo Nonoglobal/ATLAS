@@ -16,7 +16,8 @@ module.exports = {
   kalk: { path: 'logins/kalkulation.enc', syncSeconds: 30 },
   // THG-Portal: eingetragene kWh aller Nutzer, verschlüsselt neben der Login-Datei.
   // backup: Ist dieser Nutzer angemeldet, liegt die Liste zusätzlich als CSV-Datei unter Dokumente\TransOil\THG-Backup.
-  thg: { path: 'logins/thg.enc', backup: { user: 'gustl', minutes: 2 } },
+  // formular: Verbindung zum Google-Formular fürs Handy, ebenfalls verschlüsselt. So oft fragt ein angemeldeter PC nach neuen Antworten.
+  thg: { path: 'logins/thg.enc', backup: { user: 'gustl', minutes: 2 }, formular: { path: 'logins/thg-formular.enc', minutes: 2 } },
   // Pause und Update-Pflicht aus dem Terminal Dev: so oft fragt jeder PC nach (öffentliche Schlüssel: steuerung.json)
   steuerung: { syncSeconds: 45 },
   // Mindestlänge für neue Passwörter
