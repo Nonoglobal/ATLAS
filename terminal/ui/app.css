@@ -186,3 +186,24 @@ body.zu #kopf{background:none;border-color:transparent}body.zu #kopf>:not(.marke
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
 
 #kopf nav button,#status,#fassung{white-space:nowrap}
+
+/* Groß über den ganzen Bildschirm */
+.voll-knopf{position:absolute;right:44px;top:0;width:44px;height:44px;display:grid;place-items:center;color:var(--g);z-index:3;border-left:1px solid var(--l);border-bottom:1px solid var(--l);transition:background .2s}.voll-knopf:hover{background:var(--f2);color:#fff}
+.voll-knopf .ab,.voll .voll-knopf .auf{display:none}.voll .voll-knopf .ab{display:inline}.kopf{padding-right:104px}
+#links h2{display:flex;align-items:center;justify-content:space-between}#verlaufGross{margin:-11px -14px -10px 0;width:42px;height:40px;display:grid;place-items:center;color:var(--g);transition:background .2s}#verlaufGross:hover{background:var(--f2);color:#fff}
+#tafel.voll,#tafel.voll.schmal,#tafel.voll.schmal.breit{width:100vw;max-width:none;border-left:0;transition:transform .7s var(--weich),width .5s var(--weich)}#tafel.voll .zieher{display:none}
+.voll .kopf{padding:26px 120px 6px 40px}.voll .kopf h1{font-size:36px}.voll .blatt{padding:22px 40px 40px}.voll .reiter{padding:0 40px}.voll .senden{padding-left:40px;padding-right:40px}
+.voll .updates{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:0 36px;align-content:start}.voll .updates>:only-child{grid-column:1/-1}.voll .updates .spalte>.zwischen:first-child{margin-top:0}
+.voll .frei{padding:28px}.voll .frei .gross,.voll .pause .gross{font-size:84px}.voll .stapel{right:70px;top:44px;scale:1.5}.voll .wege{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:44px!important}.voll .wege>div{grid-template-rows:1fr auto;padding:18px}.voll .wege .knopf{white-space:normal;height:auto;min-height:44px;line-height:1.2}
+.voll .liste{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px}.voll .pc{padding:24px 22px;gap:4px 34px}.voll .pc b{font-size:16px}.voll .geraet{scale:1.45;margin:6px 10px 10px}
+.voll .pause,.voll .verbindung{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start}.voll .pause .block,.voll .verbindung .block{margin:0;padding:26px}.voll .pause>.halten,.voll .pause>.hinweis,.voll .pause>.leer,.voll .verbindung>.hinweis{grid-column:1/-1;margin:0!important}.voll .pause .halten{height:84px;font-size:18px}.voll .pause>.block:has(.gross){grid-column:1/-1}.voll .pause textarea{min-height:96px}
+.voll .hochladen{max-width:1100px}.voll .hochladen .ablage:not(.klein){padding:90px 16px}
+@media(max-width:1100px){.voll .updates,.voll .pause,.voll .verbindung{grid-template-columns:minmax(0,1fr)}.voll .pause>*{grid-column:1!important}.voll .updates{gap:20px}}
+@media(max-width:820px){.voll .wege{grid-template-columns:1fr}}
+
+/* Verlauf */
+.tag{margin-bottom:26px}.tag h3{position:sticky;top:-14px;z-index:1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:16px;font-weight:600;padding:9px 0 8px;background:var(--tafel);border-bottom:1px solid var(--l2)}.tag h3 small,.eintrag small,.eintrag time{color:var(--g);font:500 12px/1.6 var(--mono);letter-spacing:-.03em}
+.eintrag{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;padding:12px 0;border-bottom:1px solid var(--l)}.eintrag b{font-weight:600}.eintrag>small{text-align:right}.eintrag em{display:block;font-style:normal;color:#d5d8e0}.eintrag em.wartet{color:var(--signal)}
+.funktionen{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.funktionen button{padding:2px 9px;border:1px solid var(--l2);color:#e6e8ee;font-size:13px;transition:background .2s,color .2s}.funktionen button.neu{background:var(--f2);border-color:var(--f2)}.funktionen button:hover{background:var(--akzent);color:#000}
+.voll .tag{display:grid;grid-template-columns:240px minmax(0,1fr);gap:0 36px}.voll .tag h3{position:sticky;top:0;align-self:start;display:block;border:0;font-size:22px}.voll .tag h3 small{display:block;margin-top:4px}.voll .tag>div{border-top:1px solid var(--l2)}.voll .eintrag{padding:16px 0;grid-template-columns:64px minmax(0,1fr) 120px}.voll .eintrag b{font-size:16px}
+@media(max-width:1100px){.voll .tag{grid-template-columns:minmax(0,1fr)}}
