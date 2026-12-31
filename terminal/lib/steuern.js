@@ -64,6 +64,8 @@ class Steuern {
   async veroeffentlichen(version, art) {
     const l = F.versionen(await this.quelle.api('/releases?per_page=50', { repo: this.speicher }), this.kanal);
     const um = (id, name) => this.quelle.api('/releases/assets/' + id, { method: 'PATCH', repo: this.speicher, body: { name } });
+    // Im Hintergrund: ein normales Update, das sich geschlossene PCs selbst holen. Erst einschalten, sonst käme es bei einem Fehler nur als normales hinaus
+    if (art === 'still') { if (!l.some((v) => v.version === version)) throw new Error('Version ' + version + ' liegt nicht bereit.'); await this.still(true); }
     if (art === 'zurueck') await F.zuruecknehmen(l, version, um); else await F.veroeffentlichen(l, version, art === 'klein', um);
     if (this.geheim()) await this.schau().catch(() => {}); // sonst merken es die PCs beim nächsten Nachsehen (alle 30 Minuten)
   }

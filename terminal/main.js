@@ -181,7 +181,7 @@ function start() {
 
   handle('veroeffentlichen', async (version, art) => {
     brauchtToken();
-    if (!['klein', 'normal', 'zurueck'].includes(art)) throw new Error('Unbekannt.');
+    if (!['klein', 'normal', 'still', 'zurueck'].includes(art)) throw new Error('Unbekannt.');
     await steuern.veroeffentlichen(String(version), art);
     await laden();
     return {};

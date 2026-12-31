@@ -108,12 +108,21 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   const pr3 = await bis(() => g.pulls[2]);
   pruefe('Hochgeladene Dateien gehen in die Windows-Prüfung', pr3 && pr3.title === 'Neues Foto zur Probe' && g.dateiVon(pr3.sha, 'ort.js').endsWith('// hochgeladen\n') && Buffer.from(g.dateiVon(pr3.sha, 'bilder/foto-neu.png')).length === 6);
 
+  // Im Hintergrund veröffentlichen: gibt das Setup frei und schaltet das stille Holen ein
+  const befehle = () => { const f = g.speicher.get(S.BEFEHLE); return f && S.pruefen(pub.sign, JSON.parse(Buffer.from(f.content, 'base64'))); };
+  const v3 = '2.2.900'; g.version(v3, 'cccccccccccc', 'wartet');
+  await w.click('[data-tafel=updates]'); await bis(async () => (await w.locator('.frei .gross').count()) && (await w.textContent('.frei .gross')) === v3); await bild('4-hintergrund');
+  await w.click('text=Im Hintergrund veröffentlichen'); await w.waitForTimeout(400); pruefe('Einmal drücken schaltet noch nichts still', !(befehle() || {}).still && name(/wartet/).includes('Setup-' + v3));
+  await w.click('text=Wirklich an alle PCs?'); pruefe('Im Hintergrund veröffentlichen gibt frei und schaltet das stille Holen ein', await bis(() => name(/\.sig$/).includes('Setup-' + v3) && befehle().still));
+  pruefe('Das Terminal weiß danach, dass es eingeschaltet ist', await bis(async () => { await w.click('[data-tafel=pcs]'); await w.waitForTimeout(500); if (await w.locator('.schalter:has-text("Im Hintergrund aktualisieren") input').isChecked()) return true; await w.click('[data-tafel=updates]'); }));
+  await w.click('text=Im Hintergrund aktualisieren'); pruefe('Der Schalter unter PCs schaltet es wieder aus', await bis(() => !befehle().still));
+  await w.click('.zu-knopf'); await w.waitForTimeout(500);
+
   // PCs, Pause, Pflicht
   const id = '11111111-2222-3333-4444-555555555555', keys = require('../gemeinsam/keys');
   pruefe('Schlüsselmodul da', !!keys);
   await w.click('[data-tafel=pcs]'); await w.waitForSelector('.pc', { timeout: 15000 });
   await w.locator('.pc').first().locator('input').click();
-  const befehle = () => { const f = g.speicher.get(S.BEFEHLE); return f && S.pruefen(pub.sign, JSON.parse(Buffer.from(f.content, 'base64'))); };
   pruefe('Update-Pflicht für alle kommt an', await bis(() => { const b = befehle(); return b && S.pflichtFuer(b, id, '2.2.1'); })); await bild('4-pcs');
   await w.click('text=Im Hintergrund aktualisieren'); pruefe('Stille Updates lassen sich einschalten, die Pflicht bleibt', await bis(() => { const b = befehle(); return b.still && S.pflichtFuer(b, id, '2.2.1'); })); await bild('4-pcs-still');
   await w.click('[data-tafel=pause]'); await w.waitForSelector('.halten'); await w.waitForTimeout(700);
