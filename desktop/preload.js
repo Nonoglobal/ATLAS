@@ -67,6 +67,7 @@ if (isNotePage) {
       load: () => ipcRenderer.invoke('thg:load'),
       save: (entry, stand) => ipcRenderer.invoke('thg:save', {
         id: String(entry.id), wer: String(entry.wer), kwh: Number(entry.kwh), art: String(entry.art), halter: String(entry.halter || ''), ort: String(entry.ort || ''), jahr: Number(entry.jahr),
+        schaetz: entry.schaetz === true, ab: String(entry.ab || ''),
       }, String(stand || '')),
       remove: (id, stand) => ipcRenderer.invoke('thg:remove', String(id), String(stand || '')),
     },

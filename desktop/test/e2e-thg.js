@@ -160,6 +160,41 @@ function check(name, ok, info) {
   check('Kein Backup bei anderen Nutzern', !fs.existsSync(bakAnna));
   check('Namen werden nie als HTML gelesen', /Test <i>x<\/i>/.test(await m.textContent('#tbl')) && /Test <i>x<\/i>/.test(await m.textContent('#top')));
 
+  // Schätzung für einen geeichten Zähler: wächst täglich bis 31.12., der tatsächliche Wert bleibt fest
+  const datum = (p, iso) => p.evaluate((t) => { // stellt nur die Uhr dieser Seite
+    const D = window.EchteZeit = window.EchteZeit || Date, plus = new D(t).getTime() - D.now();
+    window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + plus])); } };
+    window.dispatchEvent(new Event('focus'));
+  }, iso);
+  const seh = m; // PC von anna
+  await datum(seh, '2027-01-01T12:00:00'); await seh.click('#neu');
+  await seh.fill('#fWer', 'Zähler Test'); await seh.check('#fArt input[value=halb]', { force: true }); await seh.fill('#fOrt', 'villach');
+  await seh.check('#fJahr input[value="2027"]', { force: true }); await seh.check('#fSch input[value="1"]', { force: true }); await seh.fill('#fKwh', '36.500');
+  check('Schätzung: Datum vorbelegt, Vorschau', await seh.inputValue('#fAb') === '2027-01-01' && /31\.12\.2027.*heute zählen 100 kWh/.test(await seh.textContent('#fCalc')), await seh.textContent('#fCalc'));
+  await seh.fill('#fAb', '2026-05-01'); await seh.click('#fOk');
+  check('Schätzung: Datum muss im Jahr liegen', /Datum im Jahr 2027/.test(await seh.textContent('#fErr')));
+  await seh.fill('#fAb', '2027-01-01'); await sleep(600); await shot(seh, 'thg-schaetzung-eintragen.png'); await seh.click('#fOk');
+  await seh.waitForFunction(() => !document.getElementById('dlg').open, null, { timeout: 15000 });
+  await seh.click('#jahre [data-j="2027"]');
+  check('Schätzung: 1. Jänner ein Tag', await waitTotal(seh, '100'), await total(seh));
+  await datum(seh, '2027-07-01T12:00:00');
+  check('Schätzung: wächst von selbst weiter (1. Juli)', await waitTotal(seh, '18200') && /36\D?500 bis 31\.12\./.test(await seh.textContent('#tbl')) && await seh.isHidden('#offen'), await total(seh));
+  await sleep(800); await shot(seh, 'thg-schaetzung-juli.png');
+  if (SHOTS) await seh.locator('.list').screenshot({ path: path.join(SHOTS, 'thg-schaetzung-liste.png') });
+  await edit(seh, 'Zähler Test');
+  check('Schätzung bearbeiten: ganze Menge im Feld', await seh.inputValue('#fKwh') === '36.500' && await seh.isChecked('#fSch input[value="1"]'));
+  await seh.click('#fNo');
+  await datum(seh, '2028-01-05T12:00:00');
+  check('Schätzung: nach Jahresende voll, Erinnerung', await waitTotal(seh, '36500') && /tatsächlichen Wert/.test(await seh.textContent('#offen')), await total(seh));
+  await seh.locator('.list').scrollIntoViewIfNeeded(); await sleep(500); await shot(seh, 'thg-schaetzung-jahresende.png');
+  await seh.click('#offen [data-id]'); await seh.fill('#fKwh', '34.120');
+  check('Geänderter Wert gilt als tatsächlicher Wert', await seh.isChecked('#fSch input[value=""]') && await seh.isHidden('#fAbF'));
+  await seh.click('#fOk');
+  check('Tatsächlicher Wert übernommen, Erinnerung weg', await waitTotal(seh, '34120') && await seh.isHidden('#offen') && !/Schätzung/.test(await seh.textContent('#tbl')), await total(seh));
+  await datum(seh, '2027-07-01T12:00:00'); await sleep(1500);
+  check('Tatsächlicher Wert bleibt fest', await total(seh) === '34120', await total(seh));
+  check('Backup hat den tatsächlichen Wert', await (async () => { for (let i = 0; i < 40; i++) { if (/Zähler Test;.*;2027;34120;.*;;\r/.test(aktuell())) return true; await sleep(1000); } return false; })());
+
   // Nur das THG-Portal darf an die Einträge
   await m.goto('app://transoil/index.html'); await sleep(500);
   const fremd = await m.evaluate(() => transoilDesktop.thg.load());
