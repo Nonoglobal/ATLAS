@@ -473,9 +473,16 @@ function verbindung(blatt) {
 }
 
 const fassung = $('#fassung');
+let fassungDa = '';
+const fassungGeladen = (v) => { fassungDa = v; fassung.hidden = false; fassung.textContent = 'Jetzt neu starten'; fassung.title = 'Fassung ' + v + ' ist geladen. Sie wird eingespielt, sobald du das Programm schließt.'; };
 dev.beiFassung((v) => { fassung.hidden = false; fassung.title = 'Terminal Dev ' + v; });
-dev.beiFassungLaden((p) => { fassung.textContent = p < 100 ? 'Wird geladen, ' + p + ' %' : 'Startet gleich neu …'; });
-fassung.addEventListener('click', () => ruf(() => dev.fassung(), fassung));
+dev.beiFassungLaden((p) => { if (!fassungDa) fassung.textContent = 'Wird geladen, ' + p + ' %'; });
+dev.beiFassungGeladen(fassungGeladen);
+fassung.addEventListener('click', async () => {
+  if (fassungDa) return ruf(() => dev.fassungStarten(), fassung);
+  const r = await ruf(() => dev.fassung(), fassung); if (!r) return;
+  fassungGeladen(r.version); melden('Fassung ' + r.version + ' ist geladen. Du kannst weiterarbeiten, sie kommt beim nächsten Schließen von selbst.');
+});
 
 // Läuft gerade eine Pause? Beim Start und dann alle zwei Minuten nachsehen
 setInterval(async () => { if (!mm.an || !S || !S.verbunden || !S.verbunden.token || !S.verbunden.schluessel || auf) return; const r = await dev.pcs(); if (r.ok) befehleSetzen(r.befehle); }, 120e3);

@@ -96,6 +96,10 @@ jobs:
           Get-Process "TransOil Terminal Dev" -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($titel -notlike '*Terminal Dev*') { throw 'Das fertige Programm öffnet kein Fenster.' }
 
+      # Echtes Setup: Schließt das Programm nur, wenn der Nutzer es will, und geht es danach wieder auf?
+      - name: Neue Fassung wirklich einspielen
+        run: node test/fassung-windows.js
+
       - name: Setup ablegen
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
