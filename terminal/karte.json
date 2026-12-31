@@ -17,7 +17,6 @@
     { "id": "bitumen", "in": "start", "name": "Bitumen", "stand": "geplant", "text": "Kachel mit „Bald“, dahinter gibt es noch keine Kalkulation.",
       "code": [["index.html", "<div class=\"tile soon photo\"", "<p class=\"lbl l-lager\">"]], "offen": ["Bitumen Kalkulation bauen"] },
 
-    { "id": "diesel-alt", "in": "start", "name": "Dieselrechner (alt)", "stand": "pausiert", "text": "Der erste Dieselrechner. Die Datei liegt noch da, ist aber nirgends mehr verlinkt.", "code": [["erweitert.html"]], "offen": ["Aufräumen: alte Seite löschen, wenn sie niemand mehr braucht"] },
     { "id": "diesel", "in": "start", "name": "Diesel Kalkulation", "text": "Angebotspreis, Gesamtpreis und Gewinn je Lieferant und Produkt.", "seite": "dieselkalkulation.html",
       "code": [["dieselkalkulation.html", "<div class=\"app\"><div class=\"colL\">", "<script src=\"kalk.js\">"]] },
     { "id": "diesel-formeln", "in": "diesel", "name": "Formeln & Fixwerte", "text": "Alle Werte und Formeln der Diesel-Rechnung: §5 bis §7, MÖSt, Fracht, CO2, PNR, Marge.",
