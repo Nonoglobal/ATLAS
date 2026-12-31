@@ -88,6 +88,11 @@
     { "id": "thg-backup", "in": "thg", "name": "Speicher & Backup", "text": "Online-Speicher der Einträge und CSV-Backup für einen Nutzer.",
       "code": [["desktop/lib/thg.js"]] },
 
+    { "id": "plan", "in": "start", "name": "Medienplan", "text": "Anzeigen auf Kalenderwochen verteilen, mit Budget und Regelprüfung.", "seite": "medienplan.html",
+      "code": [["medienplan.html"], ["medienplan.js"]] },
+    { "id": "plan-excel", "in": "plan", "name": "Excel-Export", "text": "Baut die Excel mit Formeln, Diagrammen und Kalender und liest eine vorhandene wieder ein.",
+      "code": [["medienplan-excel.js"]] },
+
     { "id": "formate", "in": "transoil", "name": "Druckformate", "text": "Alles, was aus dem Drucker kommt. Bogen, gelber Balken und Fuß sind überall gleich.",
       "code": [["druck.js", "/* Druckvorlage „Trans-Oil“", "/** Blatt „Heizölberechnung“"], ["druck.css"]] },
     { "id": "format-preise", "in": "formate", "name": "Heizölberechnung", "text": "Verkaufspreise mit Berechnung und Kärnten-Karte.",
