@@ -73,6 +73,10 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   Ländergrenzen liegen in `vendor/orte.js` (erzeugt mit `scripts/orte-daten.js`), Kundenorte gehen an keinen Kartendienst.
   Bei einer **Schätzung (geeichter Zähler)** ist `kwh` die Menge bis zum 31.12. Gezählt wird jeden Tag der Anteil seit `ab`, gerechnet in
   `thg.html` (`wachsen`). Der tatsächliche Wert ersetzt die Schätzung und bleibt fest. Im Backup steht immer die ganze Jahresmenge.
+- **THG-Portal, „Handy-Formular“**: Kunden unterwegs über ein Google-Formular eintragen. Formular und Skript liegen im Google-Konto von
+  Trans-Oil, die Vorlage ist `lib/google-formular.gs`, eingerichtet wird es einmal im Portal. Jeder PC mit angemeldetem Nutzer holt alle
+  2 Minuten neue Antworten ab. Die Jahre im Formular gelten vom Tag des Einrichtens, für ein neues Jahr im Formular die Auswahl ergänzen.
+  Fragen umbenennen ist erlaubt, die Texte der Auswahl bei „Art“ und „Tatsächlicher Wert oder Schätzung?“ bitte so lassen.
 - **THG-Ziel**: ein gemeinsames kWh-Ziel für alle PCs, ändern kann es jeder Angemeldete („Ändern“ unter dem Ring). Gespeichert in
   `logins/thg-ziel.enc`, getrennt von den Einträgen, damit ältere Versionen es nicht löschen. Dort stehen auch die Annahmen je
   Ladestelle für „Es fehlen noch“, eine Privatperson zählt mit der Pauschale. Ohne gespeichertes Ziel gelten `ziel`, `jehalb` und
@@ -134,6 +138,8 @@ Kundennamen) an die Kartendienste.
   und sobald ein Programmfenster nach vorne kommt. Offene Kalkulationen übernehmen ihn sofort.
 - Eingetragene kWh: `lib/thg.js`, gespeichert in `logins/thg.enc` (gleiches Format, Zusatz `transoil:thg`). Tragen zwei PCs gleichzeitig
   ein, wird neu geladen und beides bleibt erhalten. Frühere Stände stehen im Verlauf des Speicher-Repos, ebenfalls verschlüsselt.
+- Handy-Formular: `lib/thg-formular.js`, Adresse und Schlüssel des Google-Skripts liegen in `logins/thg-formular.enc` (Zusatz
+  `transoil:thg-formular`), nie im Code. Die Nummer des Eintrags kommt aus der Antwort, darum entsteht auch bei mehreren PCs nur einer.
 - Neue Rechnung aufnehmen: in `kalk.js` eine weitere `sheet({…})` in `SHEETS` eintragen und in der Seite mit
   `TransoilKalk.calc(…)` rechnen.
 - Pausiert: Die Benzin Kalkulation ist fertig, aber vorerst ausgeblendet. Die Seite liegt in `desktop/_pausiert/benzin.html`

@@ -81,7 +81,7 @@
     { "id": "thg", "in": "start", "name": "THG-Portal", "text": "Gesammelte kWh, Prämie, Karte und Anmeldung.", "seite": "thg.html",
       "code": [["thg.html", "<div class=\"wrap intro\">", "<dialog id=\"dlg\""]] },
     { "id": "thg-eintragen", "in": "thg", "name": "kWh eintragen", "text": "Wer wie viele kWh gebracht hat, online für alle angemeldeten Nutzer.",
-      "code": [["thg.html", "// ===== kWh eintragen: nur im Windows-Programm", "// ===== Ziel ändern"], ["thg.html", "<dialog id=\"dlg\"", "<footer>"]] },
+      "code": [["thg.html", "// ===== kWh eintragen: nur im Windows-Programm", "// ===== Handy-Formular:"], ["thg.html", "<dialog id=\"dlg\"", "<dialog id=\"hDlg\""]] },
     { "id": "thg-schaetzung", "in": "thg", "name": "Schätzung", "text": "Geeichter Zähler: Die geschätzten kWh wachsen täglich bis 31.12., danach gilt der tatsächliche Wert.",
       "code": [["thg.html", "// Schätzung (geeichter Zähler)", "let data=SAMPLE"], ["thg.html", "/** Schätzungen, deren Jahr zu Ende ist", "function ringSvg("]] },
     { "id": "thg-karte", "in": "thg", "name": "Karte der Kunden", "text": "Kärnten mit Zeichen je Art, andere Länder nur mit Kunden dort.",
@@ -96,6 +96,8 @@
       "code": [["kalk.js", "id: 'thg', name: 'THG-Prämie'", "const byId ="], ["thg.html", "/* Prämie: Nettovergütung nach Jahr", "/* Karte */"]] },
     { "id": "thg-csv", "in": "thg", "name": "CSV laden", "text": "Eigene Liste aus Excel laden, bleibt nur im Fenster.",
       "code": [["thg.html", "// CSV laden (bleibt im Browser)", "// Frist"]] },
+    { "id": "thg-handy", "in": "thg", "name": "Handy-Formular", "text": "Kunden unterwegs über ein Google-Formular eintragen, TransOil holt sie ab.",
+      "code": [["thg.html", "<dialog id=\"hDlg\"", "<dialog id=\"zDlg\""], ["thg.html", "// ===== Handy-Formular:", "// ===== Ziel ändern"], ["desktop/lib/thg-formular.js"]] },
     { "id": "thg-backup", "in": "thg", "name": "Speicher & Backup", "text": "Online-Speicher der Einträge und CSV-Backup für einen Nutzer.",
       "code": [["desktop/lib/thg.js"]] },
 
