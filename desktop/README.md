@@ -77,6 +77,10 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   Trans-Oil, die Vorlage ist `lib/google-formular.gs`, eingerichtet wird es einmal im Portal. Jeder PC mit angemeldetem Nutzer holt alle
   2 Minuten neue Antworten ab. Die Jahre im Formular gelten vom Tag des Einrichtens, für ein neues Jahr im Formular die Auswahl ergänzen.
   Fragen umbenennen ist erlaubt, die Texte der Auswahl bei „Art“ und „Tatsächlicher Wert oder Schätzung?“ bitte so lassen.
+- **THG-Ziel**: ein gemeinsames kWh-Ziel für alle PCs, ändern kann es jeder Angemeldete („Ändern“ unter dem Ring). Gespeichert in
+  `logins/thg-ziel.enc`, getrennt von den Einträgen, damit ältere Versionen es nicht löschen. Dort stehen auch die Annahmen je
+  Ladestelle für „Es fehlen noch“, eine Privatperson zählt mit der Pauschale. Ohne gespeichertes Ziel gelten `ziel`, `jehalb` und
+  `jeoeff` aus `kalk.js`. Schätzungen zählen für das, was fehlt, mit der ganzen Jahresmenge.
 - **Medienplan** (`medienplan.html`, `medienplan.js`, `medienplan-excel.js` im Hauptordner): Anzeigen auf Kalenderwochen verteilen.
   „Excel laden“ liest eine vorhandene Medienplan-Excel ein, „Export“ baut die Excel im Browser (Blätter „Medienplan“ und „Kalender“, mit
   Formeln und Diagrammen). Der Plan liegt nur auf dem jeweiligen PC. Preise und Anbieter gehören nicht in den Code, das Repo ist öffentlich.

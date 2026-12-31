@@ -6,6 +6,8 @@
 //    Wird der tatsächliche Wert eingetragen, ist schaetz wieder false und der Wert bleibt fest.
 //  - Tragen zwei PCs gleichzeitig ein, wird neu geladen und die eigene Änderung auf den neuen Stand gesetzt.
 //  - Jeder PC merkt sich den letzten Stand in seinen verschlüsselten Programmdaten, zum Ansehen ohne Internet.
+//  - Ziel: Ein gemeinsames kWh-Ziel für alle PCs, ändern kann es jeder Angemeldete. Es liegt in einer eigenen Datei, denn
+//    Versionen, die das Ziel noch nicht kennen, würden es beim Speichern eines Eintrags aus der Liste werfen.
 //  - Backup: Ist der Nutzer aus config.thg.backup angemeldet, liegt die Liste auf diesem PC auch als CSV-Datei.
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +15,7 @@ const { seal, open: unseal } = require('./vault');
 const { LoginError, nameKey } = require('./logins');
 const { setupFormular } = require('./thg-formular');
 
-const AAD = 'transoil:thg';
+const AAD = 'transoil:thg', AAD_ZIEL = 'transoil:thg-ziel';
 const ARTEN = ['fahrzeug', 'halb', 'oeff'];
 // Nur bei „Privat (E-Auto)“: Wer meldet an? Leer bei Einträgen aus Versionen, die das noch nicht abgefragt haben.
 const HALTER = { person: 'Privatperson', firma: 'Firma' };
@@ -44,6 +46,39 @@ function check(e) {
   const schaetz = e.schaetz === true, ab = schaetz ? String(e.ab || '') : '';
   if (schaetz && !imJahr(ab, e.jahr)) throw new LoginError('Bitte ein Datum im Jahr ' + e.jahr + ' auswählen, ab dem die Schätzung zählt.', 'input');
   return { id: String(e.id), wer, kwh, art: e.art, halter, ort: txt(e.ort, 60), jahr: e.jahr, schaetz, ab };
+}
+
+/** Prüft das Ziel: kwh ist das Ziel, halb und oeff sind die angenommenen kWh je Ladestelle im Jahr. */
+function checkZiel(z) {
+  z = z && typeof z === 'object' ? z : {};
+  const zahl = (v, was) => { v = typeof v === 'number' ? Math.round(v) : NaN; if (!(v > 0 && v <= MAX_KWH)) throw new LoginError('Bitte ' + was + ' als Zahl über 0 eintragen.', 'input'); return v; };
+  return { kwh: zahl(z.kwh, 'das Ziel'), halb: zahl(z.halb, 'die kWh je halböffentlicher Ladestelle'), oeff: zahl(z.oeff, 'die kWh je öffentlicher Ladestelle') };
+}
+
+/** Das gemeinsame Ziel. Ändern es zwei PCs gleichzeitig, gilt die spätere Änderung. */
+class ZielStore {
+  constructor(store, file) { this.store = store; this.file = file; }
+
+  async load() {
+    const f = await this.store.getFile(this.file);
+    if (!f) return { ziel: null, sha: null };
+    let d = null;
+    try { d = JSON.parse(unseal(this.store.fileKey, JSON.parse(f.content.toString('utf8')).box, AAD_ZIEL).toString('utf8')); } catch (e) { /* unten */ }
+    if (!d || !d.ziel || !(d.ziel.kwh > 0)) throw new LoginError('Das gespeicherte Ziel kann nicht gelesen werden.', 'data');
+    return { ziel: d.ziel, sha: f.sha };
+  }
+
+  async save(ziel, by) {
+    const neu = { ...checkZiel(ziel), von: by, am: new Date().toISOString() };
+    const box = Buffer.from(JSON.stringify({ v: 1, box: seal(this.store.fileKey, Buffer.from(JSON.stringify({ v: 1, ziel: neu }), 'utf8'), AAD_ZIEL) }, null, 1), 'utf8');
+    for (let attempt = 0; ; attempt++) {
+      const { sha } = await this.load();
+      try { await this.store.putFile(this.file, box, sha, 'TransOil: THG-Ziel geändert'); return neu; } catch (e) {
+        if (e.code !== 'conflict' || attempt >= 4) throw e;
+        await new Promise((r) => setTimeout(r, 100 + Math.random() * 400));
+      }
+    }
+  }
 }
 
 class ThgStore {
@@ -155,6 +190,20 @@ function setupThg(o) {
   const allowed = (e) => { try { return o.active() && e.senderFrame.url.split(/[?#]/)[0] === o.origin + '/thg.html'; } catch (err) { return false; } };
   const cached = () => { const c = o.getData().intern && o.getData().intern.thg; return c && Array.isArray(c.entries) ? c : null; };
 
+  // Gemeinsames Ziel. null: noch nie geändert, dann gilt die Vorgabe aus kalk.js
+  const ziele = () => new ZielStore(o.getStore(), o.config.thg.ziel);
+  const zielCache = () => (o.getData().intern && o.getData().intern.thgZiel) || null;
+  let zielNr = 0; // zählt mit, damit eine ältere Antwort nicht über ein neueres Ziel geschrieben wird
+  function zielMerken(z) {
+    try { if (z && o.active() && JSON.stringify(z) !== JSON.stringify(zielCache())) o.getData().setIntern('thgZiel', z); } catch (e) { /* egal */ }
+    return z;
+  }
+  /** Lädt das Ziel. Klappt das nicht, gilt der letzte Stand, die Einträge sollen trotzdem kommen. */
+  async function zielLaden() {
+    const nr = zielNr;
+    try { const { ziel } = await ziele().load(); return nr === zielNr ? zielMerken(ziel) : zielCache(); } catch (e) { return zielCache(); }
+  }
+
   let gespeichert = 0; // zählt mit, damit eine ältere Antwort nicht über ein neueres Backup geschrieben wird
   function remember(r, neu = true) {
     const c = cached(), at = new Date().toISOString();
@@ -206,18 +255,20 @@ function setupThg(o) {
   }
 
   handle('load', async () => {
-    try { const g = gespeichert, r = await thg().load(); return remember(r, g === gespeichert); } catch (err) {
+    const zielP = zielLaden();
+    try { const g = gespeichert, r = await thg().load(), ziel = await zielP; return { ...remember(r, g === gespeichert), ziel }; } catch (err) {
       const c = cached();
-      return { ok: true, online: false, error: err.message, at: c ? c.at : '', entries: c ? c.entries.map(mitJahr) : [] };
+      return { ok: true, online: false, error: err.message, at: c ? c.at : '', entries: c ? c.entries.map(mitJahr) : [], ziel: await zielP };
     }
   });
   const danach = (r) => { gespeichert++; return remember(r); };
   handle('save', async (entry, alt) => danach(await thg().save(entry, String(alt || ''), o.user().fullName)));
   handle('remove', async (id, alt) => danach(await thg().remove(String(id), String(alt || ''))));
+  handle('ziel', async (z) => { const ziel = await ziele().save(z, o.user().fullName); zielNr++; return { ok: true, ziel: zielMerken(ziel) }; });
 
   const formular = setupFormular(o, { handle, check, uebernehmen: async (liste) => { const r = await thg().uebernehmen(liste); danach(r); return r.neu; } });
 
   return { start: () => { start(); formular.start(); } };
 }
 
-module.exports = { setupThg, ThgStore, writeBackup, csv, check, AAD };
+module.exports = { setupThg, ThgStore, ZielStore, writeBackup, csv, check, AAD };

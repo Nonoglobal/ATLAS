@@ -1,7 +1,7 @@
 'use strict';
 // Ende-zu-Ende-Test „kWh eintragen“ im echten Programm: zwei PCs mit verschiedenen Nutzern und einem Online-Speicher.
 // Eintragen, am anderen PC sehen, bearbeiten, löschen, ohne Internet ansehen. Dazu Nettovergütung je Jahr, Punkte auf
-// der Karte (Kärnten und andere Länder) und das Backup auf dem PC von gustl.
+// der Karte (Kärnten und andere Länder), gemeinsames Ziel, Rangliste und das Backup auf dem PC von gustl.
 const { _electron: electron } = require('playwright-core');
 const http = require('http');
 const fs = require('fs');
@@ -129,6 +129,20 @@ function check(name, ok, info) {
   await m.click('#jahre [data-j="2027"]'); await waitTotal(m, '15500');
   if (SHOTS) await m.screenshot({ path: path.join(SHOTS, 'thg-ganz.png'), fullPage: true });
 
+  // Gemeinsames Ziel: am einen PC ändern, am anderen erscheint es. 15.500 von 250.000 kWh
+  const fehl = async (p) => (await p.textContent('#fehl')).replace(/[^\dA-Za-zäöü ]/g, '');
+  const wartFehl = (p, t) => p.waitForFunction((x) => document.getElementById('fehl').textContent.replace(/[^\dA-Za-zäöü ]/g, '').includes(x), t, { timeout: 40000 }).then(() => true, () => false);
+  check('Ziel: was noch fehlt', /fehlen noch 234500 kWh.*157 Privatpersonen oder 47 halböffentliche oder 24 öffentliche/.test(await fehl(m)), await m.textContent('#fehl'));
+  await m.click('#chips [data-f=oeff]');
+  check('Ziel zählt immer alle Arten', /234500/.test(await fehl(m)) && await waitTotal(m, '0'));
+  await m.click('#chips [data-f=alle]'); await waitTotal(m, '15500');
+  await m.click('#zielBtn'); await m.fill('#zKwh', '0'); await m.click('#zOk');
+  check('Ziel: 0 geht nicht', /über 0/.test(await m.textContent('#zErr')) && !gh.files.has(config.thg.ziel));
+  await m.fill('#zKwh', '1.000.000'); await m.fill('#zOeff', '20000'); await sleep(600); await shot(m, 'thg-ziel-aendern.png'); await m.click('#zOk');
+  check('Neues Ziel gilt', await wartFehl(m, '984500 kWh') && /657 Privatpersonen oder 197 halböffentliche oder 50 öffentliche/.test(await fehl(m)), await m.textContent('#fehl'));
+  check('Neues Ziel am zweiten PC von selbst', await wartFehl(p2.m, '984500 kWh') && /1\D?000\D?000/.test(await p2.m.textContent('#goalZ')), await p2.m.textContent('#goalZ'));
+  check('Rangliste: Platz 1 und 2', /^1Hotel Seeblick.*12\D?500 kWh2E-Autos Firma.*3\D?000 kWh/.test(await m.textContent('#top')), await m.textContent('#top'));
+
   // Bearbeiten und löschen
   const edit = (p, name) => p.locator('#tbl tr', { hasText: name }).locator('.edit').click();
   await edit(p2.m, 'Seeblick');
@@ -146,6 +160,7 @@ function check(name, ok, info) {
   // Ohne Internet: letzter Stand bleibt sichtbar, Speichern meldet den Fehler und behält die Eingabe
   offline = true;
   await m.reload(); await m.waitForSelector('#load.hide', { state: 'attached', timeout: 15000 });
+  check('Ohne Internet gilt das letzte Ziel', /1\D?000\D?000/.test(await m.textContent('#goalZ')), await m.textContent('#goalZ'));
   check('Ohne Internet letzter Stand', await waitTotal(m, '13001') && /Angezeigt wird der Stand/.test(await m.textContent('#demoTxt')), await m.textContent('#demoTxt'));
   await m.click('#neu'); await m.fill('#fWer', 'Test <i>x</i>'); await m.fill('#fKwh', '100'); await m.check('#fJahr input[value="2026"]', { force: true }); await m.click('#fOk');
   check('Ohne Ort: Hinweis vor dem Speichern', /Ort eintragen/.test(await m.textContent('#fErr')));
@@ -178,6 +193,7 @@ function check(name, ok, info) {
   await seh.click('#jahre [data-j="2027"]');
   check('Schätzung: 1. Jänner ein Tag', await waitTotal(seh, '100'), await total(seh));
   await datum(seh, '2027-07-01T12:00:00');
+  check('Ziel rechnet mit der ganzen Schätzung', /963500 kWh.*Schätzungen/.test(await fehl(seh)), await seh.textContent('#fehl'));
   check('Schätzung: wächst von selbst weiter (1. Juli)', await waitTotal(seh, '18200') && /36\D?500 bis 31\.12\./.test(await seh.textContent('#tbl')) && await seh.isHidden('#offen'), await total(seh));
   await sleep(800); await shot(seh, 'thg-schaetzung-juli.png');
   if (SHOTS) await seh.locator('.list').screenshot({ path: path.join(SHOTS, 'thg-schaetzung-liste.png') });

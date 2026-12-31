@@ -87,10 +87,12 @@ function check(name, ok, info) {
   await sleep(1200); await shot('formular-kunde-im-portal.png');
   if (SHOTS) await m.locator('.list').screenshot({ path: path.join(SHOTS, 'formular-liste.png') });
 
+  // Die Meldung verschwindet nach ein paar Sekunden, darum mitschreiben
+  await m.evaluate(() => { window.meldungen = ''; const t = window.toMeldung; window.toMeldung = (x, o) => { window.meldungen += x + ': ' + (o && o.unter) + '|'; return t(x, o); }; });
   google.ausfuellen({ Kunde: 'E-Auto Eva', Art: 'E-Auto, Privatperson', Ort: '9601 Arnoldstein', 'Für welches Jahr?': '2027', 'Wie viele kWh?': '1500', 'Tatsächlicher Wert oder Schätzung?': 'Tatsächlicher Wert', 'Wer trägt ein?': 'Max' });
   check('Zweiter Kunde kommt von selbst', await m.waitForFunction(() => /E-Auto Eva/.test(document.getElementById('tbl').textContent), null, { timeout: 60000 }).then(() => true, () => false));
-  await m.waitForSelector('.to-meldung.on', { timeout: 5000 }).catch(() => {});
-  check('Meldung mit Namen', /Neuer THG-Kunde vom Handy/.test(await m.textContent('#to-meldungen').catch(() => '')), await m.textContent('#to-meldungen').catch(() => ''));
+  const meldungen = await m.evaluate(() => window.meldungen);
+  check('Meldung mit Namen', /Neuer THG-Kunde vom Handy: E-Auto Eva, eingetragen von Max\./.test(meldungen), meldungen);
 
   await m.click('#handy'); await m.waitForSelector('#hWeg:not([hidden])'); await m.waitForFunction(() => !document.getElementById('hWeg').disabled);
   await m.click('#hWeg'); check('Trennen fragt nach', await m.textContent('#hWeg') === 'Wirklich trennen?' && google.props.has('schluessel'));

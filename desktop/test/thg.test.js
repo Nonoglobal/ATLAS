@@ -6,7 +6,7 @@ const { LoginStore } = require('../lib/logins');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ThgStore, writeBackup, csv, setupThg } = require('../lib/thg');
+const { ThgStore, ZielStore, writeBackup, csv, setupThg } = require('../lib/thg');
 const { fakeGitHub } = require('./fake-github');
 
 const FILE = 'logins/thg.enc';
@@ -123,6 +123,22 @@ test('Backup: Excel-taugliche CSV, Verlauf nur bei Änderung', (t) => {
   assert.deepStrictEqual(writeBackup(d, []), { offen: false });
   assert.strictEqual(verlauf(d), 2);
   assert.strictEqual(csv([]).split('\r\n').length, 2);
+});
+
+test('Gemeinsames Ziel: für alle PCs, verschlüsselt, bleibt beim Speichern von Einträgen', async () => {
+  const { gh, store, a } = setup(), F = 'logins/thg-ziel.enc', x = new ZielStore(store, F), y = new ZielStore(store, F);
+  assert.deepStrictEqual(await y.load(), { ziel: null, sha: null });
+  await x.save({ kwh: 1000000, halb: 5000, oeff: 10000, fremd: 1 }, 'Anna');
+  await a.save(entry(), '', 'A');
+  const z = (await y.load()).ziel;
+  assert.deepStrictEqual([z.kwh, z.halb, z.oeff, z.von, z.fremd], [1000000, 5000, 10000, 'Anna', undefined]);
+  assert.ok(!/1000000|Anna/.test(gh.files.get(F).content.toString('utf8')));
+  await Promise.all([x.save({ kwh: 1, halb: 1, oeff: 1 }, 'A'), y.save({ kwh: 2, halb: 1, oeff: 1 }, 'B')]);
+  assert.ok([1, 2].includes((await x.load()).ziel.kwh));
+  for (const o of [{ kwh: 0 }, { kwh: NaN }, { kwh: '5' }, { halb: -1 }, { oeff: undefined }, { kwh: 1e12 }]) await assert.rejects(x.save({ kwh: 9, halb: 9, oeff: 9, ...o }, 'A'), (e) => e.code === 'input', JSON.stringify(o));
+  // Unlesbar: nichts überschreiben
+  const other = new ZielStore(new LoginStore({ ...store, fileKey: crypto.randomBytes(32), fetch: gh.fetch }), F);
+  await assert.rejects(other.save({ kwh: 9, halb: 9, oeff: 9 }, 'A'), /nicht gelesen/);
 });
 
 test('Backup nur für gustl, eine Meldung je Speichern', async (t) => {

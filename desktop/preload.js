@@ -78,6 +78,7 @@ if (isNotePage) {
         holen: () => ipcRenderer.invoke('thg:formularHolen'),
         trennen: () => ipcRenderer.invoke('thg:formularTrennen'),
       },
+      ziel: (z) => ipcRenderer.invoke('thg:ziel', { kwh: Number(z.kwh), halb: Number(z.halb), oeff: Number(z.oeff) }),
     },
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),
