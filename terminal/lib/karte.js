@@ -38,7 +38,7 @@ function pruefzahl(s) {
 
 // Diese Dateien brauchen keine eigene Blase
 const OHNE_BLASE = [/^vendor\//, /^terminal\//, /^desktop\/(test|build)\//, /^desktop\/scripts\//, /\.(png|jpe?g|mp4|ico|woff2|txt|md|gitignore)$/i, /package-lock\.json$/, /^\.gitignore$/];
-const NAMEN = { 'erweitert.html': 'Dieselrechner (alt)', 'heizoel-lager.html': 'Heizöl-Lager' };
+const NAMEN = { 'heizoel-lager.html': 'Heizöl-Lager' };
 const EIGEN = /\.(html|js|css|json|ps1|yml)$/i;
 
 function titelAus(html) {
