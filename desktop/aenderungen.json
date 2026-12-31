@@ -333,5 +333,15 @@
     "punkte": [
       "Die Kachel „Bitumen Kalkulation“ auf der Startseite heißt jetzt „Kommt bald“."
     ]
+  },
+  {
+    "nr": 34,
+    "datum": "2026-12-31",
+    "titel": "THG-Portal: Privatperson oder Firma",
+    "punkte": [
+      "Wählst du bei „kWh eintragen“ die Art „Privat (E-Auto)“, gibst du jetzt auch an, ob es eine Privatperson ist oder eine Firma, die ihre Firmenwagen anmeldet.",
+      "Die Angabe steht in der Liste, auf der Karte beim Antippen und im Backup von gustl. Die Suche findet sie auch.",
+      "Bisherige Einträge bleiben unverändert. Zum Ergänzen auf „Bearbeiten“ klicken und auswählen."
+    ]
   }
 ]
