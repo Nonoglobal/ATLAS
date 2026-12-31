@@ -35,6 +35,14 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   pruefe('Kleingeschrieben geht nicht auf', (await w.textContent('#schloss p')).includes('Großbuchstaben'));
   await w.waitForTimeout(400); await w.keyboard.type('XYZ');
   pruefe('Das Passwort öffnet die Mindmap', await karteDa(w)); await w.waitForTimeout(600); await bild('1-mindmap');
+  // Direkt geschriebene Schrift rastet auf ganzen Bildpunkten ein und ruckelt den Blasen hinterher (ui/mindmap.js, schild)
+  const schrift = await w.evaluate(() => new Promise((fertig) => {
+    const g = window.__karte.x, zahl = { direkt: 0, bilder: 0 }, namen = [...window.__karte.knoten.values()];
+    g.fillText = g.strokeText = () => { zahl.direkt++; }; const alt = g.drawImage;
+    g.drawImage = function (b, ...r) { if (namen.some((k) => k.schild && k.schild.bild === b)) zahl.bilder++; return alt.call(this, b, ...r); };
+    setTimeout(() => { delete g.fillText; delete g.strokeText; delete g.drawImage; fertig(zahl); }, 400);
+  }));
+  pruefe('Die Namen hängen als Bild fest an den Blasen', schrift.direkt === 0 && schrift.bilder > 50);
 
   // Zwei veröffentlichte Versionen, eine kleine und eine große warten
   const neuste = g.laeufe.filter((l) => l.conclusion === 'success').map((l) => '2.2.' + l.run_number), [v0, v1, v2] = [neuste[2], neuste[1], neuste[0]];
