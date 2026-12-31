@@ -70,6 +70,7 @@ if (isNotePage) {
         schaetz: entry.schaetz === true, ab: String(entry.ab || ''),
       }, String(stand || '')),
       remove: (id, stand) => ipcRenderer.invoke('thg:remove', String(id), String(stand || '')),
+      ziel: (z) => ipcRenderer.invoke('thg:ziel', { kwh: Number(z.kwh), halb: Number(z.halb), oeff: Number(z.oeff) }),
     },
     storage: {
       load: () => ipcRenderer.sendSync('store:load'),

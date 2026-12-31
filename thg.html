@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-vXmZu1GCRS7k4Ca4DUCxFqwI5LzZwXPyWlBLcoHJi9Y='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ikrb9VeYW2QaplJ8FAEkVtfEFzctPQjbNFU8PQ6mbJI='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -68,7 +68,8 @@ body.enter .ring svg{animation:ringIn 1.1s cubic-bezier(.2,.8,.2,1) .35s both}
 #load .sec{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:#9DA2B3}
 #load .sec.ok svg{color:#F7F635}
 #load .nodata{font-size:11.5px;font-weight:800;color:#F7F635;background:none;padding:0;margin:0}
-.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+/* Am PC die ganze Fensterbreite */
+.wrap{padding:0 clamp(18px,2.2vw,48px)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 6px}
 .chip{border:2px solid var(--line);background:#fff;color:var(--dg);border-radius:20px;padding:8px 16px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;gap:8px}
 .chip.on{background:var(--y);border-color:#000;color:#000}
@@ -93,11 +94,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #000;
 .mid b{font-size:clamp(34px,5vw,52px);line-height:1;font-weight:900;white-space:nowrap;letter-spacing:-.02em}
 .mid em{font-style:normal;font-weight:800;font-size:15px}
 .goal{width:100%;max-width:380px;margin-top:12px}
-.goal .tr{height:12px;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
-.goal .tr i{display:block;height:100%;background:#000;border-right:3px solid var(--y)}
+.goal .tr{position:relative;height:12px;border-radius:6px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+.goal .tr i{position:absolute;inset:0 auto 0 0;background:#000;border-right:3px solid var(--y)}
+.goal .tr i.plan{background:repeating-linear-gradient(135deg,var(--g) 0 3px,var(--soft) 3px 6px);border:0}
 .goal div.t{display:flex;justify-content:space-between;font-size:13px;color:var(--dg);margin-top:4px;gap:8px}
-.goal label{display:flex;gap:6px;align-items:center}
-.goal input{width:110px;font:inherit;font-size:16px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;text-align:right}
+/* Was bis zum Ziel fehlt: absichtlich klein */
+.goal .edit{font-size:13px;padding:0 0 0 4px;color:#000}
+.goal .fehl{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--dg)}
+.goal .fehl b{color:#000}.goal .fehl span{white-space:nowrap}.goal .fehl .ic{width:15px;height:15px;margin-right:3px;vertical-align:-3px}
 .rows .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin:0 0 10px;font-size:14px}
 .rows .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rows .r b{white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -105,6 +109,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #000;
 .rows .r .m i{display:block;height:100%;border-radius:5px;background:#000}
 .rows .r .m i.y{background:var(--y);box-shadow:inset 0 0 0 1.5px #000}
 .rows .r .m i.g{background:var(--dg)}
+/* Rangliste: ein Balken je Kunde, bei mehreren Arten geteilt */
+#top .r{grid-template-columns:1.6em minmax(0,1fr) auto;align-items:center;break-inside:avoid}
+#top .nr{font-weight:900;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+#top .ic{width:18px;height:18px;margin-right:5px;vertical-align:-4px}
+#top .r small{color:var(--dg);font-weight:600}
+#top .m{grid-column:2/-1;display:flex;gap:2px}#top .m i{flex:0 0 auto}
 .kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kpi div{background:var(--soft);border-radius:12px;padding:10px 12px}
 .kpi b{display:block;font-size:22px;font-weight:900;white-space:nowrap}
@@ -171,6 +181,18 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anyw
 pre{background:var(--soft);padding:10px;border-radius:10px;overflow-x:auto;font-size:13px}
 footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px + env(safe-area-inset-bottom))}
 .nodata{display:inline-block;font-size:11.5px;font-weight:800;color:#000;background:var(--y);border-radius:6px;padding:1px 8px;margin-top:6px}
+@media (min-width:901px) and (max-width:1299px){
+ .dash{grid-template-areas:"a c b" "d c b" "e e e"}#top{columns:2;column-gap:28px}
+}
+@media (min-width:1300px){
+ .dash{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.35fr);grid-template-areas:"a c b e" "d c b e";grid-template-rows:auto 1fr}
+}
+/* Breite Bildschirme: Karte und Liste nebeneinander. Die Liste ist so hoch wie die Karte und scrollt in sich. */
+@media (min-width:1850px){
+ .paar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}
+ .paar .list{contain:size;min-height:480px;display:flex;flex-direction:column}.paar .scroll{flex:1 1 0;min-height:0;overflow:auto}
+ .paar th{position:sticky;top:0;background:#fff}
+}
 @media (max-width:900px){
  .dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"c c" "a b" "d e"}
  .lb{grid-template-columns:minmax(0,1fr)}
@@ -189,37 +211,38 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
 .intro>div{flex:1 1 420px}
 .btn.big{font-size:17px;padding:14px 22px;border-radius:14px;margin-top:14px}
 #neu svg{width:18px;height:18px;margin-right:9px;stroke:currentColor;stroke-width:3;stroke-linecap:round;fill:none}
-#dlg{width:min(536px,calc(100vw - 24px));border:2px solid #000;border-radius:20px;padding:22px;color:#000;box-shadow:0 24px 70px rgba(0,0,0,.35)}
-#dlg::backdrop{background:rgba(0,0,0,.55)}
-#dlg[open]{animation:inUp .35s cubic-bezier(.2,.8,.2,1)}
-#dlg h2{margin:0 0 2px;font-size:24px;font-weight:900;letter-spacing:-.02em}
-#dlg p{margin:0}
-#dlg .f{display:block;margin-top:14px;font-weight:700;font-size:14px}
-#dlg .f small{font-weight:600;color:var(--dg)}
-#dlg .f input{display:block;width:100%;font:inherit;font-size:17px;font-weight:600;margin-top:5px;padding:11px 12px;border:1.5px solid var(--g);border-radius:12px}
-#dlg fieldset{border:0;margin:14px 0 0;padding:0}
-#dlg legend{padding:0;font-weight:700;font-size:14px;margin-bottom:5px}
-#dlg .arts{display:flex;flex-wrap:wrap;gap:8px}
-#dlg .chip{padding:8px 13px;font-size:14px}
-#dlg .chip input{position:absolute;opacity:0}
-#dlg .chip:has(input:checked){background:var(--y);border-color:#000;color:#000}
-#dlg .chip:has(input:focus-visible){outline:3px solid #000;outline-offset:2px}
-#dlg .ort-list{position:absolute;z-index:3;left:0;right:0;bottom:54px;margin:0;padding:4px;list-style:none;background:#fff;border:1.5px solid #000;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);max-height:230px;overflow:auto;font-weight:400}
-#dlg .ort-list li{display:flex;flex-direction:column;padding:7px 10px;border-radius:8px;cursor:pointer;line-height:1.25}
-#dlg .ort-list span{font-size:12px;color:var(--dg)}
-#dlg .ort-list li.on,#dlg .ort-list li[data-i]:hover{background:var(--y)}
-#dlg .ort-list li.on span,#dlg .ort-list li[data-i]:hover span{color:#000}
-#dlg .ort-list li.ort-note{cursor:default;font-size:13px;color:var(--dg)}
-@media (min-height:1000px){#dlg{overflow:visible}}
-#dlg .zwei{display:flex;flex-wrap:wrap;gap:0 12px}#dlg .zwei .f{flex:1 1 200px}
-#dlg .calc{min-height:1.45em;margin-top:6px;font-size:14px;color:var(--dg);font-weight:600}
-#dlg .err{margin-top:12px;font-weight:700;color:#b3261e}
-#dlg .del{margin-left:auto;border-color:#b3261e;color:#b3261e}
-#dlg .btn:disabled{opacity:.5;cursor:default;transform:none}
+:is(#dlg,#zDlg){width:min(536px,calc(100vw - 24px));border:2px solid #000;border-radius:20px;padding:22px;color:#000;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+:is(#dlg,#zDlg)::backdrop{background:rgba(0,0,0,.55)}
+:is(#dlg,#zDlg)[open]{animation:inUp .35s cubic-bezier(.2,.8,.2,1)}
+:is(#dlg,#zDlg) h2{margin:0 0 2px;font-size:24px;font-weight:900;letter-spacing:-.02em}
+:is(#dlg,#zDlg) p{margin:0}
+:is(#dlg,#zDlg) .f{display:block;margin-top:14px;font-weight:700;font-size:14px}
+:is(#dlg,#zDlg) .f small{font-weight:600;color:var(--dg)}
+:is(#dlg,#zDlg) .f input{display:block;width:100%;font:inherit;font-size:17px;font-weight:600;margin-top:5px;padding:11px 12px;border:1.5px solid var(--g);border-radius:12px}
+:is(#dlg,#zDlg) fieldset{border:0;margin:14px 0 0;padding:0}
+:is(#dlg,#zDlg) legend{padding:0;font-weight:700;font-size:14px;margin-bottom:5px}
+:is(#dlg,#zDlg) .arts{display:flex;flex-wrap:wrap;gap:8px}
+:is(#dlg,#zDlg) .chip{padding:8px 13px;font-size:14px}
+:is(#dlg,#zDlg) .chip input{position:absolute;opacity:0}
+:is(#dlg,#zDlg) .chip:has(input:checked){background:var(--y);border-color:#000;color:#000}
+:is(#dlg,#zDlg) .chip:has(input:focus-visible){outline:3px solid #000;outline-offset:2px}
+:is(#dlg,#zDlg) .ort-list{position:absolute;z-index:3;left:0;right:0;bottom:54px;margin:0;padding:4px;list-style:none;background:#fff;border:1.5px solid #000;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);max-height:230px;overflow:auto;font-weight:400}
+:is(#dlg,#zDlg) .ort-list li{display:flex;flex-direction:column;padding:7px 10px;border-radius:8px;cursor:pointer;line-height:1.25}
+:is(#dlg,#zDlg) .ort-list span{font-size:12px;color:var(--dg)}
+:is(#dlg,#zDlg) .ort-list li.on,:is(#dlg,#zDlg) .ort-list li[data-i]:hover{background:var(--y)}
+:is(#dlg,#zDlg) .ort-list li.on span,:is(#dlg,#zDlg) .ort-list li[data-i]:hover span{color:#000}
+:is(#dlg,#zDlg) .ort-list li.ort-note{cursor:default;font-size:13px;color:var(--dg)}
+@media (min-height:1000px){:is(#dlg,#zDlg){overflow:visible}}
+:is(#dlg,#zDlg) .zwei{display:flex;flex-wrap:wrap;gap:0 12px}:is(#dlg,#zDlg) .zwei .f{flex:1 1 200px}
+:is(#dlg,#zDlg) .calc{min-height:1.45em;margin-top:6px;font-size:14px;color:var(--dg);font-weight:600}
+:is(#dlg,#zDlg) .err{margin-top:12px;font-weight:700;color:#b3261e}
+:is(#dlg,#zDlg) .del{margin-left:auto;border-color:#b3261e;color:#b3261e}
+:is(#dlg,#zDlg) .btn:disabled{opacity:.5;cursor:default;transform:none}
 .fehlt{background:var(--y);border-radius:6px;padding:1px 7px;font-size:12.5px;white-space:nowrap}
 .edit{all:unset;box-sizing:border-box;cursor:pointer;font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:4px 2px}
 .edit:focus-visible{outline:3px solid #000;outline-offset:2px}
 /* Solange die eingetragenen kWh laden: graue Platzhalter statt der Beispieldaten (zeigen()) */
+.laedt .goal .fehl{visibility:hidden}
 .laedt :is(#total,.goal .t span,.kpi b,.jahre button>b:nth-child(2),.rows .r span,.rows .r b){color:transparent;background:#e3e5eb;border-radius:6px;animation:toPuls 1.6s ease-in-out infinite}
 .laedt .rows .r :is(span,b){justify-self:start;line-height:1.1}.laedt .kpi b{width:4.5ch;overflow:hidden}
 .laedt .rows .r .m i,.laedt .goal .tr i{background:#e3e5eb;box-shadow:none;border-color:#e3e5eb}
@@ -229,8 +252,8 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
 .laedt #tbl td{color:transparent;background:linear-gradient(#e3e5eb,#e3e5eb) 8px 50%/60% .8em no-repeat;animation:toPuls 1.6s ease-in-out infinite}
 .fertig :is(#total,#ring,.goal,.kpi b,.jahre button>b:nth-child(2),.rows,.map svg,#tbl){animation:toDa .5s ease both}
 /* Pflichtangaben und Haken im Fenster „kWh eintragen“ */
-#dlg .arts.to-fehlt{box-shadow:none!important}#dlg .arts.to-fehlt .chip{border-color:#b3261e}
-#dlg .btn:has(.to-haken){opacity:1}
+:is(#dlg,#zDlg) .arts.to-fehlt{box-shadow:none!important}:is(#dlg,#zDlg) .arts.to-fehlt .chip{border-color:#b3261e}
+:is(#dlg,#zDlg) .btn:has(.to-haken){opacity:1}
 </style>
 <script src="effekte.js"></script><script src="aufbau.js" defer></script>
 </head>
@@ -252,8 +275,9 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
  <div class="card center c-c fx">
   <div class="ring"><svg id="ring" viewBox="0 0 200 200" aria-hidden="true"></svg>
    <div class="mid"><small>Gesammelte kWh</small><b id="total">0</b><em id="totalSub"></em></div></div>
-  <div class="goal"><div class="tr"><i id="goalBar" style="width:0"></i></div>
-   <div class="t"><span id="goalTxt"></span><label for="goal">Ziel <input id="goal" inputmode="numeric" value="250.000"> kWh</label></div></div>
+  <div class="goal"><div class="tr"><i class="plan" id="goalPlan" style="width:0"></i><i id="goalBar" style="width:0"></i></div>
+   <div class="t"><span id="goalTxt"></span><span><span id="goalZ"></span><button class="edit" id="zielBtn" type="button" aria-label="Ziel ändern">Ändern</button></span></div>
+   <p class="fehl" id="fehl"></p></div>
  </div>
  <div class="card c-a fx"><h2>kWh nach Art</h2><div class="rows" id="byArt"></div></div>
  <div class="card c-b fx"><h2>kWh nach Bezirk</h2><div class="rows" id="byBz"></div></div>
@@ -261,9 +285,10 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
   <div class="kpi"><div><b id="eur">0 €</b><small>Auszahlung gesamt</small></div><div><b id="cnt">0</b><small>Ladestellen / Gruppen</small></div><div><b id="cars">0</b><small>E-Autos (Pauschale)</small></div><div><b id="avg">0</b><small>kWh je Ladestelle</small></div></div>
   <div class="jahre" id="jahre"></div>
  </div>
- <div class="card c-e fx"><h2>Top Ladestellen</h2><div class="rows" id="top"></div></div>
+ <div class="card c-e fx"><h2>Rangliste <small>wer am meisten kWh abgibt</small></h2><div class="rows" id="top"></div><button class="edit" id="topAlle" type="button" hidden></button></div>
 </section>
 
+<div class="paar">
 <section class="card mapcard fx">
  <div class="maphead"><h2 id="mapT">Karte der Ladestellen in Kärnten</h2>
  <div class="legend"><span id="leg"></span><span>Bezirk dunkler = mehr kWh</span></div></div>
@@ -278,6 +303,7 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
  <input class="search" id="q" type="search" placeholder="Name oder Ort suchen" aria-label="Suchen">
  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Ort</th><th>Bezirk</th><th>Jahr</th><th class="n">kWh</th><th class="n">Prämie netto</th><th id="thVon" hidden>Eingetragen</th></tr></thead><tbody id="tbl"></tbody></table></div>
 </section>
+</div>
 
 <section class="lb fx">
  <div class="card">
@@ -324,6 +350,16 @@ E-Autos Villach;fahrzeug;Villach;;;;24;2026</pre>
  <div class="f" style="position:relative"><label for="fOrt">Ort <small>(für den Punkt auf der Karte)</small></label><input id="fOrt" maxlength="60" placeholder="Ort oder Postleitzahl"></div><p class="calc" id="fOrtInfo"></p>
  <p class="err" id="fErr" role="alert" hidden></p>
  <div class="btns"><button class="btn" id="fOk" type="submit">Speichern</button><button class="btn alt" id="fNo" type="button">Abbrechen</button><button class="btn alt del" id="fDel" type="button" hidden>Löschen</button></div>
+</form></dialog>
+
+<dialog id="zDlg" aria-labelledby="zT"><form id="zFrm" autocomplete="off" novalidate>
+ <h2 id="zT">Ziel ändern</h2><p class="muted" id="zSub">Gilt für alle: Das neue Ziel erscheint auf jedem PC.</p>
+ <label class="f">Ziel in kWh<input id="zKwh" inputmode="numeric" maxlength="16"></label>
+ <div class="zwei"><label class="f">Halböffentlich <small>kWh je Ladestelle</small><input id="zHalb" inputmode="numeric" maxlength="16"></label><label class="f">Öffentlich <small>kWh je Ladestelle</small><input id="zOeff" inputmode="numeric" maxlength="16"></label></div>
+ <p class="calc">Mit diesen Annahmen für ein Jahr rechnet das Portal aus, wie viele noch fehlen. Eine Privatperson zählt mit der Pauschale von <span class="pausch">1.500</span> kWh.</p>
+ <p class="calc" id="zVon"></p>
+ <p class="err" id="zErr" role="alert" hidden></p>
+ <div class="btns"><button class="btn" id="zOk" type="submit">Speichern</button><button class="btn alt" id="zNo" type="button">Abbrechen</button></div>
 </form></dialog>
 
 <footer>© Trans-Oil 2026<br><span class="nodata">Aus Sicherheitsgründen werden keine Daten gespeichert</span></footer>
@@ -424,13 +460,31 @@ const prep=d=>d.forEach(r=>{
  if(b){r.bz=b;r.land='';return}
  r.land=r.land||landVon(r.lat,r.lon);r.bz=r.land?[...new Set([r.land!=='AT'||r.reg!=='Kärnten'?r.reg:'',O[r.land].n])].filter(Boolean).join(', '):'außerhalb Kärnten'});
 prep(SAMPLE);
-// Mehrere Einträge derselben Stelle zählen in „Top Ladestellen“ und bei der Anzahl zusammen
+// Mehrere Einträge derselben Stelle zählen bei der Anzahl zusammen
 const stellen=v=>{const m=new Map();v.forEach(r=>{const k=[r.name.toLowerCase(),r.ort.toLowerCase(),r.art].join('|'),x=m.get(k);if(x)x.kwh+=r.kwh;else m.set(k,{name:r.name,ort:r.ort,art:r.art,kwh:r.kwh})});return[...m.values()]};
-$('goal').value=FIX('ziel').toLocaleString('de-DE');
+// Rangliste: alle Einträge eines Kunden zusammen, auch wenn er mehrere Orte oder Arten hat
+const RANG=10;let rangAlle=false;
+function rangliste(v,tot){
+ const m=new Map();v.forEach(r=>{const k=r.name.trim().toLowerCase(),x=m.get(k)||{name:r.name,orte:new Set(),by:{},kwh:0};m.set(k,x);x.kwh+=r.kwh;x.by[r.art]=(x.by[r.art]||0)+r.kwh;if(r.ort)x.orte.add(r.ort)});
+ const l=[...m.values()].sort((a,b)=>b.kwh-a.kwh),mx=l.length?l[0].kwh||1:1,pz=x=>(tot?x/tot*100:0).toLocaleString('de-AT',{maximumFractionDigits:1})+' %';
+ $('top').innerHTML=l.length?l.slice(0,rangAlle?l.length:RANG).map((x,i)=>{const arten=Object.keys(ART).filter(k=>k in x.by),orte=[...x.orte];
+  return `<div class="r" title="${esc(x.name+': '+arten.map(k=>ART[k].l+' '+fmt(x.by[k])+' kWh').join(', ')+' · '+pz(x.kwh)+' von allem')}"><b class="nr">${i+1}</b><span>${arten.map(ic).join('')}${esc(x.name)}${orte.length?` <small>${esc(orte[0])}${orte.length>1?' +'+(orte.length-1):''}</small>`:''}</span><b>${fmt(x.kwh)} kWh</b><div class="m">${arten.map(k=>`<i class="${ART[k].cls}" style="width:${(x.by[k]/mx*100).toFixed(1)}%"></i>`).join('')}</div></div>`}).join(''):'<p class="muted">Keine Daten</p>';
+ $('topAlle').hidden=l.length<=RANG;$('topAlle').textContent=rangAlle?'Nur die ersten '+RANG+' zeigen':`Alle ${l.length} zeigen`}
+$('topAlle').addEventListener('click',()=>{rangAlle=!rangAlle;draw()});
 document.querySelectorAll('.pausch').forEach(e=>{e.textContent=PAUSCH.toLocaleString('de-DE');});
 const praemie=(kwh,j)=>{try{return K.calc('thg',{'kwh.w':kwh,'satz.w':SATZ(j)}).num('praemie.w')}catch(e){return NaN}},summe=l=>l.reduce((s,r)=>s+praemie(r.kwh,r.jahr),0);
 const ct=j=>SATZ(j).toLocaleString('de-AT',{maximumFractionDigits:2})+' ct';
-const goal=()=>pnum($('goal').value)||FIX('ziel')||1;
+// Ziel: im Programm für alle PCs gemeinsam gespeichert (desktop/lib/thg.js). Ohne gespeichertes Ziel gilt die Vorgabe aus kalk.js.
+let ziel=null,zielNr=0; // {kwh, halb, oeff, von, am}
+const zielWerte=()=>ziel||{kwh:FIX('ziel')||1,halb:FIX('jehalb')||1,oeff:FIX('jeoeff')||1};
+/** Fortschritt und was noch fehlt. Zählt immer alle Arten, egal welche gerade ausgewählt ist. Schätzungen decken das Ziel
+ mit der Menge bis 31.12., sonst würden Kunden gesucht, die es gar nicht mehr braucht. */
+function zielZeigen(){
+ const z=zielWerte(),l=data.filter(r=>!jahr||r.jahr===jahr),ist=l.reduce((s,r)=>s+r.kwh,0),plan=l.reduce((s,r)=>s+(r.voll||r.kwh),0),fehlt=z.kwh-plan,b=x=>Math.min(100,x/z.kwh*100).toFixed(1)+'%';
+ $('goalBar').style.width=b(ist);$('goalPlan').style.width=b(plan);
+ $('goalTxt').textContent=(ist/z.kwh*100).toLocaleString('de-AT',{maximumFractionDigits:1})+' % vom Ziel';$('goalZ').textContent=`Ziel ${fmt(z.kwh)} kWh`;
+ const n=(k,je,e,m)=>{const c=Math.ceil(fehlt/je);return `<span>${ic(k)}${fmt(c)} ${c===1?e:m}</span>`},waechst=plan-ist>=1?' Schätzungen sind mit der Menge bis 31.12. eingerechnet.':'';
+ $('fehl').innerHTML=(fehlt>=.5?`Es fehlen noch <b>${fmt(fehlt)} kWh</b>. Das sind ${n('fahrzeug',PAUSCH,'Privatperson','Privatpersonen')} oder ${n('halb',z.halb,'halböffentliche','halböffentliche')} oder ${n('oeff',z.oeff,'öffentliche','öffentliche')}.`:'<b>Ziel erreicht.</b>')+waechst}
 // Filter
 $('chips').innerHTML=[['alle','Alle'],...Object.keys(ART).map(k=>[k,ART[k].l,1])].map(([k,l,c])=>`<button class="chip${k==='alle'?' on':''}" data-f="${k}" type="button">${c?ic(k):''}${l}</button>`).join('')+'<span class="sep"></span>'+[0,...JAHRE].map(j=>`<button class="chip${j?'':' on'}" data-j="${j}" type="button">${j||'Alle Jahre'}</button>`).join('');
 $('jahre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){jahr=jahr===+b.dataset.j?0:+b.dataset.j;dotsIn=!RM;draw()}});
@@ -501,11 +555,11 @@ function draw(){
  const by={fahrzeug:0,halb:0,oeff:0};v.forEach(r=>by[r.art]+=r.kwh);
  $('ring').innerHTML=ringSvg(Object.keys(by).map(k=>({v:by[k],c:ART[k].c})),tot||1);
  countUp($('total'),tot);$('totalSub').textContent=(filt==='alle'?'alle Arten':ART[filt].l)+(jahr?' · '+jahr:'');
- const g=goal(),pc=Math.min(100,tot/g*100);$('goalBar').style.width=pc.toFixed(1)+'%';$('goalTxt').textContent=`${(tot/g*100).toLocaleString('de-AT',{maximumFractionDigits:1})} % vom Ziel`;
+ zielZeigen();
  rows($('byArt'),Object.keys(by).map(k=>({l:ART[k].l+` · ${(tot?by[k]/tot*100:0).toLocaleString('de-AT',{maximumFractionDigits:0})} %`,v:by[k],cls:ART[k].cls})));
  const bz={};v.forEach(r=>bz[r.bz]=(bz[r.bz]||0)+r.kwh);
- rows($('byBz'),Object.entries(bz).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,x])=>({l:esc(k),v:x})));
- const sv=stellen(v);rows($('top'),[...sv].sort((a,b)=>b.kwh-a.kwh).slice(0,5).map(r=>({l:esc(r.name)+(r.ort?' · '+esc(r.ort):''),v:r.kwh,cls:ART[r.art].cls})));
+ rows($('byBz'),Object.entries(bz).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,x])=>({l:esc(k),v:x})));
+ const sv=stellen(v);rangliste(v,tot);
  $('eur').textContent=eur(summe(v));
  $('jahre').innerHTML=JAHRE.map(j=>{const l=nachArt().filter(r=>r.jahr===j);return `<button type="button" data-j="${j}" class="${j===jahr?'on':''}" aria-pressed="${j===jahr}"><b>Netto ${j}</b><b>${eur(summe(l))}</b><small>${ct(j)}/kWh · ${fmt(l.reduce((s,r)=>s+r.kwh,0))} kWh</small></button>`}).join('');$('cnt').textContent=fmt(sv.length);
  $('cars').textContent=fmt(v.filter(r=>r.art==='fahrzeug').reduce((s,r)=>s+(r.anzahl||Math.round((r.voll||r.kwh)/(PAUSCH||1))),0));
@@ -523,13 +577,13 @@ function draw(){
  ms.innerHTML=s;dotsIn=false;
  // Liste
  $('mapT').textContent=src==='online'?'Karte der Kunden in Kärnten':'Karte der Ladestellen in Kärnten';
- $('thVon').hidden=src!=='online';$('tblT').textContent=src==='online'?'Alle Einträge':'Alle Ladestellen';
+ $('thVon').hidden=src!=='online';$('tblT').textContent=(src==='online'?'Alle Einträge':'Alle Ladestellen')+` (${fmt(v.length)})`;
  const von=r=>r.id?`<td data-l="Eingetragen">${esc(r.von)}, ${tag(r.am)} <button class="edit" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.name)} bearbeiten">Bearbeiten</button></td>`:'';
  const q=$('q').value.trim().toLowerCase();
  const L=v.filter(r=>!q||(r.name+' '+r.ort+' '+r.bz+' '+halterVon(r)+' '+schText(r)).toLowerCase().includes(q)).sort((a,b)=>b.kwh-a.kwh);
  $('tbl').innerHTML=L.length?L.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b></td><td data-l="Art"><span class="tag">${ic(r.art)}${esc(ART[r.art].l)}</span>${halterVon(r)?`<small class="halter">${esc(halterVon(r))}</small>`:''}</td><td data-l="Ort">${r.lat?esc(r.ort):`${esc(r.ort)} <b class="fehlt">${esc(r.fehlt)}</b>`}</td><td data-l="Bezirk">${esc(r.bz)}</td><td data-l="Jahr">${r.jahr}</td><td class="n" data-l="kWh">${fmt(r.kwh)}${r.schaetz?`<small class="halter">${schText(r)}</small>`:''}</td><td class="n" data-l="Prämie">${eur(praemie(r.kwh,r.jahr))}</td>${von(r)}</tr>`).join(''):'<tr><td colspan="8" class="muted">Kein Treffer</td></tr>';
 }
-$('q').addEventListener('input',draw);$('goal').addEventListener('input',draw);
+$('q').addEventListener('input',draw);
 // ===== kWh eintragen: nur im Windows-Programm, online für alle gespeichert (desktop/lib/thg.js) =====
 const API=window.transoilDesktop&&window.transoilDesktop.thg;
 let online=null,info={online:false,at:'',error:''},stamp='',edit=null; // online: Einträge aus dem Speicher, null = noch nicht geladen
@@ -554,14 +608,14 @@ function zeigen(){
    :da?`Online gespeichert, für alle in TransOil sichtbar: ${fmt(online.length)} ${online.length===1?'Eintrag':'Einträge'}. Stand ${zeit}.`
    :'Noch keine kWh eingetragen, das sind Beispieldaten. Mit „kWh eintragen“ geht es los.'}
  draw()}
-function take(r){info={online:r.online,at:r.at,error:r.error||''};
+function take(r){info={online:r.online,at:r.at,error:r.error||''};if(r.ziel!==undefined)ziel=r.ziel; // nach dem Speichern eines Eintrags kommt kein Ziel mit
  const j=heute()+JSON.stringify(r.entries); // mit Datum: Schätzungen wachsen auch, wenn das Portal über Nacht offen bleibt
 if(online===null||j!==stamp){stamp=j;online=fromStore(r.entries);zeigen()}
  else if(src!=='csv')zeigen()}
 let busy=false;
-async function holen(){if(busy||document.hidden)return;busy=true;const vor=stamp;try{const[r]=await Promise.all([API.load(),orteLaden()]);
+async function holen(){if(busy||document.hidden)return;busy=true;const vor=stamp,zVor=zielNr;try{const[r]=await Promise.all([API.load(),orteLaden()]);
  // Inzwischen selbst gespeichert: die ältere Antwort nicht mehr nehmen
- if(r.ok&&stamp===vor)take(r)}catch(e){}finally{busy=false;if(wartet){wartet=false;platzhalter()}}}
+ if(r.ok&&stamp===vor&&zielNr===zVor)take(r)}catch(e){}finally{busy=false;if(wartet){wartet=false;platzhalter()}}}
 const uuid=()=>crypto.randomUUID();
 const setErr=t=>{$('fErr').textContent=t||'';$('fErr').hidden=!t};
 const frei=b=>{['fOk','fDel'].forEach(k=>{$(k).disabled=!b})};
@@ -623,6 +677,18 @@ if(API){
  // Einträge von anderen PCs erscheinen von selbst
  holen();setInterval(holen,30000);window.addEventListener('focus',holen);
 }
+// ===== Ziel ändern: im Programm für alle PCs, auf der Webseite nur in diesem Fenster =====
+{const zahl=n=>n.toLocaleString('de-DE'),F={kwh:'zKwh',halb:'zHalb',oeff:'zOeff'},err=t=>{$('zErr').textContent=t||'';$('zErr').hidden=!t};
+ if(API&&!API.ziel)$('zielBtn').hidden=true;
+ if(!API)$('zSub').textContent='Gilt nur in diesem Fenster. Gespeichert wird das Ziel nur im TransOil-Programm.';
+ $('zielBtn').addEventListener('click',()=>{const z=zielWerte();Object.keys(F).forEach(k=>{$(F[k]).value=zahl(z[k])});$('zVon').textContent=z.von?`Zuletzt geändert von ${z.von}, ${tag(z.am)}.`:'';err('');$('zOk').disabled=false;$('zDlg').showModal();$('zKwh').select()});
+ $('zNo').addEventListener('click',()=>$('zDlg').close());$('zFrm').addEventListener('input',()=>err(''));
+ $('zFrm').addEventListener('submit',async e=>{e.preventDefault();if($('zOk').disabled)return;
+  const z={};Object.keys(F).forEach(k=>{z[k]=Math.round(pnum($(F[k]).value))});const leer=Object.keys(F).filter(k=>!(z[k]>0));
+  if(leer.length){toWackeln(leer.map(k=>$(F[k])),{fokus:false});err('Bitte eine Zahl über 0 eintragen.');$(F[leer[0]]).focus();return}
+  $('zOk').disabled=true;let r;try{r=API?await API.ziel(z):{ok:true,ziel:z}}catch(x){r={ok:false,error:'Speichern hat nicht geklappt.'}}
+  $('zOk').disabled=false;if(!r.ok){err(r.error);return}
+  zielNr++;ziel=r.ziel;$('zDlg').close();draw();if(API)toMeldung('Ziel gespeichert',{unter:'Es gilt jetzt auf allen PCs.'})})}
 // Zeichen und Namen bleiben bei jeder Fensterbreite gleich groß
 let breit=innerWidth,brT=0;window.addEventListener('resize',()=>{if(innerWidth===breit)return;breit=innerWidth;clearTimeout(brT);brT=setTimeout(draw,150)});
 // CSV laden (bleibt im Browser)

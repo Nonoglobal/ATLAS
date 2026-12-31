@@ -387,5 +387,16 @@
       "Am Jahresende erinnert dich das Portal. Trägst du dann den Wert vom Zähler ein, gilt er als tatsächlicher Wert und bleibt fest.",
       "Bisherige Einträge bleiben unverändert."
     ]
+  },
+  {
+    "nr": 39,
+    "datum": "2026-12-31",
+    "titel": "THG-Portal: gemeinsames Ziel, Rangliste und volle Breite",
+    "punkte": [
+      "Unter dem Ring steht klein, wie viele kWh bis zum Ziel noch fehlen und wie viele Privatpersonen, halböffentliche oder öffentliche Ladestellen das sind.",
+      "Mit „Ändern“ stellst du das Ziel um. Es gilt dann auf jedem PC. Dort stehen auch die Annahmen, mit wie vielen kWh eine Ladestelle zählt.",
+      "Neue Rangliste als Diagramm: wer am meisten kWh abgibt. Alle Einträge eines Kunden zählen zusammen.",
+      "Das THG-Portal nutzt am PC jetzt die ganze Fensterbreite."
+    ]
   }
 ]
