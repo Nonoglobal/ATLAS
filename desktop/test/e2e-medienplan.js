@@ -55,9 +55,9 @@ function check(name, ok, info) {
   if (n) await n.click('text=Alles klar', { noWaitAfter: true }).catch(() => {});
   const shot = async (name) => { if (SHOTS) await m.screenshot({ path: path.join(SHOTS, name) }); };
   const datei = path.join(ud, 'export.xlsx');
-  await app.evaluate(({ session, BrowserWindow }, ziel) => {
-    const ses = new Set([session.defaultSession, ...BrowserWindow.getAllWindows().map((x) => x.webContents.session)]);
-    for (const x of ses) x.on('will-download', (e, item) => { global.planName = item.getFilename(); item.setSavePath(ziel); item.once('done', (e2, st) => { global.planFertig = st; }); });
+  // Nur das Hauptfenster ansprechen: Das Anmeldefenster schließt sich gerade und ist dann schon weg („Object has been destroyed“)
+  await (await app.browserWindow(m)).evaluate((win, ziel) => {
+    win.webContents.session.on('will-download', (e, item) => { global.planName = item.getFilename(); item.setSavePath(ziel); item.once('done', (e2, st) => { global.planFertig = st; }); });
   }, datei);
 
   await m.waitForSelector('#load.hide', { state: 'attached', timeout: 15000 }); await sleep(4200);
