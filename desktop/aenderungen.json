@@ -343,5 +343,16 @@
       "Die Angabe steht in der Liste, auf der Karte beim Antippen und im Backup von gustl. Die Suche findet sie auch.",
       "Bisherige Einträge bleiben unverändert. Zum Ergänzen auf „Bearbeiten“ klicken und auswählen."
     ]
+  },
+  {
+    "nr": 35,
+    "datum": "2026-12-31",
+    "titel": "Medienplan mit Excel-Export",
+    "punkte": [
+      "Neue kleine Kachel „Medienplan“ auf der Startseite.",
+      "Auf eine Woche tippen, Medium auswählen, fertig. Anzeigen lassen sich mit der Maus in eine andere Woche ziehen.",
+      "„Excel laden“ übernimmt deinen vorhandenen Medienplan mit allen Medien, Preisen und Terminen.",
+      "„Export“ erstellt die fertige Excel mit Formeln, Diagrammen und Kalender."
+    ]
   }
 ]
