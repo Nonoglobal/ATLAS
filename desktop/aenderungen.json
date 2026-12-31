@@ -325,5 +325,13 @@
       "TransOil kann für ein großes Update kurz angehalten werden. Du bekommst eine Minute vorher Bescheid, offene Arbeit bleibt erhalten, danach geht es von selbst weiter.",
       "Fehlen auf einem PC viele Updates, kann TransOil beim Anmelden verlangen, zuerst zu aktualisieren. Ein Klick bringt alle auf einmal."
     ]
+  },
+  {
+    "nr": 33,
+    "datum": "2026-12-31",
+    "titel": "Startseite: „Kommt bald“",
+    "punkte": [
+      "Die Kachel „Bitumen Kalkulation“ auf der Startseite heißt jetzt „Kommt bald“."
+    ]
   }
 ]
