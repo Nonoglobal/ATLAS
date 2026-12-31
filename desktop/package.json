@@ -10,7 +10,7 @@
   "scripts": {
     "prepare-web": "node scripts/copy-web.js",
     "start": "npm run prepare-web && electron .",
-    "test": "node --test test/vault.test.js test/datavault.test.js test/logins.test.js test/updater.test.js test/kalk.test.js test/benzin.test.js test/kalk-abgleich.test.js test/thg.test.js test/fenster.test.js test/steuerung.test.js test/seiten.test.js test/kleine-updates.test.js test/hintergrund.test.js test/medienplan.test.js",
+    "test": "node --test test/vault.test.js test/datavault.test.js test/logins.test.js test/updater.test.js test/kalk.test.js test/benzin.test.js test/bitumen.test.js test/kalk-abgleich.test.js test/thg.test.js test/fenster.test.js test/steuerung.test.js test/seiten.test.js test/kleine-updates.test.js test/hintergrund.test.js test/medienplan.test.js",
     "e2e": "npm run prepare-web && node test/e2e.js && node test/e2e-thg.js && node test/e2e-fenster.js && node test/e2e-effekte.js && node test/e2e-steuerung.js && node test/e2e-seiten.js && node test/e2e-hintergrund.js && node test/e2e-medienplan.js",
     "dist:win": "npm run prepare-web && electron-builder --win --x64 --publish never"
   },
