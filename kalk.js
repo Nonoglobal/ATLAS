@@ -1,4 +1,4 @@
-// TransOil-Rechenkern: alle Kalkulationen (Diesel, Benzin, Heizöl, Lager, THG) als Tabellen mit Zellen und Formeln wie in Excel.
+// TransOil-Rechenkern: alle Kalkulationen (Diesel, Benzin, Bitumen, Heizöl, Lager, THG) als Tabellen mit Zellen und Formeln wie in Excel.
 // Hier stehen die Anfangswerte. Gespeicherte Abweichungen davon liegen getrennt (nur im Programm).
 //
 // Zellen haben feste Namen „zeile.spalte“. In Formeln steht intern {zeile.spalte}; $ davor heißt fest wie in Excel
@@ -373,6 +373,38 @@
       kopf('k_jahr', 'Jahrestabelle', ['Jahr', 'THG-Ziel', 'Quote §6']),
       ...[[2023, 0.06, 0.002], [2024, 0.07, 0.002], [2025, 0.075, 0.01], [2026, 0.08, 0.01], [2027, 0.09, 0.01], [2028, 0.10, 0.01], [2029, 0.11, 0.01], [2030, 0.13, 0.035]]
         .map((z) => ({ id: 'j' + z[0], label: 'Vorgaben ' + z[0], unit: 'Anteil', art: 'fix', v: z, dec: ['jahr', 4, 4] })),
+    ],
+  });
+
+  sheet({
+    id: 'bitumen', name: 'Bitumen', page: 'bitumen.html',
+    info: 'Jede Spalte ist eine Strecke (Lieferant und Lieferort). Alle Preise in € je Tonne, ohne Steuern und Kraftstoff-Abgaben.',
+    cols: [
+      { id: 'alma_villach', name: 'ALMA Villach', lief: 'ALMA Ravenna', region: 'Kärnten', ort: 'Villach' },
+      { id: 'alma_priebelsdorf', name: 'ALMA Priebelsdorf', lief: 'ALMA Ravenna', region: 'Kärnten', ort: 'Priebelsdorf' },
+      { id: 'alma_mlaka', name: 'ALMA Cista Mlaka', lief: 'ALMA Ravenna', region: 'Zagreb', ort: 'Cista Mlaka' },
+      { id: 'ip_villach', name: 'IP Villach', lief: 'IP Falconara', region: 'Kärnten', ort: 'Villach' },
+      { id: 'ip_priebelsdorf', name: 'IP Priebelsdorf', lief: 'IP Falconara', region: 'Kärnten', ort: 'Priebelsdorf' },
+      { id: 'ip_lavamuend', name: 'IP Lavamünd', lief: 'IP Falconara', region: 'Kärnten', ort: 'Lavamünd' },
+      { id: 'ip_mlaka', name: 'IP Cista Mlaka', lief: 'IP Falconara', region: 'Zagreb', ort: 'Cista Mlaka' },
+    ],
+    main: ['preis'],
+    out: ['spot', 'transport', 'einstand', 'marge', 'z1', 'z2', 'z3', 'preis', 'gesamt', 'gewinn'],
+    rows: [
+      kopf('k_test', 'Testwerte', ['ALMA Villach', 'ALMA Priebelsdorf', 'ALMA Cista Mlaka', 'IP Villach', 'IP Priebelsdorf', 'IP Lavamünd', 'IP Cista Mlaka']),
+      { id: 'spot', label: 'Einkaufspreis', unit: '€/t', art: 'ein', v: 450, dec: 2, note: 'Kommt in der Kalkulation vom Nutzer. Hier nur zum Ausprobieren.' },
+      { id: 'menge', label: 'Menge', unit: 't', art: 'ein', v: 25, dec: 2, note: 'Kommt in der Kalkulation vom Nutzer. Hier nur zum Ausprobieren.' },
+      kopf('k_fix', 'Fixwerte je Strecke'),
+      { id: 'transport', label: 'Transport', unit: '€/t', art: 'fix', v: [65, 75, 85, 90, 95, 98, 110], dec: 2, note: 'Vorgabe im Feld Transport. Der Nutzer kann sie in der Kalkulation überschreiben.' },
+      { id: 'marge', label: 'Marge', unit: '€/t', art: 'fix', v: '={$p_marge.$alma_villach}', dec: 2, note: 'Vorgabe im Feld Marge. Der Nutzer kann sie in der Kalkulation überschreiben.' },
+      kopf('k_preis', 'Angebotspreis'),
+      { id: 'einstand', label: 'Einstandspreis', unit: '€/t', art: 'calc', v: '={spot.@}+{transport.@}', dec: 2, note: 'Einkaufspreis und Transport' },
+      zusatz(1, '€/t'), zusatz(2, '€/t'), zusatz(3, '€/t'),
+      { id: 'preis', label: 'Angebotspreis', unit: '€/t', art: 'calc', v: '={einstand.@}+{marge.@}+{z1.@}+{z2.@}+{z3.@}', dec: 2, note: 'Das große Ergebnis in der Bitumen Kalkulation' },
+      { id: 'gesamt', label: 'Gesamtpreis', unit: '€', art: 'calc', v: '={preis.@}*{menge.@}', dec: 2 },
+      { id: 'gewinn', label: 'Gewinn', unit: '€', art: 'calc', v: '={marge.@}*{menge.@}', dec: 2 },
+      kopf('k_allg', 'Allgemeine Fixwerte', ['für alle Strecken']),
+      { id: 'p_marge', label: 'Marge', unit: '€/t', art: 'fix', one: 1, v: 0, dec: 2, note: 'Noch keine Standard-Marge festgelegt' },
     ],
   });
 

@@ -1,6 +1,6 @@
 # TransOil für Windows
 
-Die TransOil-Webseite (Startseite, Diesel- und Heizöl-Kalkulation, Heizöl-Lager, THG-Portal, Ablage)
+Die TransOil-Webseite (Startseite, Diesel-, Heizöl- und Bitumen-Kalkulation, Heizöl-Lager, THG-Portal, Ablage)
 als eigenständiges Windows-Programm mit Installer (`TransOil-Setup-x.y.z.exe`).
 
 ## Herunterladen
@@ -35,7 +35,7 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
 
 - **Eigenes Programmfenster ohne Windows-Titelleiste**: Die Seite geht bis ganz nach oben, die
   Fensterknöpfe liegen durchsichtig darüber. Oben rechts sitzen kleine Symbole für Startseite, Ablage,
-  Konto, Sicherheit und Sperren. Fenster verschieben: oben am Rand greifen. Tastenkürzel: Strg+1 … Strg+4
+  Konto, Sicherheit und Sperren. Fenster verschieben: oben am Rand greifen. Tastenkürzel: Strg+1 … Strg+5
   für die Bereiche, Strg+Umschalt+H Startseite, Strg+Umschalt+A Ablage, Strg+L Sperren, Strg+P Drucken,
   F11 Vollbild, Strg+Plus/Minus/0 Zoom.
 - **Ablage als zweites Fenster**: öffnet sich beim ersten Mal auf dem zweiten Bildschirm, wenn einer angeschlossen ist.
@@ -119,7 +119,7 @@ Kundennamen) an die Kartendienste.
   `TransoilKalk.calc(…)` rechnen.
 - Pausiert: Die Benzin Kalkulation ist fertig, aber vorerst ausgeblendet. Die Seite liegt in `desktop/_pausiert/benzin.html`
   (kommt weder auf die Webseite noch ins Programm), die Tabelle in `kalk.js` hat `pause: true`.
-  Wieder einschalten: Seite zurück in den Hauptordner, `pause` entfernen, Kachel in `index.html` und Strg+5 in `main.js`
+  Wieder einschalten: Seite zurück in den Hauptordner, `pause` entfernen, Kachel in `index.html` und eine freie Taste (Strg+5 ist Bitumen) in `main.js`
   wieder eintragen (steht alles im Commit „Benzin Kalkulation vorerst ausblenden“).
 
 ## Entwickeln

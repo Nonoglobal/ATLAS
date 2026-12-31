@@ -343,5 +343,16 @@
       "Die Angabe steht in der Liste, auf der Karte beim Antippen und im Backup von gustl. Die Suche findet sie auch.",
       "Bisherige Einträge bleiben unverändert. Zum Ergänzen auf „Bearbeiten“ klicken und auswählen."
     ]
+  },
+  {
+    "nr": 36,
+    "datum": "2026-12-31",
+    "titel": "Neuer Rechner: Bitumen Kalkulation",
+    "punkte": [
+      "Auf der Startseite gibt es jetzt die Bitumen Kalkulation. Sie rechnet den Angebotspreis je Tonne für ALMA Ravenna und IP Falconara.",
+      "Du wählst Kärnten oder Zagreb und dann den Lieferort. Der Transport je Tonne ist für jede Strecke schon eingetragen und lässt sich ändern.",
+      "Bei „Extras“ vergleichst du beide Lieferanten über alle Lieferorte der Region.",
+      "In der App öffnest du sie auch mit Strg+5."
+    ]
   }
 ]
