@@ -73,6 +73,10 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   Ländergrenzen liegen in `vendor/orte.js` (erzeugt mit `scripts/orte-daten.js`), Kundenorte gehen an keinen Kartendienst.
   Bei einer **Schätzung (geeichter Zähler)** ist `kwh` die Menge bis zum 31.12. Gezählt wird jeden Tag der Anteil seit `ab`, gerechnet in
   `thg.html` (`wachsen`). Der tatsächliche Wert ersetzt die Schätzung und bleibt fest. Im Backup steht immer die ganze Jahresmenge.
+- **THG-Ziel**: ein gemeinsames kWh-Ziel für alle PCs, ändern kann es jeder Angemeldete („Ändern“ unter dem Ring). Gespeichert in
+  `logins/thg-ziel.enc`, getrennt von den Einträgen, damit ältere Versionen es nicht löschen. Dort stehen auch die Annahmen je
+  Ladestelle für „Es fehlen noch“, eine Privatperson zählt mit der Pauschale. Ohne gespeichertes Ziel gelten `ziel`, `jehalb` und
+  `jeoeff` aus `kalk.js`. Schätzungen zählen für das, was fehlt, mit der ganzen Jahresmenge.
 - **Medienplan** (`medienplan.html`, `medienplan.js`, `medienplan-excel.js` im Hauptordner): Anzeigen auf Kalenderwochen verteilen.
   „Excel laden“ liest eine vorhandene Medienplan-Excel ein, „Export“ baut die Excel im Browser (Blätter „Medienplan“ und „Kalender“, mit
   Formeln und Diagrammen). Der Plan liegt nur auf dem jeweiligen PC. Preise und Anbieter gehören nicht in den Code, das Repo ist öffentlich.
