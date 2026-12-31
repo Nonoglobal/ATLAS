@@ -8,7 +8,8 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="zu">
-<canvas id="karte" aria-label="Mindmap von TransOil"></canvas>
+<canvas id="szene" aria-hidden="true"></canvas>
+<canvas id="karte" aria-label="Mindmap von TransOil in 3D"></canvas>
 
 <header id="kopf">
   <div class="marke"><b>TransOil</b><span>Terminal Dev</span></div>
@@ -36,7 +37,9 @@
   <button type="button" data-f="arbeit">In Arbeit</button>
   <button type="button" data-f="ideen">Ideen</button>
 </div>
-<div id="lupe"><button type="button" data-z="1.4" aria-label="Größer">+</button><button type="button" data-z="0.7" aria-label="Kleiner">−</button><button type="button" data-z="0" aria-label="Ganze Mindmap zeigen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button></div>
+<section id="erfasst" aria-hidden="true"></section>
+<div id="lupe"><canvas id="radar" title="Klicken, um dorthin zu schauen"></canvas><div class="tasten"><button type="button" data-z="1.4" title="Näher" aria-label="Näher">+</button><button type="button" data-z="0.7" title="Weiter weg" aria-label="Weiter weg">−</button><button type="button" data-z="oben" title="Von oben oder schräg" aria-label="Von oben oder schräg ansehen"><svg viewBox="0 0 16 16"><path d="m8 2 6 3.4L8 8.8 2 5.4zM2 5.4v5.2L8 14l6-3.4V5.4M8 8.8V14"/></svg></button><button type="button" data-z="0" title="Alles zeigen" aria-label="Alles zeigen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button></div></div>
+<footer id="leiste"></footer>
 
 <aside id="tafel" aria-hidden="true"><div class="zieher"></div><button class="zu-knopf" type="button" aria-label="Schließen"><svg viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13"/></svg></button><div class="inhalt"></div></aside>
 

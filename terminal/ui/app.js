@@ -26,7 +26,7 @@ async function ruf(fn, knopf) {
 }
 
 let S = null, blasen = new Map(), notizen = {}, entwuerfe = {}, filter = 'alles', ereignis = null, offen = null, vorgaenge = [], befehle = null, updatesKenn = '', frage = { was: '', bis: 0 };
-const mm = new Mindmap($('#karte'), { klick: (id) => oeffnen(id), leer: () => { if (ereignis) ereignisWaehlen(null); else zu(); }, hover: () => {} });
+const mm = new Mindmap($('#karte'), { klick: (id) => oeffnen(id), leer: () => { if (ereignis) ereignisWaehlen(null); else if (offen || auf) zu(); }, hover: (id) => erfassen(id), kamera: (k) => leiste(k) }, { szene: $('#szene'), radar: $('#radar') });
 
 // ---------- Schloss ----------
 const pw = $('#pw'), schloss = $('#schloss'), kugeln = [...document.querySelectorAll('.kugeln b')];
@@ -51,7 +51,7 @@ async function versuchen() {
 pw.addEventListener('input', () => { schloss.classList.remove('falsch'); schloss.querySelector('p').textContent = 'Passwort eingeben'; kugelnZeigen(); if (pw.value.length === 3) setTimeout(versuchen, 230); });
 schloss.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); versuchen(); });
 schloss.addEventListener('pointerdown', (e) => { e.preventDefault(); pw.focus(); });
-function sperren() { zu(true); mm.an = false; document.body.classList.add('zu'); schloss.className = ''; schloss.querySelector('p').textContent = 'Passwort eingeben'; pw.value = ''; kugelnZeigen(); setTimeout(() => pw.focus(), 50); }
+function sperren() { mm.maus = null; zu(true); mm.an = false; document.body.classList.add('zu'); schloss.className = ''; schloss.querySelector('p').textContent = 'Passwort eingeben'; pw.value = ''; kugelnZeigen(); setTimeout(() => pw.focus(), 50); }
 dev.beiGesperrt(sperren);
 kugelnZeigen(); setTimeout(() => pw.focus(), 60);
 
@@ -98,6 +98,26 @@ function karteSetzen(feiern) {
   mm.setzen(l, { feiern });
 }
 
+// ---------- Messwerte: erfasste Funktion oben rechts, Leiste unten. Alles echte Werte, nichts Ausgedachtes. ----------
+const zahlen = (n) => n.toLocaleString('de-AT');
+function erfassen(id) {
+  if (!S || S.leer || !blasen.size) return;
+  const k = id && mm.knoten.get(id), b = blasen.get(k && k.idee ? k.in : id), ziel = $('#erfasst'), l = [...blasen.values()], zeile = (n, w, art) => w ? h('div', { class: art || '' }, h('dt', {}, n), h('dd', {}, w)) : null;
+  const v = b && S.verlauf[b.index], jung = S.verlauf[0];
+  ziel.classList.toggle('ziel', !!b);
+  fuellen(ziel, h('small', {}, b ? weg(b.id).slice(0, -1).map((x) => x.name).join(' / ') || 'Alles zusammen' : 'Überblick'), h('h2', {}, k && k.idee ? k.name : b ? b.name : 'TransOil'), k && k.idee && h('p', {}, k.eigen ? 'Deine Notiz' : 'Idee für später'),
+    h('dl', {}, b ? [zeile('Code', b.zeilen ? zahlen(b.zeilen) + ' Zeilen' : ''), zeile('Dateien', b.dateien.length ? b.dateien.slice(0, 3).map((x) => x.split('/').pop()).join(', ') + (b.dateien.length > 3 ? ' +' + (b.dateien.length - 3) : '') : ''), zeile('Geändert', v ? wann(v.datum) : 'länger her'), zeile('Stand', b.arbeiten.length ? 'in Arbeit' : { pausiert: 'nicht im Programm', geplant: 'geplant' }[b.stand] || 'im Programm', b.arbeiten.length ? 'signal' : '')]
+      : [zeile('Funktionen', zahlen(l.length)), zeile('In Arbeit', String(l.filter((x) => x.arbeiten.length).length), l.some((x) => x.arbeiten.length) ? 'signal' : ''), zeile('Version', S.version || ''), zeile('Zuletzt', jung ? wann(jung.datum) : '')]));
+}
+const LEISTE = {}; let kameraJetzt = null;
+function leiste(k) {
+  const e = $('#leiste'); if (k) kameraJetzt = k;
+  if (!e.firstChild) for (const [w, n] of [['zeit', 'Zeit'], ['kurs', 'Kurs'], ['neigung', 'Neigung'], ['abstand', 'Zoom'], ['stand', 'Codestand'], ['geladen', 'Geladen'], ['rechner', 'PC'], ['hilfe', '']]) e.append(h('span', { class: w }, n && h('small', {}, n), LEISTE[w] = h('b')));
+  const c = kameraJetzt || { az: 0, ne: 0, ab: 0 }, da = S && !S.leer, w = { zeit: new Date().toLocaleTimeString('de-AT'), kurs: String(Math.round(c.az) % 360).padStart(3, '0') + '°', neigung: Math.round(c.ne) + '°', abstand: c.ab ? Math.round(180000 / c.ab) + ' %' : '…', stand: da ? S.commit.slice(0, 7) : '…', geladen: da ? uhr(S.geladen || Date.now()) : '…', rechner: (S && S.pc) || '…', hilfe: 'Ziehen dreht, rechte Maustaste schiebt, Mausrad zoomt' };
+  for (const n in w) if (LEISTE[n].textContent !== w[n]) LEISTE[n].textContent = w[n];
+}
+leiste(); setInterval(() => leiste(), 1000);
+
 // ---------- Filter, Verlauf, Suche ----------
 const mitEltern = (ids) => new Set(ids.flatMap((id) => weg(id).map((b) => b.id)));
 function filterSatz() {
@@ -111,12 +131,12 @@ function filterSatz() {
 function filterZeigen() {
   const l = [...blasen.values()], zahl = { geaendert: l.filter((b) => b.index >= 0).length, arbeit: l.filter((b) => b.arbeiten.length).length, ideen: l.reduce((s, b) => s + b.offen.length + (notizen[b.id] || []).length, 0) };
   for (const b of document.querySelectorAll('#filter button')) { b.classList.toggle('an', b.dataset.f === filter); b.querySelector('em')?.remove(); if (zahl[b.dataset.f]) b.append(h('em', {}, zahl[b.dataset.f])); }
-  mm.nur = filterSatz(); gleiten();
+  mm.nur = filterSatz(); gleiten(); erfassen(mm.maus);
 }
 function gleiten() { const b = $('#filter .an'), g = $('#filter .gleiter'); if (b) { g.style.width = b.offsetWidth + 'px'; g.style.transform = `translateX(${b.offsetLeft}px)`; } }
 document.fonts.ready.then(gleiten);
 $('#filter').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; ereignis = null; verlaufMarkieren(); filterZeigen(); if (filter === 'arbeit' && !S.arbeiten.length) melden('Gerade wird an nichts gearbeitet.'); if (!offen) mm.alles(); });
-$('#lupe').addEventListener('click', (e) => { const z = Number((e.target.closest('button') || { dataset: { z: 1 } }).dataset.z); if (z) mm.zoom(z); else mm.alles(); });
+$('#lupe').addEventListener('click', (e) => { const z = Number((e.target.closest('button') || { dataset: { z: 1 } }).dataset.z); if (isNaN(z)) mm.kippen(); else if (z) mm.zoom(z); else mm.alles(); });
 
 function verlaufZeigen() {
   const ol = $('#zeit ol'), erst = !ol.children.length;
@@ -161,15 +181,19 @@ const T = $('#tafel'), I = T.querySelector('.inhalt'); let auf = null, ansichten
 function raeumen() { ansichten.forEach((a) => a.weg()); ansichten = []; clearInterval(takt); }
 function platzMachen() {
   const an = T.classList.contains('an'), b = an ? T.offsetWidth : 0, eng = innerWidth - b < 760;
-  mm.rand = { l: !eng ? 318 : 0, r: b, t: 44, b: 60 };
+  mm.rand = { l: !eng ? 312 : 0, r: b || (innerWidth > 1100 ? 190 : 0), t: 84, b: 84 };
+  const frei = innerWidth - b - (eng ? 0 : 304), radar = frei > 620; document.body.classList.toggle('knapp', !radar);
+  document.documentElement.style.setProperty('--mitte', (eng ? 0 : 304) + (frei - (radar && innerWidth > 900 ? 190 : 0)) / 2 + 'px');
+  // Dort liegen Tafeln, da soll kein Name darunter verschwinden
+  mm.sperren = [[-999, 0, eng ? 4 : 304, 9999], [innerWidth - 4, 0, 99999, 9999], ...(an ? [[innerWidth - b, 0, 9999, 9999]] : innerWidth > 1100 ? [[innerWidth - 262, 0, 9999, 262], [innerWidth - 194, innerHeight - 262, 9999, 9999]] : []), [0, innerHeight - 80, 9999, 9999]];
   $('#links').style.cssText = eng ? 'transform:translateX(-110%);opacity:0' : '';
-  document.documentElement.style.setProperty('--rechts', b + 'px'); document.documentElement.style.setProperty('--schub', (-b / 2 + (eng ? 0 : 0)) + 'px');
+  document.documentElement.style.setProperty('--rechts', b + 'px');
   $('#filter').style.opacity = innerWidth - b < 480 ? 0 : '';
   if (mm.uebersicht && mm.knoten.size) mm.alles();
 }
 addEventListener('resize', platzMachen); platzMachen();
-function tafelAuf(schmal) { T.classList.toggle('schmal', schmal); T.classList.add('an'); T.setAttribute('aria-hidden', 'false'); platzMachen(); }
-function zu(sofort) { T.classList.remove('an'); T.setAttribute('aria-hidden', 'true'); const war = offen; offen = null; auf = null; mm.wahl = null; navZeigen(); platzMachen(); if (war || !sofort) mm.alles(); setTimeout(() => { if (!T.classList.contains('an')) { raeumen(); I.replaceChildren(); } }, sofort === true ? 0 : 650); }
+function tafelAuf(schmal) { document.body.classList.add('offen'); T.classList.toggle('schmal', schmal); T.classList.add('an'); T.setAttribute('aria-hidden', 'false'); platzMachen(); }
+function zu(sofort) { document.body.classList.remove('offen'); T.classList.remove('an'); T.setAttribute('aria-hidden', 'true'); const war = offen; offen = null; auf = null; mm.wahl = null; navZeigen(); platzMachen(); if (war || !sofort) mm.alles(); setTimeout(() => { if (!T.classList.contains('an')) { raeumen(); I.replaceChildren(); } }, sofort === true ? 0 : 650); }
 T.querySelector('.zu-knopf').addEventListener('click', () => zu());
 const navZeigen = () => document.querySelectorAll('#kopf nav button').forEach((b) => b.classList.toggle('an', b.dataset.tafel === (auf === 'hochladen' ? 'updates' : auf)));
 document.querySelectorAll('#kopf nav button').forEach((b) => b.addEventListener('click', () => auf === b.dataset.tafel ? zu() : tafel(b.dataset.tafel)));
@@ -282,29 +306,31 @@ function notizBlatt(b, blatt) {
 }
 
 // ---------- Eigene Änderungen auf dem Weg ins Programm ----------
-let vorTimer = null;
+let vorTimer = null, vorBild = ''; const scharf = new Map(); // scharf: einmal gedrückt, gilt 4 Sekunden, auch wenn die Liste neu geladen wird
 async function vorgaengeLaden() {
   clearTimeout(vorTimer);
   const r = await dev.vorgaenge(); if (!r.ok) return;
   const alt = vorgaenge; vorgaenge = r.liste;
   for (const v of vorgaenge) { const a = alt.find((x) => x.pr === v.pr); if (a && a.pruefung !== v.pruefung && v.pruefung === 'gut') melden('Geprüft und bereit: ' + v.titel); }
+  clearTimeout(vorTimer); if (vorgaenge.some((v) => v.pruefung !== 'gut' && v.pruefung !== 'fehler')) vorTimer = setTimeout(vorgaengeLaden, 30e3);
+  const neu = JSON.stringify(vorgaenge); if (neu === vorBild) { vorgaenge = alt; return; } vorBild = neu;
   const s = $('#vorgaenge'); s.hidden = !vorgaenge.length;
   s.replaceChildren(h('h2', {}, 'Deine Änderungen'), ...vorgaenge.map((v) => {
-    const gut = v.pruefung === 'gut', schlecht = v.pruefung === 'fehler'; let sicher = false;
+    const gut = v.pruefung === 'gut', schlecht = v.pruefung === 'fehler', sicher = () => scharf.get(v.pr) > Date.now(), text = () => { frei.textContent = sicher() ? 'Wirklich übernehmen?' : 'Übernehmen'; };
     const frei = h('button', { class: 'knopf klein', type: 'button', onclick: async (e) => {
-      if (!sicher) { sicher = true; frei.textContent = 'Wirklich übernehmen?'; setTimeout(() => { sicher = false; frei.textContent = 'Übernehmen'; }, 4000); return; }
-      if (await ruf(() => dev.freigeben(v.pr), e.currentTarget)) { melden('Übernommen. In etwa 10 Minuten steht es unter „Updates“ bereit.'); vorgaenge = vorgaenge.filter((x) => x !== v); e.target.closest('.vor').remove(); }
-    } }, 'Übernehmen');
+      if (!sicher()) { scharf.set(v.pr, Date.now() + 4000); text(); setTimeout(text, 4020); return; }
+      if (await ruf(() => dev.freigeben(v.pr), e.currentTarget)) { melden('Übernommen. In etwa 10 Minuten steht es unter „Updates“ bereit.'); vorgaenge = vorgaenge.filter((x) => x !== v); e.target.closest('.vor').remove(); $('#vorgaenge').hidden = !vorgaenge.length; }
+    } }); text(); if (sicher()) setTimeout(text, scharf.get(v.pr) - Date.now() + 20);
     return h('div', { class: 'vor' }, v.titel, h('p', {}, !gut && !schlecht && h('i', { class: 'dreh' }), gut ? 'Geprüft und bereit.' : schlecht ? 'Die Prüfung hat einen Fehler gefunden.' : 'Wird unter Windows geprüft …'),
       h('div', { class: 'knoepfe' }, gut && frei, schlecht && h('button', { class: 'knopf klein leise', type: 'button', onclick: () => ruf(() => dev.link(v.pruefLink || v.link)) }, 'Fehler ansehen'),
         h('button', { class: 'knopf klein leise', type: 'button', onclick: async (e) => { if (await ruf(() => dev.verwerfen(v.pr), e.currentTarget)) { melden('Verworfen.'); vorgaengeLaden(); } } }, 'Verwerfen')));
   }));
-  if (vorgaenge.some((v) => v.pruefung !== 'gut' && v.pruefung !== 'fehler')) vorTimer = setTimeout(vorgaengeLaden, 30e3);
 }
 
 // ---------- PCs, Pause, Verbindung ----------
-const pcBild = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', 'M2 3h12v8H2zM5.5 14h5M8 11v3'); s.append(p); return s; };
-function befehleSetzen(b) { befehle = b; document.body.classList.toggle('pausiert', !!(b && b.pause && b.pause.bis > Date.now())); }
+/** Kleiner Bildschirm aus echten Flächen im Raum */
+const pcBild = () => h('div', { class: 'geraet' }, ['vorn', 'hinten', 'links', 'rechts', 'oben', 'fuss', 'platte'].map((f) => h('i', { class: f })));
+function befehleSetzen(b) { befehle = b; mm.haelt = !!(b && b.pause && b.pause.bis > Date.now()); document.body.classList.toggle('pausiert', mm.haelt); }
 async function tafel(name) {
   raeumen(); ++lauf; offen = null; mm.wahl = null; auf = name; navZeigen(); T.classList.toggle('breit', name === 'updates'); tafelAuf(true); mm.alles();
   const blatt = h('div', { class: 'blatt' }), kopf = (t, u) => h('div', { class: 'kopf', style: 'padding-bottom:8px' }, h('h1', {}, t), h('p', {}, u));
@@ -397,6 +423,7 @@ function updatesBlatt() {
     S.baut && h('p', { class: 'hinweis bau' }, h('i', { class: 'dreh' }), 'Version ' + S.baut + ' wird gerade gebaut und geprüft.'),
     S.wartenFehler && h('p', { class: 'fehler-text' }, S.wartenFehler),
     spitze ? h('div', { class: 'block frei' },
+      h('div', { class: 'stapel', 'aria-hidden': 'true' }, [...neu.slice(0, 5), ...raus.slice(0, 2).map(() => null)].map((v, i, l) => { const e = h('i', { class: !v ? 'raus' : v.klein ? 'klein' : '' }); e.style.setProperty('--n', l.length - 1 - i); return e; })),
       h('div', { class: 'gross' }, spitze.version), h('p', { class: 'hinweis' }, neu.length > 1 ? 'Bringt alle ' + neu.length + ' wartenden Updates auf einmal.' : 'Bereit zum Veröffentlichen.'),
       h('div', { class: 'wege' },
         h('div', { class: spitze.klein ? '' : 'aus' }, h('b', {}, 'Kleines Update'), h('p', { class: 'hinweis' }, spitze.klein ? 'Ohne Neustart. Erscheint unten beim Start und während der Arbeit, ' + mb(spitze.paket) + '.' : 'Geht hier nicht, weil sich auch das Windows-Programm selbst geändert hat.'), h('button', { class: 'knopf', type: 'button', disabled: !spitze.klein, onclick: (e) => senden(spitze, 'klein', e.currentTarget, 'Veröffentlicht. Die PCs holen es sich in etwa einer Minute.') }, wort(spitze, 'klein', 'Klein veröffentlichen'))),

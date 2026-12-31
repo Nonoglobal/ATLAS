@@ -46,6 +46,12 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   }));
   pruefe('Die Namen hängen als Bild fest an den Blasen', schrift.direkt === 0 && schrift.bilder > 50);
 
+  // Mindmap im Raum: Ziehen dreht die Ansicht, ohne Grafikkarte bleibt sie flach gezeichnet, aber genauso bedienbar
+  const blick = () => w.evaluate(() => { const k = window.__karte; return { az: k.ziel.az, ne: k.ziel.ne, raum: !!k.gl }; }), vorher = await blick();
+  await w.mouse.move(760, 640); await w.mouse.down(); await w.mouse.move(860, 610, { steps: 6 }); await w.mouse.up(); const nachher = await blick();
+  pruefe('Ziehen dreht die Mindmap im Raum', Math.abs(nachher.az - vorher.az) > .05 && nachher.ne !== vorher.ne, JSON.stringify([vorher, nachher])); console.log('        Zeichnung: ' + (nachher.raum ? '3D-Szene' : 'ohne Grafikkarte'));
+  await w.click('[data-z="0"]'); await w.waitForTimeout(500);
+
   // Zwei veröffentlichte Versionen, eine kleine und eine große warten
   const neuste = g.laeufe.filter((l) => l.conclusion === 'success').map((l) => '2.2.' + l.run_number), [v0, v1, v2] = [neuste[2], neuste[1], neuste[0]];
   g.version(v0, 'aaaaaaaaaaaa', 'sig'); g.version(v1, 'aaaaaaaaaaaa', 'wartet');

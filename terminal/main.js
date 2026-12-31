@@ -259,7 +259,7 @@ function start() {
   function fenster() {
     const alt = lesen('fenster.json', null), flaeche = alt && screen.getDisplayMatching(alt).workArea;
     const passt = flaeche && alt.x < flaeche.x + flaeche.width - 100 && alt.y >= flaeche.y - 10 && alt.y < flaeche.y + flaeche.height - 60 && alt.x + alt.width > flaeche.x + 100;
-    win = new BrowserWindow({ width: 1440, height: 900, ...(passt ? { x: alt.x, y: alt.y, width: alt.width, height: alt.height } : {}), minWidth: 980, minHeight: 620, show: false, title: 'TransOil Terminal Dev', backgroundColor: '#26272b',
+    win = new BrowserWindow({ width: 1440, height: 900, ...(passt ? { x: alt.x, y: alt.y, width: alt.width, height: alt.height } : {}), minWidth: 980, minHeight: 620, show: false, title: 'TransOil Terminal Dev', backgroundColor: '#2b2d32',
       icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#e6e8ee', height: 44 },
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: DEV } });
     win.on('session-end', () => { abmelden = true; }); win.on('query-session-end', () => { abmelden = true; setTimeout(() => { abmelden = false; }, 60e3); });
