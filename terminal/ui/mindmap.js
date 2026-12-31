@@ -47,6 +47,7 @@ export class Mindmap {
       .force('schrift', schriftPlatz())
       .force('x', forceX((d) => d.hx).strength((d) => d.tiefe === 0 ? .5 : d.idee ? 0 : .085))
       .force('y', forceY((d) => d.hy).strength((d) => d.tiefe === 0 ? .5 : d.idee ? 0 : .085));
+    this.schrift = 0; this.neu = 0; document.fonts.addEventListener('loadingdone', () => { gemerkt.clear(); this.schrift++; });
     new ResizeObserver(() => this.messen()).observe(canvas); this.messen();
     this.bedienen();
     let vor = 0;
@@ -242,6 +243,7 @@ export class Mindmap {
     }
     g.setLineDash([]);
 
+    this.neu = 0; g.imageSmoothingQuality = 'high';
     const oben = [];
     for (const k of this.knoten.values()) { if (k.g <= 0) continue; if (k.h > .3) oben.push(k); else this.blase(g, k, t); }
     for (const k of oben) this.blase(g, k, t);
@@ -304,20 +306,33 @@ export class Mindmap {
     // Beschriftung: große Blasen innen, kleine darunter. Kleine Namen erscheinen erst, wenn sie lesbar sind.
     const innen = k.tiefe <= 1 && !k.idee, px = wurzel ? 30 : innen ? 15.5 : k.idee ? 11 : k.tiefe === 2 ? 15 : 13, da = Math.max(klemm((px * z - (k.idee ? 7.5 : 5.2)) / 2, 0, 1), k.h) * klemm(k.g * 2 - 1, 0, 1);
     if (da <= .02) return;
-    g.globalAlpha = k.a * da; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const gross = !innen && px * z < 11.5 ? 11.5 / z : px, gr = k.h > .2 ? Math.max(gross, 13 / z) : Math.min(gross, px * 1.45);
-    g.font = (wurzel ? 700 : 600) + ' ' + gr + 'px "Inter Tight",sans-serif';
-    if (innen) {
-      g.fillStyle = wurzel ? '#0a0a0a' : '#fff';
-      const z2 = zeilen(g, k.name, r * 1.75); z2.forEach((w, i) => g.fillText(w, x, y + (i - (z2.length - 1) / 2) * gr * 1.12 + 1));
-    } else {
-      const z2 = zeilen(g, k.name, k.idee ? 190 * gr / px : 128 * gr / px); g.lineJoin = 'round'; g.lineWidth = gr * .34; g.strokeStyle = 'rgba(38,39,43,.88)'; g.fillStyle = k.h > .3 || k.glutJ > .5 || k.arbeit ? '#fff' : still || k.idee ? '#bcbfc9' : '#eceef3';
-      // Ideen stehen neben ihrem Punkt, vom Mutterknoten weg
-      const e = k.idee && this.knoten.get(k.in), seite = e ? (k.sx >= e.sx ? 1 : -1) : 0;
-      if (seite) g.textAlign = seite > 0 ? 'left' : 'right';
-      z2.forEach((w, i) => { const xx = x + seite * (r + 6), yy = seite ? y + (i - (z2.length - 1) / 2) * gr * 1.2 : y + r + gr * .95 + i * gr * 1.14; g.strokeText(w, xx, yy); g.fillText(w, xx, yy); });
-    }
+    // m: Vergrößerung der Schrift. Weit weg bleibt sie lesbar, unter der Maus wächst sie weich mit.
+    const ruhe = Math.min(px * z < 11.5 ? 11.5 / z : px, px * 1.45), m = innen ? r / k.r : (ruhe + (Math.max(ruhe, 13 / z) - ruhe) * k.h) / px;
+    const farbe = wurzel ? '#0a0a0a' : innen ? '#fff' : k.h > .3 || k.glutJ > .5 || k.arbeit ? '#fff' : still || k.idee ? '#bcbfc9' : '#eceef3';
+    // Ideen stehen neben ihrem Punkt, vom Mutterknoten weg
+    const e = k.idee && this.knoten.get(k.in), seite = e ? (k.sx >= e.sx ? 1 : -1) : 0;
+    const b = this.schild(k, px, wurzel ? 700 : 600, innen ? k.r * 1.75 : k.idee ? 190 : 128, innen, farbe, seite, m * z * this.d);
+    g.globalAlpha = k.a * da;
+    g.drawImage(b.bild, x + seite * (r + 6 * m) - b.ax * m, (innen || seite ? y : y + r + px * .38 * m) - b.ay * m, b.b * m, b.h * m);
     g.globalAlpha = 1;
+  }
+
+  /**
+   * Der Name als fertiges Bild. Direkt gezeichnete Schrift rastet auf ganzen Bildpunkten ein und ruckelt der schwebenden Blase
+   * hinterher, ein Bild gleitet genauso weich mit wie die Kugel. ax/ay: Punkt im Bild, der an der Blase hängt.
+   */
+  schild(k, px, dicke, breit, innen, farbe, seite, scharf) {
+    // Etwas feiner als nötig und in Stufen, damit beim Zoomen nicht jedes Bild neu geschrieben wird
+    const stufe = klemm(2 ** (Math.ceil(Math.log2(scharf * 1.6) * 2) / 2), .25, 8), art = [k.name, px, breit, farbe, seite].join('|');
+    if (k.schild && k.schild.art === art && k.schild.fassung === this.schrift && (k.schild.stufe === stufe || this.neu >= 12)) return k.schild;
+    this.neu++;
+    const c = document.createElement('canvas'), g = c.getContext('2d'), font = dicke + ' ' + px + 'px "Inter Tight",sans-serif'; g.font = font;
+    const z = zeilen(g, k.name, breit), zh = px * (innen ? 1.12 : seite ? 1.2 : 1.14), rand = px * .4, w = Math.max(...z.map((l) => g.measureText(l).width)) + rand * 2, h = z.length * zh + rand * 2;
+    c.width = Math.ceil(w * stufe); c.height = Math.ceil(h * stufe);
+    g.scale(stufe, stufe); g.font = font; g.textBaseline = 'middle'; g.textAlign = seite > 0 ? 'left' : seite < 0 ? 'right' : 'center'; g.lineJoin = 'round'; g.lineWidth = px * .34; g.strokeStyle = 'rgba(38,39,43,.88)'; g.fillStyle = farbe;
+    const ax = seite > 0 ? rand : seite < 0 ? w - rand : w / 2;
+    z.forEach((l, i) => { const y = rand + (i + .5) * zh; if (!innen) g.strokeText(l, ax, y); g.fillText(l, ax, y); });
+    return (k.schild = { bild: c, art, stufe, fassung: this.schrift, b: c.width / stufe, h: c.height / stufe, ax, ay: innen ? h / 2 - 1 : seite ? h / 2 : rand });
   }
 }
 
