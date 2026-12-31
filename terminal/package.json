@@ -10,7 +10,7 @@
   "scripts": {
     "vorbereiten": "node scripts/vorbereiten.js",
     "start": "npm run vorbereiten && electron .",
-    "test": "npm run vorbereiten && node --test --test-force-exit test/karte.test.js test/github.test.js test/steuerung.test.js",
+    "test": "npm run vorbereiten && node --test --test-force-exit test/karte.test.js test/github.test.js test/steuerung.test.js test/fassung.test.js",
     "e2e": "npm run vorbereiten && node test/e2e.js",
     "dist:win": "npm run vorbereiten && electron-builder --win --x64 --publish never"
   },

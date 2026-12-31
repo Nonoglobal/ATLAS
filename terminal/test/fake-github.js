@@ -13,7 +13,7 @@ const blobSha = (t) => sha1(Buffer.concat([Buffer.from('blob ' + Buffer.byteLeng
 
 /** @param {object} o { token, basis: Commit für main, extra: Dateien, die auf main dazukommen } */
 function fakeGithub({ token = 'test_abcdef', basis = 'HEAD', extra = {}, langsam = 0 } = {}) {
-  const S = { token, commits: new Map(), blobs: new Map(), refs: {}, pulls: [], laeufe: [], speicher: new Map(), assets: [], anfragen: [], baeume: new Map() };
+  const S = { token, commits: new Map(), blobs: new Map(), refs: {}, pulls: [], laeufe: [], speicher: new Map(), assets: [], fassungen: [], anfragen: [], baeume: new Map() };
   const baumVon = (sha) => {
     if (S.commits.has(sha)) return S.commits.get(sha).baum;
     if (!S.baeume.has(sha)) S.baeume.set(sha, Object.fromEntries(git('ls-tree', '-r', '-z', sha).split('\0').filter(Boolean).map((z) => { const [m, p] = z.split('\t'); return [p, m.split(' ')[2]]; })));
@@ -59,6 +59,7 @@ function fakeGithub({ token = 'test_abcdef', basis = 'HEAD', extra = {}, langsam
       const l = [...S.speicher].filter(([k]) => k.startsWith(f + '/')).map(([k, v]) => ({ path: k, name: k.split('/').pop(), sha: v.sha }));
       return l.length ? [200, l] : [404, { message: 'Not Found' }];
     }
+    if (p === '/releases') return [200, [{ tag_name: 'terminal-dev', assets: S.fassungen.map(({ inhalt: _, ...a }) => a) }]];
     if (p === '/commits') return [200, liste()];
     if ((x = /^\/git\/trees\/(\w+)$/.exec(p))) return [200, { tree: Object.entries(baumVon(x[1])).map(([k, v]) => ({ path: k, sha: v, type: 'blob' })) }];
     if (p === '/pulls' && m === 'GET') return [200, S.pulls.filter((y) => y.state === 'open').map(prJson)];
@@ -84,6 +85,8 @@ function fakeGithub({ token = 'test_abcdef', basis = 'HEAD', extra = {}, langsam
     const teile = []; req.on('data', (d) => teile.push(d)); req.on('end', () => setTimeout(() => {
       const u = new URL(req.url, 'http://x'), roh = /^\/raw\/Nonoglobal\/ATLAS\/(\w+)\/(.+)$/.exec(u.pathname);
       if (roh) { const b = baumVon(roh[1])[decodeURIComponent(roh[2])]; if (!b) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); return res.end(inhalt(b)); }
+      const f = /^\/repos\/Nonoglobal\/ATLAS\/releases\/assets\/(\d+)$/.exec(u.pathname), fa = f && S.fassungen.find((a) => a.id === Number(f[1]));
+      if (fa) { res.writeHead(200, { 'content-type': 'application/octet-stream' }); return res.end(fa.inhalt); }
       const auth = req.headers.authorization, body = teile.length ? JSON.parse(Buffer.concat(teile)) : null;
       S.anfragen.push(req.method + ' ' + u.pathname);
       const privat = req.method !== 'GET' || u.pathname.includes('TransOil-Speicher');

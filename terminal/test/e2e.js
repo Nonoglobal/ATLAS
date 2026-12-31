@@ -6,6 +6,8 @@ const path = require('path');
 const { _electron } = require('playwright-core');
 const { fakeGithub, git, HAUPT } = require('./fake-github');
 const S = require('../gemeinsam/steuerung');
+const signing = require('../gemeinsam/signing');
+const fassungKey = require('crypto').generateKeyPairSync('ed25519').privateKey;
 
 // Eigenes Passwort nur für diesen Test
 const HASH = require('crypto').scryptSync('XYZ', 'transoil-terminal-dev', 32, { N: 1 << 15, r: 8, p: 1, maxmem: 1 << 27 }).toString('base64');
@@ -20,7 +22,7 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
   const extra = Object.fromEntries(git('ls-files', '-mo', '--exclude-standard').trim().split('\n').filter((p) => /\.(js|json|html|css)$/.test(p) && fs.existsSync(path.join(HAUPT, p))).map((p) => [p, lies(p)]));
   const g = await fakeGithub({ extra: { ...extra, 'terminal/karte.json': lies('terminal/karte.json') } }), ud = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-e2e-'));
   const starten = async () => {
-    const app = await _electron.launch({ executablePath: require('electron'), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), path.join(__dirname, '..')], env: { ...process.env, TERMINAL_API: g.url, TERMINAL_USER_DATA: ud, TERMINAL_TAKT: '1500', TERMINAL_HASH: HASH } });
+    const app = await _electron.launch({ executablePath: require('electron'), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), path.join(__dirname, '..')], env: { ...process.env, TERMINAL_API: g.url, TERMINAL_USER_DATA: ud, TERMINAL_TAKT: '1500', TERMINAL_HASH: HASH, TERMINAL_UPDATE_KEY: signing.publicKeyOf(fassungKey) } });
     const w = await app.firstWindow(), fehler = [];
     w.on('pageerror', (e) => fehler.push(e.message)); w.on('console', (m) => { if (m.type() === 'error') fehler.push(m.text()); });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 860));
@@ -117,6 +119,23 @@ async function bis(fn, ms = 20000) { const t = Date.now(); for (;;) { const r = 
 
   ({ app, w, fehler, bild } = await starten());
   await w.keyboard.type('XYZ'); pruefe('Nach dem Neustart ist alles noch eingerichtet', await karteDa(w) && await w.evaluate(async () => (await window.dev.stand()).stand.verbunden.aktiv));
-  await app.close(); g.zu(); fs.rmSync(ud, { recursive: true, force: true });
+  // Neue Fassung: Laden lässt das Fenster offen, eingespielt wird erst beim Schließen
+  const setup = Buffer.alloc(200000, 7), info = { version: '99.0.1', size: setup.length, sha256: require('crypto').createHash('sha256').update(setup).digest('hex') }, sig = Buffer.from(JSON.stringify(signing.sign(fassungKey, info)));
+  g.fassungen.push({ id: 901, name: 'TransOil-Terminal-Dev-Setup-99.0.1.exe', size: setup.length, inhalt: setup }, { id: 902, name: 'TransOil-Terminal-Dev-Setup-99.0.1.exe.sig', size: sig.length, inhalt: sig });
+  const probe = path.join(ud, 'terminal', 'probe.json'), knopf = w.locator('#fassung');
+  await w.evaluate(() => window.dev.sperren()); await w.evaluate(() => window.dev.oeffnen('XYZ'));
+  pruefe('Neue Fassung wird angeboten', await bis(() => knopf.isVisible())); await knopf.click();
+  pruefe('Neue Fassung ist geladen', await bis(async () => (await knopf.textContent()) === 'Jetzt neu starten')); await w.waitForTimeout(1500); await bild('6-fassung');
+  pruefe('Das Fenster bleibt beim Laden offen, nichts wird eingespielt', !w.isClosed() && await knopf.isVisible() && !fs.existsSync(probe));
+  const proz = app.process();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()).catch(() => {});
+  const p1 = await bis(() => fs.existsSync(probe) && JSON.parse(fs.readFileSync(probe, 'utf8')));
+  pruefe('Eingespielt wird beim Schließen, ohne das Programm wieder zu öffnen', p1 && p1.version === '99.0.1' && !p1.neu, JSON.stringify(p1));
+  await bis(() => proz.exitCode !== null || proz.signalCode); fs.rmSync(probe, { force: true });
+  ({ app, w, fehler, bild } = await starten()); await w.keyboard.type('XYZ'); await karteDa(w);
+  const knopf2 = w.locator('#fassung'); await bis(() => knopf2.isVisible()); await knopf2.click(); await bis(async () => (await knopf2.textContent()) === 'Jetzt neu starten'); await knopf2.click().catch(() => {});
+  const p2 = await bis(() => fs.existsSync(probe) && JSON.parse(fs.readFileSync(probe, 'utf8')));
+  pruefe('„Jetzt neu starten“ öffnet danach wieder', p2 && p2.neu === true, JSON.stringify(p2));
+  await app.close().catch(() => {}); g.zu(); fs.rmSync(ud, { recursive: true, force: true });
   console.log(schlecht ? schlecht + ' Fehler' : 'Alles OK'); process.exit(schlecht ? 1 : 0);
 })().catch((e) => { console.error('FEHLER', e); process.exit(1); });

@@ -13,7 +13,7 @@ const S = require('./gemeinsam/steuerung');
 const F = require('./gemeinsam/freigabe');
 const { scrypt } = require('./gemeinsam/vault');
 const { Updater, compareVersions } = require('./gemeinsam/updater');
-const { startUpdateRestart, waitForFile, giveUp } = require('./gemeinsam/restart');
+const Fassung = require('./lib/fassung');
 
 const DEV = !app.isPackaged;
 const HAUPT = { owner: 'Nonoglobal', repo: 'ATLAS', branch: 'main', speicher: 'TransOil-Speicher', kanal: 'desktop-update' };
@@ -27,10 +27,10 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 app.setAppUserModelId('at.transoil.terminaldev');
 app.commandLine.appendSwitch('lang', 'de-AT');
 if (DEV && process.env.TERMINAL_USER_DATA) app.setPath('userData', process.env.TERMINAL_USER_DATA);
-if (!app.requestSingleInstanceLock()) app.quit(); else start();
+const DIR = path.join(app.getPath('userData'), 'terminal');
+if (!app.requestSingleInstanceLock() || Fassung.geradeDran(DIR, app.getVersion())) app.quit(); else start();
 
 function start() {
-  const DIR = path.join(app.getPath('userData'), 'terminal');
   fs.mkdirSync(DIR, { recursive: true });
   const datei = (n) => path.join(DIR, n);
   const lesen = (n, ersatz) => { try { return JSON.parse(fs.readFileSync(datei(n), 'utf8')); } catch (e) { return ersatz; } };
@@ -203,10 +203,11 @@ function start() {
   });
 
   // ---------- Neue Fassung vom Terminal Dev selbst (nur mit gültiger Unterschrift) ----------
-  let updater = null, neueFassung = null, installiert = false;
+  let updater = null, neueFassung = null, geladen = null, laedt = false, spielt = false, wiederAuf = false, abmelden = false;
   function updaterStarten() {
     let pub = '';
-    try { pub = JSON.parse(fs.readFileSync(path.join(__dirname, 'update.json'), 'utf8')).schluessel; } catch (e) { return; } // beim Entwickeln gibt es keine
+    if (DEV && process.env.TERMINAL_UPDATE_KEY) pub = process.env.TERMINAL_UPDATE_KEY;
+    else try { pub = JSON.parse(fs.readFileSync(path.join(__dirname, 'update.json'), 'utf8')).schluessel; } catch (e) { return; } // beim Entwickeln gibt es keine
     const o = { owner: HAUPT.owner, repo: HAUPT.repo, publicKey: pub, name: 'TransOil-Terminal-Dev-Setup', channels: ['terminal-dev'], current: app.getVersion(), dir: path.join(app.getPath('temp'), 'TransOil-Terminal-Update'), fetch: quelle.fetch, apiBase: quelle.apiBase,
       // Weiterleitung nur ermitteln, sonst ginge der Zugang an den Download-Server mit
       locate: (url, headers) => new Promise((ja, nein) => {
@@ -221,18 +222,37 @@ function start() {
     updater().cleanup();
   }
   async function fassungSuchen() {
-    if (!updater || !tresor().token || installiert) return;
+    if (!updater || !tresor().token || laedt) return;
+    if (geladen) return senden('fassungGeladen', geladen.version);
     try { neueFassung = (await updater().check()).latest; if (neueFassung) senden('fassung', neueFassung.version); } catch (e) { /* nächstes Mal */ }
   }
+  // Laden stört nicht. Eingespielt wird erst, wenn der Nutzer das Fenster zumacht oder „neu starten“ wählt.
   handle('fassung', async () => {
-    if (!updater || !neueFassung || installiert) throw new Error('Es gibt gerade keine neuere Fassung.');
-    installiert = true;
+    if (geladen) return { version: geladen.version };
+    if (!updater || !neueFassung || laedt) throw new Error('Es gibt gerade keine neuere Fassung.');
+    laedt = true;
     try {
-      const f = await updater().download(neueFassung, (n, g) => senden('fassungLaden', Math.round(n / g * 100)));
-      const r = startUpdateRestart({ dir: path.dirname(f), setup: f, app: process.execPath, logo: null, version: neueFassung.version });
-      waitForFile(r.ready, 6000).then((ok) => { if (!ok) giveUp(r, f); app.quit(); });
-      return {};
-    } catch (e) { installiert = false; throw e; }
+      const f = neueFassung, setup = await updater().download(f, (n, g) => senden('fassungLaden', Math.round(n / g * 100)));
+      geladen = { version: f.version, sha256: f.sha256, setup };
+      return { version: f.version };
+    } finally { laedt = false; }
+  });
+  handle('fassungStarten', async () => {
+    if (!geladen) throw new Error('Es ist noch keine neue Fassung geladen.');
+    wiederAuf = true; setImmediate(() => app.quit());
+    return {};
+  });
+  app.on('will-quit', (e) => {
+    if (!geladen || abmelden) return; // Beim Herunterfahren kein Setup anfangen, die Fassung kommt dann später wieder
+    e.preventDefault(); if (spielt) return;
+    spielt = true;
+    const g = geladen;
+    (async () => {
+      if (!await Fassung.heil(g.setup, g.sha256)) return;
+      const o = { dir: DIR, setup: g.setup, app: process.execPath, version: g.version, pid: process.pid, neu: wiederAuf };
+      if (DEV) return fs.writeFileSync(datei('probe.json'), JSON.stringify(o)); // beim Entwickeln und Testen kein echtes Setup
+      await Fassung.einspielen(o);
+    })().catch(() => {}).finally(() => { geladen = null; app.quit(); });
   });
 
   // ---------- Fenster ----------
@@ -242,6 +262,7 @@ function start() {
     win = new BrowserWindow({ width: 1440, height: 900, ...(passt ? { x: alt.x, y: alt.y, width: alt.width, height: alt.height } : {}), minWidth: 980, minHeight: 620, show: false, title: 'TransOil Terminal Dev', backgroundColor: '#26272b',
       icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#e6e8ee', height: 44 },
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: DEV } });
+    win.on('session-end', () => { abmelden = true; }); win.on('query-session-end', () => { abmelden = true; setTimeout(() => { abmelden = false; }, 60e3); });
     win.once('ready-to-show', () => { if (alt && alt.max) win.maximize(); win.show(); });
     win.on('close', () => { try { schreiben('fenster.json', { ...win.getNormalBounds(), max: win.isMaximized() }); } catch (e) { /* egal */ } });
     win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -250,7 +271,7 @@ function start() {
   }
   const sperren = () => { if (!offen) return; if (win && !win.isDestroyed()) win.webContents.send('gesperrt'); offen = false; };
 
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', () => { if (spielt) { wiederAuf = true; return Fassung.oeffnen(DIR); } if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
     if (process.platform === 'linux' && DEV && !safeStorage.isEncryptionAvailable() && safeStorage.setUsePlainTextEncryption) safeStorage.setUsePlainTextEncryption(true);
