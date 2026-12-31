@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wdrmQCO1R7JKQ9GBATanRVSYUPyZP0g6jpMqVePhAuo='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5Yuu2kOFtOq5IU7SEDBFtTQSJ0BRiNUCnT1NcenkK1k='; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="format-detection" content="telephone=no">
@@ -210,7 +210,8 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
 #dlg .ort-list li.on,#dlg .ort-list li[data-i]:hover{background:var(--y)}
 #dlg .ort-list li.on span,#dlg .ort-list li[data-i]:hover span{color:#000}
 #dlg .ort-list li.ort-note{cursor:default;font-size:13px;color:var(--dg)}
-@media (min-height:860px){#dlg{overflow:visible}}
+@media (min-height:1000px){#dlg{overflow:visible}}
+#dlg .zwei{display:flex;flex-wrap:wrap;gap:0 12px}#dlg .zwei .f{flex:1 1 200px}
 #dlg .calc{min-height:1.45em;margin-top:6px;font-size:14px;color:var(--dg);font-weight:600}
 #dlg .err{margin-top:12px;font-weight:700;color:#b3261e}
 #dlg .del{margin-left:auto;border-color:#b3261e;color:#b3261e}
@@ -273,6 +274,7 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
 
 <section class="card list fx">
  <h2 id="tblT">Alle Ladestellen</h2>
+ <div class="ohne" id="offen" style="margin:0 0 12px" hidden></div>
  <input class="search" id="q" type="search" placeholder="Name oder Ort suchen" aria-label="Suchen">
  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Ort</th><th>Bezirk</th><th>Jahr</th><th class="n">kWh</th><th class="n">Prämie netto</th><th id="thVon" hidden>Eingetragen</th></tr></thead><tbody id="tbl"></tbody></table></div>
 </section>
@@ -308,14 +310,15 @@ footer{text-align:center;color:var(--g);font-size:13px;margin:26px 0 calc(24px +
 Hotel Seeblick;halböffentlich;Velden;46.613;14.041;18500;;2026
 Ladepark B83;öffentlich;Arnoldstein;46.553;13.705;64000;;2027
 E-Autos Villach;fahrzeug;Villach;;;;24;2026</pre>
- <p class="muted"><code>art</code>: fahrzeug, halböffentlich oder öffentlich. Bei <code>fahrzeug</code> ohne kWh rechnet das Portal <span class="pausch">1.500</span> kWh je Auto (<code>anzahl</code>). <code>lat</code>/<code>lon</code> sind die Koordinaten (z. B. aus Google Maps, Rechtsklick auf den Ort). Ohne Koordinaten sucht das Portal den Ort selbst. <code>jahr</code> bestimmt die Nettovergütung, ohne Angabe gilt 2026. <code>halter</code> ist freiwillig: Privatperson oder Firma, nur bei <code>fahrzeug</code>.</p>
+ <p class="muted"><code>art</code>: fahrzeug, halböffentlich oder öffentlich. Bei <code>fahrzeug</code> ohne kWh rechnet das Portal <span class="pausch">1.500</span> kWh je Auto (<code>anzahl</code>). <code>lat</code>/<code>lon</code> sind die Koordinaten (z. B. aus Google Maps, Rechtsklick auf den Ort). Ohne Koordinaten sucht das Portal den Ort selbst. <code>jahr</code> bestimmt die Nettovergütung, ohne Angabe gilt 2026. <code>halter</code> ist freiwillig: Privatperson oder Firma, nur bei <code>fahrzeug</code>. Steht unter <code>schätzung ab</code> ein Datum, sind die kWh eine Schätzung bis zum Jahresende und wachsen ab diesem Tag.</p>
 </details>
 
 <dialog id="dlg" aria-labelledby="dT"><form id="frm" autocomplete="off" novalidate>
  <h2 id="dT">kWh eintragen</h2><p class="muted" id="dSub">Wird online gespeichert. Alle, die in TransOil angemeldet sind, sehen den Eintrag.</p>
  <label class="f">Wer?<input id="fWer" maxlength="80" list="werL" placeholder="Name oder Firma"></label><datalist id="werL"></datalist>
  <fieldset><legend>Für welches Jahr?</legend><div class="arts" id="fJahr"></div></fieldset>
- <label class="f">Wie viele kWh?<input id="fKwh" inputmode="decimal" maxlength="16" placeholder="z. B. 12.500"></label><p class="calc" id="fCalc"></p>
+ <fieldset><legend>Tatsächlicher Wert oder Schätzung?</legend><div class="arts" id="fSch"><label class="chip"><input type="radio" name="sch" value="" checked>Tatsächlicher Wert</label><label class="chip"><input type="radio" name="sch" value="1">Schätzung (geeichter Zähler)</label></div></fieldset>
+ <div class="zwei"><label class="f"><span id="fKwhL">Wie viele kWh?</span><input id="fKwh" inputmode="decimal" maxlength="16" placeholder="z. B. 12.500"></label><label class="f" id="fAbF" hidden>Zähler angemeldet ab<input id="fAb" type="date"></label></div><p class="calc" id="fCalc"></p>
  <fieldset><legend>Art</legend><div class="arts" id="fArt"></div></fieldset>
  <fieldset id="fHalterF" hidden><legend>Privatperson oder Firma?</legend><div class="arts" id="fHalter"></div></fieldset>
  <div class="f" style="position:relative"><label for="fOrt">Ort <small>(für den Punkt auf der Karte)</small></label><input id="fOrt" maxlength="60" placeholder="Ort oder Postleitzahl"></div><p class="calc" id="fOrtInfo"></p>
@@ -348,6 +351,13 @@ const SAMPLE=[
 ].map(r=>({name:r[0],art:r[1],ort:r[2],lat:r[3],lon:r[4],kwh:r[5]||r[6]*PAUSCH,anzahl:r[6],jahr:2026}));
 // Jahre mit Nettovergütung: Zeilen netto26, netto27, … in kalk.js
 const JAHRE=Array.from({length:30},(_,i)=>2026+i).filter(j=>FIX('netto'+j%100)>0),SATZ=j=>FIX('netto'+(JAHRE.includes(j)?j:JAHRE[JAHRE.length-1])%100);
+// Schätzung (geeichter Zähler): voll ist die geschätzte Menge bis 31.12., kwh der Anteil, der bis heute angefallen ist.
+// Am 31.12. ist die ganze Schätzung erreicht. Ein tatsächlicher Wert (schaetz false) zählt immer ganz.
+const tagNr=s=>Date.UTC(+s.slice(0,4),s.slice(5,7)-1,+s.slice(8,10))/864e5,heute=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5};
+const abVon=(ab,j)=>/^\d{4}-\d\d-\d\d$/.test(ab||'')&&+ab.slice(0,4)===j?ab:j+'-01-01';
+const anteil=(ab,j)=>{const a=tagNr(abVon(ab,j)),e=tagNr(j+'-12-31');return Math.max(0,Math.min(1,(heute()-a+1)/(e-a+1)))};
+const wachsen=r=>{r.voll=r.kwh;if(r.schaetz){r.ab=abVon(r.ab,r.jahr);r.anteil=anteil(r.ab,r.jahr);r.kwh=r.voll*r.anteil}return r};
+const schText=r=>!r.schaetz?'':r.anteil<1?`Schätzung: ${fmt(r.voll)} bis 31.12.`:'Schätzung';
 let data=SAMPLE,src='demo',filt='alle',jahr=0, // jahr 0 = alle
  dotsIn=false,lastTot=0;
 const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -432,7 +442,7 @@ const ms=$('mapsvg');ms.setAttribute('viewBox',`-10 -10 ${W+20} ${H+20}`);
 const LBL={'Villach Stadt':'Villach','Klagenfurt Stadt':'Klagenfurt','Klagenfurt Land':'Klagenfurt Land','Spittal an der Drau':'Spittal','Sankt Veit an der Glan':'St. Veit'};
 function centroid(p){let big=p.rings.reduce((a,r)=>r.length>a.length?r:a,[]);let x=0,y=0;big.forEach(q=>{x+=q[0];y+=q[1]});return[x/big.length,y/big.length]}
 const tip=$('tip'),mapB=$('map');
-function showTip(r,ev){tip.innerHTML=`<b>${esc(r.name)}</b>${esc(halterVon(r)||ART[r.art].l)}${r.ort?' · '+esc(r.ort):''}<br>${fmt(r.kwh)} kWh${r.anzahl?` · ${fmt(r.anzahl)} E-Autos`:''}<br>Prämie ${r.jahr} ca. ${eur(praemie(r.kwh,r.jahr))} netto`;const box=$('map').getBoundingClientRect();let x=ev.clientX-box.left+12,y=ev.clientY-box.top+12;tip.classList.add('on');const tw=tip.offsetWidth,th=tip.offsetHeight;if(x+tw>box.width)x=Math.max(0,x-tw-24);if(y+th>box.height)y=Math.max(0,y-th-24);tip.style.left=x+'px';tip.style.top=y+'px'}
+function showTip(r,ev){tip.innerHTML=`<b>${esc(r.name)}</b>${esc(halterVon(r)||ART[r.art].l)}${r.ort?' · '+esc(r.ort):''}<br>${fmt(r.kwh)} kWh${r.schaetz?` (${schText(r)})`:''}${r.anzahl?` · ${fmt(r.anzahl)} E-Autos`:''}<br>Prämie ${r.jahr} ca. ${eur(praemie(r.kwh,r.jahr))} netto`;const box=$('map').getBoundingClientRect();let x=ev.clientX-box.left+12,y=ev.clientY-box.top+12;tip.classList.add('on');const tw=tip.offsetWidth,th=tip.offsetHeight;if(x+tw>box.width)x=Math.max(0,x-tw-24);if(y+th>box.height)y=Math.max(0,y-th-24);tip.style.left=x+'px';tip.style.top=y+'px'}
 mapB.addEventListener('pointermove',e=>{const t=e.target.closest('.pt');if(t){showTip(view()[+t.dataset.i],e)}else tip.classList.remove('on')});
 mapB.addEventListener('pointerleave',()=>tip.classList.remove('on'));
 mapB.addEventListener('click',e=>{const t=e.target.closest('.pt');if(t)showTip(view()[+t.dataset.i],e);else tip.classList.remove('on')});
@@ -473,6 +483,10 @@ function laender(v,namen){
 function ohneOrt(v){
  const z=v.filter(r=>!r.lat),e=$('ohne');e.hidden=!z.length;if(!z.length)return;
  e.innerHTML=`<p>${z.length===1?'1 Eintrag fehlt':fmt(z.length)+' Einträge fehlen'} auf der Karte${z[0].id?'. Zum Ergänzen antippen:':'.'}</p><div class="btns" style="margin:0">`+z.slice(0,30).map(r=>`<${r.id?'button type="button"':'span'} class="chip" ${r.id?`data-id="${esc(r.id)}"`:''}>${esc(r.name)} <small>${esc(r.fehlt)}${r.ort?': '+esc(r.ort):''}</small></${r.id?'button':'span'}>`).join('')+'</div>'}
+/** Schätzungen, deren Jahr zu Ende ist: antippen und den tatsächlichen Wert eintragen */
+function offeneWerte(v){
+ const z=v.filter(r=>r.id&&r.schaetz&&r.anteil===1),e=$('offen');e.hidden=!z.length;
+ e.innerHTML=!z.length?'':`<p>Das Jahr ist zu Ende. Bitte den tatsächlichen Wert vom Zähler eintragen:</p><div class="btns" style="margin:0">`+z.slice(0,30).map(r=>`<button type="button" class="chip" data-id="${esc(r.id)}">${esc(r.name)} <small>${r.jahr}: ${fmt(r.voll)} kWh geschätzt</small></button>`).join('')+'</div>'}
 function ringSvg(parts,total){let a=-Math.PI/2,out=`<circle cx="100" cy="100" r="84" fill="none" stroke="#f4f5f8" stroke-width="22"/>`;const gap=parts.filter(p=>p.v>0).length>1?.02:0;
  parts.forEach(p=>{if(!p.v)return;const sw=p.v/total*Math.PI*2;
  // Nur eine Art: ein Bogen von 360 Grad hätte denselben Anfang und Endpunkt und bliebe unsichtbar
@@ -494,7 +508,7 @@ function draw(){
  const sv=stellen(v);rows($('top'),[...sv].sort((a,b)=>b.kwh-a.kwh).slice(0,5).map(r=>({l:esc(r.name)+(r.ort?' · '+esc(r.ort):''),v:r.kwh,cls:ART[r.art].cls})));
  $('eur').textContent=eur(summe(v));
  $('jahre').innerHTML=JAHRE.map(j=>{const l=nachArt().filter(r=>r.jahr===j);return `<button type="button" data-j="${j}" class="${j===jahr?'on':''}" aria-pressed="${j===jahr}"><b>Netto ${j}</b><b>${eur(summe(l))}</b><small>${ct(j)}/kWh · ${fmt(l.reduce((s,r)=>s+r.kwh,0))} kWh</small></button>`}).join('');$('cnt').textContent=fmt(sv.length);
- $('cars').textContent=fmt(v.filter(r=>r.art==='fahrzeug').reduce((s,r)=>s+(r.anzahl||Math.round(r.kwh/(PAUSCH||1))),0));
+ $('cars').textContent=fmt(v.filter(r=>r.art==='fahrzeug').reduce((s,r)=>s+(r.anzahl||Math.round((r.voll||r.kwh)/(PAUSCH||1))),0));
  const st=sv.filter(r=>r.art!=='fahrzeug');$('avg').textContent=st.length?fmt(st.reduce((s,r)=>s+r.kwh,0)/st.length):'0';
  // Karte
  const mx=Math.max(1,...polys.map(p=>bz[p.n]||0));
@@ -505,15 +519,15 @@ function draw(){
  s+=polys.map(p=>{if(p.n==='Villach Stadt'||p.n==='Klagenfurt Stadt')return'';const[x,y0]=centroid(p),n=LBL[p.n]||p.n,b=n.length*bh*.29;
   const y=[0,-30,30,-55].map(d=>y0+d).find(y=>!stoert([(x-b)/mu,(y-bh)/mu,(x+b)/mu,(y+4)/mu],box));return y===undefined?'':`<text class="bzl" x="${x.toFixed(0)}" y="${y.toFixed(0)}" text-anchor="middle">${esc(n)}</text>`}).join('');
  s+=pt;
- laender(v,namen);ohneOrt(v);
+ laender(v,namen);ohneOrt(v);offeneWerte(v);
  ms.innerHTML=s;dotsIn=false;
  // Liste
  $('mapT').textContent=src==='online'?'Karte der Kunden in Kärnten':'Karte der Ladestellen in Kärnten';
  $('thVon').hidden=src!=='online';$('tblT').textContent=src==='online'?'Alle Einträge':'Alle Ladestellen';
  const von=r=>r.id?`<td data-l="Eingetragen">${esc(r.von)}, ${tag(r.am)} <button class="edit" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.name)} bearbeiten">Bearbeiten</button></td>`:'';
  const q=$('q').value.trim().toLowerCase();
- const L=v.filter(r=>!q||(r.name+' '+r.ort+' '+r.bz+' '+halterVon(r)).toLowerCase().includes(q)).sort((a,b)=>b.kwh-a.kwh);
- $('tbl').innerHTML=L.length?L.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b></td><td data-l="Art"><span class="tag">${ic(r.art)}${esc(ART[r.art].l)}</span>${halterVon(r)?`<small class="halter">${esc(halterVon(r))}</small>`:''}</td><td data-l="Ort">${r.lat?esc(r.ort):`${esc(r.ort)} <b class="fehlt">${esc(r.fehlt)}</b>`}</td><td data-l="Bezirk">${esc(r.bz)}</td><td data-l="Jahr">${r.jahr}</td><td class="n" data-l="kWh">${fmt(r.kwh)}</td><td class="n" data-l="Prämie">${eur(praemie(r.kwh,r.jahr))}</td>${von(r)}</tr>`).join(''):'<tr><td colspan="8" class="muted">Kein Treffer</td></tr>';
+ const L=v.filter(r=>!q||(r.name+' '+r.ort+' '+r.bz+' '+halterVon(r)+' '+schText(r)).toLowerCase().includes(q)).sort((a,b)=>b.kwh-a.kwh);
+ $('tbl').innerHTML=L.length?L.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b></td><td data-l="Art"><span class="tag">${ic(r.art)}${esc(ART[r.art].l)}</span>${halterVon(r)?`<small class="halter">${esc(halterVon(r))}</small>`:''}</td><td data-l="Ort">${r.lat?esc(r.ort):`${esc(r.ort)} <b class="fehlt">${esc(r.fehlt)}</b>`}</td><td data-l="Bezirk">${esc(r.bz)}</td><td data-l="Jahr">${r.jahr}</td><td class="n" data-l="kWh">${fmt(r.kwh)}${r.schaetz?`<small class="halter">${schText(r)}</small>`:''}</td><td class="n" data-l="Prämie">${eur(praemie(r.kwh,r.jahr))}</td>${von(r)}</tr>`).join(''):'<tr><td colspan="8" class="muted">Kein Treffer</td></tr>';
 }
 $('q').addEventListener('input',draw);$('goal').addEventListener('input',draw);
 // ===== kWh eintragen: nur im Windows-Programm, online für alle gespeichert (desktop/lib/thg.js) =====
@@ -521,7 +535,7 @@ const API=window.transoilDesktop&&window.transoilDesktop.thg;
 let online=null,info={online:false,at:'',error:''},stamp='',edit=null; // online: Einträge aus dem Speicher, null = noch nicht geladen
 const tag=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'})};
 function fromStore(list){
- const out=list.map(e=>({id:e.id,name:e.wer,art:ART[e.art]?e.art:'oeff',halter:e.halter||'',ort:e.ort||'',lat:0,lon:0,kwh:Number(e.kwh)||0,anzahl:0,jahr:e.jahr,von:e.von||'',am:e.am,stand:e.geaendertAm||e.am}));
+ const out=list.map(e=>wachsen({id:e.id,name:e.wer,art:ART[e.art]?e.art:'oeff',halter:e.halter||'',ort:e.ort||'',lat:0,lon:0,kwh:Number(e.kwh)||0,anzahl:0,jahr:e.jahr,schaetz:e.schaetz===true,ab:e.ab||'',von:e.von||'',am:e.am,stand:e.geaendertAm||e.am}));
  prep(out);return out}
 // Graue Platzhalter nur bis zur ersten Antwort (auch wenn sie ein Fehler ist)
 let wartet=!!API;
@@ -541,7 +555,8 @@ function zeigen(){
    :'Noch keine kWh eingetragen, das sind Beispieldaten. Mit „kWh eintragen“ geht es los.'}
  draw()}
 function take(r){info={online:r.online,at:r.at,error:r.error||''};
- const j=JSON.stringify(r.entries);if(online===null||j!==stamp){stamp=j;online=fromStore(r.entries);zeigen()}
+ const j=heute()+JSON.stringify(r.entries); // mit Datum: Schätzungen wachsen auch, wenn das Portal über Nacht offen bleibt
+if(online===null||j!==stamp){stamp=j;online=fromStore(r.entries);zeigen()}
  else if(src!=='csv')zeigen()}
 let busy=false;
 async function holen(){if(busy||document.hidden)return;busy=true;const vor=stamp;try{const[r]=await Promise.all([API.load(),orteLaden()]);
@@ -553,15 +568,19 @@ const frei=b=>{['fOk','fDel'].forEach(k=>{$(k).disabled=!b})};
 const wJahr=()=>{const i=document.querySelector('#fJahr input:checked');return i?+i.value:0};
 const wArt=()=>document.querySelector('#fArt input:checked').value,wHalter=()=>{const i=document.querySelector('#fHalter input:checked');return wArt()==='fahrzeug'&&i?i.value:''};
 const halterZeigen=()=>{$('fHalterF').hidden=wArt()!=='fahrzeug'};
-function rechne(){const k=pnum($('fKwh').value),j=wJahr();$('fCalc').textContent=k>0?`${k.toLocaleString('de-AT',{maximumFractionDigits:2})} kWh`+(j?`, Prämie ca. ${eur(praemie(k,j))} netto`:''):''}
+const wSch=()=>document.querySelector('#fSch input:checked').value==='1';
+function schZeigen(){const s=wSch(),j=wJahr(),f=$('fAb');$('fAbF').hidden=!s;$('fKwhL').textContent=s?'Geschätzte kWh bis 31.12.'+(j||''):'Wie viele kWh?';
+ if(j){f.min=j+'-01-01';f.max=j+'-12-31';if(!f.value.startsWith(j+'-'))f.value=f.min}rechne()}
+function rechne(){const k=pnum($('fKwh').value),j=wJahr();$('fCalc').textContent=k>0&&j&&wSch()?`Wächst jeden Tag bis 31.12.${j} auf ${fmt(k)} kWh, heute zählen ${fmt(k*anteil($('fAb').value,j))} kWh. Prämie am Jahresende ca. ${eur(praemie(k,j))} netto`:k>0?`${k.toLocaleString('de-AT',{maximumFractionDigits:2})} kWh`+(j?`, Prämie ca. ${eur(praemie(k,j))} netto`:''):''}
 function ortInfo(){const t=$('fOrt').value.trim(),p=ortFind(t);$('fOrtInfo').textContent=!t?'':p&&p.lat?'Punkt auf der Karte: '+wo(p):p?'Diesen Ort gibt es mehrmals, bitte aus der Liste auswählen.':''}
 function oeffnen(r){
  edit=r?{id:r.id,stand:r.stand}:{id:uuid(),stand:''};setErr('');frei(true);
  $('dT').textContent=r?'Eintrag bearbeiten':'kWh eintragen';$('fDel').hidden=!r;$('fDel').textContent='Löschen';delete $('fDel').dataset.ja;
- $('fWer').value=r?r.name:'';$('fKwh').value=r?r.kwh.toLocaleString('de-DE',{maximumFractionDigits:2}):'';$('fOrt').value=r?r.ort:'';
+ $('fWer').value=r?r.name:'';$('fKwh').value=r?r.voll.toLocaleString('de-DE',{maximumFractionDigits:2}):'';$('fOrt').value=r?r.ort:'';
  document.querySelectorAll('#fArt input').forEach(i=>{i.checked=i.value===(r?r.art:'oeff')});
  document.querySelectorAll('#fHalter input').forEach(i=>{i.checked=!!r&&i.value===r.halter});halterZeigen();
- document.querySelectorAll('#fJahr input').forEach(i=>{i.checked=!!r&&+i.value===r.jahr});ohneOk=null;rechne();ortInfo();
+ document.querySelectorAll('#fJahr input').forEach(i=>{i.checked=!!r&&+i.value===r.jahr});ohneOk=null;
+ document.querySelectorAll('#fSch input').forEach(i=>{i.checked=(i.value==='1')===!!(r&&r.schaetz)});$('fAb').value=r&&r.schaetz?r.ab:'';edit.fertig=!!(r&&r.schaetz&&r.anteil===1);schZeigen();ortInfo();
  $('werL').innerHTML=[...new Set((online||[]).map(x=>x.name))].sort((a,b)=>a.localeCompare(b,'de')).map(n=>`<option value="${esc(n)}">`).join('');
  $('dlg').showModal();$(r&&!r.lat?'fOrt':'fWer').focus()}
 let ohneOk=null; // Ort, der trotz Hinweis ohne Punkt gespeichert werden soll
@@ -576,8 +595,11 @@ if(API){
  $('fHalter').innerHTML=Object.keys(HALTER).map(k=>`<label class="chip"><input type="radio" name="halter" value="${k}">${HALTER[k]}</label>`).join('');$('fArt').addEventListener('change',halterZeigen);
  $('fJahr').innerHTML=JAHRE.map(j=>`<label class="chip"><input type="radio" name="jahr" value="${j}">Netto ${j} · ${ct(j)}</label>`).join('');
  transoilOrt.attach($('fOrt'),{suche:async q=>{await orteLaden();return ortSuche(q)},leer:'Kein passender Ort gefunden.'});
- $('fOrt').addEventListener('input',ortInfo);$('fJahr').addEventListener('change',rechne);
- $('ohne').addEventListener('click',e=>{const b=e.target.closest('[data-id]'),r=b&&online.find(x=>x.id===b.dataset.id);if(r)oeffnen(r)});
+ $('fOrt').addEventListener('input',ortInfo);$('fJahr').addEventListener('change',schZeigen);$('fAb').addEventListener('input',rechne);
+ $('fSch').addEventListener('change',()=>{edit.fertig=false;schZeigen()});
+ // Jahr zu Ende und der Wert wird geändert: Das ist dann der tatsächliche Wert
+ $('fKwh').addEventListener('input',()=>{if(!edit.fertig)return;edit.fertig=false;document.querySelector('#fSch input[value=""]').checked=true;schZeigen()});
+ for(const k of ['ohne','offen'])$(k).addEventListener('click',e=>{const b=e.target.closest('[data-id]'),r=b&&online.find(x=>x.id===b.dataset.id);if(r)oeffnen(r)});
  $('neu').addEventListener('click',()=>oeffnen(null));
  $('tbl').addEventListener('click',e=>{const b=e.target.closest('.edit'),r=b&&online.find(x=>x.id===b.dataset.id);if(r)oeffnen(r)});
  $('fKwh').addEventListener('input',rechne);$('frm').addEventListener('input',()=>setErr(''));
@@ -585,15 +607,17 @@ if(API){
  $('dlg').addEventListener('close',()=>{edit=null});
  $('frm').addEventListener('submit',e=>{e.preventDefault();if($('fOk').disabled)return;
   const wer=$('fWer').value.trim(),kwh=pnum($('fKwh').value),ort=$('fOrt').value.trim();
-  toWackeln([[wer.length<2,'fWer'],[!wJahr(),'fJahr'],[!(kwh>0),'fKwh'],[wArt()==='fahrzeug'&&!wHalter(),'fHalter']].filter(x=>x[0]).map(x=>$(x[1])),{fokus:false});
+  toWackeln([[wer.length<2,'fWer'],[!wJahr(),'fJahr'],[!(kwh>0),'fKwh'],[wSch()&&!$('fAb').validity.valid||wSch()&&!$('fAb').value,'fAb'],[wArt()==='fahrzeug'&&!wHalter(),'fHalter']].filter(x=>x[0]).map(x=>$(x[1])),{fokus:false});
   if(wer.length<2){setErr('Bitte eintragen, von wem die kWh sind.');$('fWer').focus();return}
   const j=wJahr();if(!j){setErr('Bitte auswählen, für welches Jahr die Prämie gilt.');document.querySelector('#fJahr input').focus();return}
   if(!(kwh>0)){setErr('Bitte die kWh als Zahl über 0 eintragen.');$('fKwh').focus();return}
+  const schaetz=wSch(),ab=schaetz?$('fAb').value:'';
+  if(schaetz&&!(ab&&$('fAb').validity.valid)){setErr(`Bitte ein Datum im Jahr ${j} auswählen, ab dem die Schätzung zählt.`);$('fAb').focus();return}
   const art=wArt(),halter=wHalter();
   if(art==='fahrzeug'&&!halter){setErr('Bitte auswählen, ob es eine Privatperson oder eine Firma ist.');document.querySelector('#fHalter input').focus();return}
   // Ohne erkannten Ort gibt es keinen Punkt auf der Karte: einmal darauf hinweisen, beim zweiten Klick trotzdem speichern
   const p=ortFind(ort);if(!(p&&p.lat)&&ohneOk!==ort){ohneOk=ort;setErr((!ort?'Bitte den Ort eintragen, sonst fehlt der Punkt auf der Karte.':p?'Diesen Ort gibt es mehrmals. Bitte aus der Liste auswählen.':'Diesen Ort kenne ich nicht. Bitte aus der Liste auswählen.')+' Nochmal „Speichern“ speichert ohne Punkt.');toWackeln($('fOrt'));return}
-  senden(x=>API.save({id:x.id,wer,kwh,art,halter,ort:p&&p.t||ort,jahr:j},x.stand))});
+  senden(x=>API.save({id:x.id,wer,kwh,art,halter,ort:p&&p.t||ort,jahr:j,schaetz,ab},x.stand))});
  // Löschen erst beim zweiten Klick
  $('fDel').addEventListener('click',()=>{const b=$('fDel');if(!b.dataset.ja){b.dataset.ja='1';b.textContent='Wirklich löschen?';return}senden(x=>API.remove(x.id,x.stand),true)});
  // Einträge von anderen PCs erscheinen von selbst
@@ -607,13 +631,14 @@ function parseCSV(t){const lines=t.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l
  const sep=(lines[0].match(/;/g)||[]).length>=(lines[0].match(/,/g)||[]).length?';':',';
  const split=l=>{const o=[];let cur='',q=false;for(const ch of l){if(ch==='"'){q=!q}else if(ch===sep&&!q){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o.map(x=>x.trim())};
  const h=split(lines[0]).map(x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));
- const ix=k=>h.findIndex(x=>x.startsWith(k));const I={name:ix('name'),art:ix('art'),ort:ix('ort'),lat:ix('lat'),lon:Math.max(ix('lon'),ix('lng')),kwh:ix('kwh'),anz:ix('anz'),jahr:ix('jahr'),halter:ix('halter')};
+ const ix=k=>h.findIndex(x=>x.startsWith(k));const I={name:ix('name'),art:ix('art'),ort:ix('ort'),lat:ix('lat'),lon:Math.max(ix('lon'),ix('lng')),kwh:ix('kwh'),anz:ix('anz'),jahr:ix('jahr'),halter:ix('halter'),sch:ix('schatzung')};
  if(I.name<0||I.art<0)throw new Error('Spalten „name“ und „art“ fehlen.');
  const artOf=s=>{s=(s||'').toLowerCase();if(s.startsWith('fahr')||s.startsWith('priv')||s.includes('pausch')||s.includes('nicht'))return'fahrzeug';if(s.startsWith('halb'))return'halb';if(s.startsWith('off')||s.startsWith('öff'))return'oeff';return null};
  const halterOf=s=>{s=(s||'').toLowerCase();return s.startsWith('firm')?'firma':s.startsWith('priv')?'person':''};
  const out=[];let skip=0;
  lines.slice(1).forEach(l=>{const c=split(l);const a=artOf(c[I.art]);if(!a){skip++;return}const anz=I.anz>=0?pnum(c[I.anz]):0;let k=I.kwh>=0?pnum(c[I.kwh]):0;if(!k&&a==='fahrzeug')k=(anz||1)*PAUSCH;
-  out.push({name:c[I.name]||'ohne Name',art:a,halter:I.halter>=0?halterOf(c[I.halter]):'',ort:I.ort>=0?c[I.ort]||'':'',lat:I.lat>=0?koord(c[I.lat]):0,lon:I.lon>=0?koord(c[I.lon]):0,kwh:k,anzahl:anz,jahr:I.jahr>=0&&pnum(c[I.jahr])>=2026?Math.round(pnum(c[I.jahr])):2026})});
+  const s=/^(\d\d)\.(\d\d)\.(\d{4})$/.exec(I.sch>=0?c[I.sch]||'':'');
+  out.push(wachsen({name:c[I.name]||'ohne Name',art:a,halter:I.halter>=0?halterOf(c[I.halter]):'',ort:I.ort>=0?c[I.ort]||'':'',lat:I.lat>=0?koord(c[I.lat]):0,lon:I.lon>=0?koord(c[I.lon]):0,kwh:k,anzahl:anz,jahr:I.jahr>=0&&pnum(c[I.jahr])>=2026?Math.round(pnum(c[I.jahr])):2026,schaetz:!!s,ab:s?s[3]+'-'+s[2]+'-'+s[1]:''}))});
  if(!out.length)throw new Error('Keine gültigen Zeilen gefunden.');return{out,skip}}
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=async()=>{try{const{out,skip}=parseCSV(String(fr.result));await orteLaden();prep(out);src='csv';data=out;$('demo').classList.add('real');$('demoTxt').textContent=`${f.name}: ${out.length} Zeilen geladen${skip?`, ${skip} übersprungen (Art unbekannt)`:''}. Die Daten bleiben nur in diesem Fenster.`;$('reset').hidden=false;$('reset').textContent=online&&online.length?'Eingetragene kWh zeigen':'Beispieldaten zeigen';draw()}catch(err){$('demoTxt').textContent='Fehler: '+err.message}};fr.readAsText(f,'utf-8');e.target.value=''});
 $('reset').addEventListener('click',()=>{$('reset').hidden=true;src='demo';zeigen()});

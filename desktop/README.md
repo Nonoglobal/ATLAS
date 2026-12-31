@@ -71,6 +71,8 @@ finden keine Updates mehr. Taucht noch ein PC mit einer alten Version auf: aktue
   Jeder Eintrag gehört zu einem Jahr mit eigener Nettovergütung (`netto26`, `netto27`, … in `kalk.js`). Für ein neues Jahr dort eine
   Zeile ergänzen, die Auswahl erscheint dann von selbst. Die Karte zeigt Kärnten, andere Länder nur, wenn es dort Kunden gibt. Orte und
   Ländergrenzen liegen in `vendor/orte.js` (erzeugt mit `scripts/orte-daten.js`), Kundenorte gehen an keinen Kartendienst.
+  Bei einer **Schätzung (geeichter Zähler)** ist `kwh` die Menge bis zum 31.12. Gezählt wird jeden Tag der Anteil seit `ab`, gerechnet in
+  `thg.html` (`wachsen`). Der tatsächliche Wert ersetzt die Schätzung und bleibt fest. Im Backup steht immer die ganze Jahresmenge.
 - **Medienplan** (`medienplan.html`, `medienplan.js`, `medienplan-excel.js` im Hauptordner): Anzeigen auf Kalenderwochen verteilen.
   „Excel laden“ liest eine vorhandene Medienplan-Excel ein, „Export“ baut die Excel im Browser (Blätter „Medienplan“ und „Kalender“, mit
   Formeln und Diagrammen). Der Plan liegt nur auf dem jeweiligen PC. Preise und Anbieter gehören nicht in den Code, das Repo ist öffentlich.

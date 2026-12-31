@@ -365,5 +365,16 @@
       "Bei „Extras“ vergleichst du beide Lieferanten über alle Lieferorte der Region.",
       "In der App öffnest du sie auch mit Strg+5."
     ]
+  },
+  {
+    "nr": 38,
+    "datum": "2026-12-31",
+    "titel": "THG-Portal: Schätzung für geeichte Zähler",
+    "punkte": [
+      "Bei „kWh eintragen“ gibt es jetzt „Schätzung (geeichter Zähler)“. Du trägst ein, wie viele kWh es bis zum Jahresende ungefähr werden und ab wann der Zähler angemeldet ist.",
+      "Das Portal zählt davon jeden Tag ein Stück mehr, bis am 31.12. die ganze Schätzung erreicht ist.",
+      "Am Jahresende erinnert dich das Portal. Trägst du dann den Wert vom Zähler ein, gilt er als tatsächlicher Wert und bleibt fest.",
+      "Bisherige Einträge bleiben unverändert."
+    ]
   }
 ]

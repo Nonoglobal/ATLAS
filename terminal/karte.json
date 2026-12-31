@@ -82,6 +82,8 @@
       "code": [["thg.html", "<div class=\"wrap intro\">", "<dialog id=\"dlg\""]] },
     { "id": "thg-eintragen", "in": "thg", "name": "kWh eintragen", "text": "Wer wie viele kWh gebracht hat, online für alle angemeldeten Nutzer.",
       "code": [["thg.html", "// ===== kWh eintragen: nur im Windows-Programm", "// Zeichen und Namen bleiben bei jeder Fensterbreite"], ["thg.html", "<dialog id=\"dlg\"", "<footer>"]] },
+    { "id": "thg-schaetzung", "in": "thg", "name": "Schätzung", "text": "Geeichter Zähler: Die geschätzten kWh wachsen täglich bis 31.12., danach gilt der tatsächliche Wert.",
+      "code": [["thg.html", "// Schätzung (geeichter Zähler)", "let data=SAMPLE"], ["thg.html", "/** Schätzungen, deren Jahr zu Ende ist", "function ringSvg("]] },
     { "id": "thg-karte", "in": "thg", "name": "Karte der Kunden", "text": "Kärnten mit Zeichen je Art, andere Länder nur mit Kunden dort.",
       "code": [["thg.html", "/** Ein Zeichen je Kunde", "function ringSvg("], ["thg.html", "/* Karte */", "/* Liste */"]] },
     { "id": "thg-diagramme", "in": "thg", "name": "Ring & Diagramme", "text": "Gesamte kWh, nach Art, nach Bezirk und die Top Ladestellen.",

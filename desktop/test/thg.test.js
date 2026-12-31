@@ -63,6 +63,17 @@ test('Falsche Eingaben werden abgelehnt', async () => {
   assert.strictEqual(gh.files.size, 0);
 });
 
+test('Schätzung: Startdatum im Prämienjahr, tatsächlicher Wert löscht sie, Backup bleibt jeden Tag gleich', async () => {
+  const { a } = setup(), e = entry({ kwh: 3650, jahr: 2027, schaetz: true, ab: '2027-03-01' });
+  const x = (await a.save(e, '', 'A')).entries[0];
+  assert.deepStrictEqual([x.kwh, x.schaetz, x.ab], [3650, true, '2027-03-01']);
+  assert.match(csv([x]), /;2027;3650;A;.*;01\.03\.2027;\r/);
+  for (const ab of ['', '2026-12-31', '2027-02-30', '1.3.2027', undefined]) await assert.rejects(async () => a.save({ ...e, ab }, x.am, 'A'), (y) => y.code === 'input', String(ab));
+  const neu = (await a.save({ ...e, kwh: 3900, schaetz: false }, x.am, 'B')).entries[0];
+  assert.deepStrictEqual([neu.kwh, neu.schaetz, neu.ab], [3900, false, '']);
+  assert.match(csv([neu]), /;2027;3900;A;.*;;\r/);
+});
+
 test('Privatperson oder Firma: nur bei privat, alte Einträge bleiben ohne Angabe', async () => {
   const { a } = setup();
   for (const halter of ['person', 'firma', '']) await a.save(entry({ art: 'fahrzeug', halter }), '', 'A');

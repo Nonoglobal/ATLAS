@@ -2,6 +2,8 @@
 // THG-Portal: „kWh eintragen“. Wer wie viele kWh gebracht hat, liegt für alle gemeinsam im Speicher-Repo.
 //  - Ablage: verschlüsselt (AES-256-GCM) neben der Login-Datei, wie die Logins und die Kalkulationswerte.
 //  - Lesen und ändern kann jeder, der im Programm angemeldet ist. Wer etwas eingetragen hat, setzt das Programm selbst.
+//  - Schätzung (geeichter Zähler): kwh ist die Menge bis zum Jahresende, die Seite zählt davon jeden Tag den Anteil seit „ab“.
+//    Wird der tatsächliche Wert eingetragen, ist schaetz wieder false und der Wert bleibt fest.
 //  - Tragen zwei PCs gleichzeitig ein, wird neu geladen und die eigene Änderung auf den neuen Stand gesetzt.
 //  - Jeder PC merkt sich den letzten Stand in seinen verschlüsselten Programmdaten, zum Ansehen ohne Internet.
 //  - Backup: Ist der Nutzer aus config.thg.backup angemeldet, liegt die Liste auf diesem PC auch als CSV-Datei.
@@ -24,6 +26,9 @@ const stand = (x) => x.geaendertAm || x.am;
 /** Prämienjahr. Einträge bis Version 2.2.93 haben keines, für sie gilt das Jahr, in dem sie eingetragen wurden. */
 const mitJahr = (x) => (x.jahr ? x : { ...x, jahr: Math.max(2026, Number(String(x.am).slice(0, 4)) || 0) });
 
+/** Gibt es dieses Datum (JJJJ-MM-TT) und liegt es im Prämienjahr? */
+const imJahr = (ab, jahr) => /^\d{4}-\d\d-\d\d$/.test(ab) && Number(ab.slice(0, 4)) === jahr && !isNaN(Date.parse(ab)) && new Date(ab).toISOString().slice(0, 10) === ab;
+
 /** Prüft eine Eingabe aus der Seite. */
 function check(e) {
   e = e && typeof e === 'object' ? e : {};
@@ -35,7 +40,9 @@ function check(e) {
   if (!Number.isInteger(e.jahr) || e.jahr < 2026 || e.jahr > 2100) throw new LoginError('Bitte auswählen, für welches Jahr die Prämie gilt.', 'input');
   const halter = e.art === 'fahrzeug' ? String(e.halter || '') : '';
   if (halter && !Object.hasOwn(HALTER, halter)) throw new LoginError('Bitte auswählen, ob es eine Privatperson oder eine Firma ist.', 'input');
-  return { id: String(e.id), wer, kwh, art: e.art, halter, ort: txt(e.ort, 60), jahr: e.jahr };
+  const schaetz = e.schaetz === true, ab = schaetz ? String(e.ab || '') : '';
+  if (schaetz && !imJahr(ab, e.jahr)) throw new LoginError('Bitte ein Datum im Jahr ' + e.jahr + ' auswählen, ab dem die Schätzung zählt.', 'input');
+  return { id: String(e.id), wer, kwh, art: e.art, halter, ort: txt(e.ort, 60), jahr: e.jahr, schaetz, ab };
 }
 
 class ThgStore {
@@ -101,11 +108,12 @@ class ThgStore {
 const ART = { fahrzeug: 'fahrzeug', halb: 'halböffentlich', oeff: 'öffentlich' };
 const zwei = (n) => String(n).padStart(2, '0');
 const datum = (t) => { const d = new Date(t); return isNaN(d) ? '' : zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()); };
+// Bei einer Schätzung steht unter kwh die ganze Jahresmenge. So ändert sich das Backup nicht jeden Tag.
 function csv(entries) {
   // Beginnt ein Name wie eine Formel, stellt ein Hochkomma sicher, dass Excel ihn als Text liest
   const cell = (v) => { v = String(v === undefined || v === null ? '' : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  const rows = entries.map((x) => [x.wer, ART[x.art] || x.art, x.ort, x.jahr, String(x.kwh).replace('.', ','), x.von, datum(x.am), x.geaendertVon, x.geaendertAm ? datum(x.geaendertAm) : '', (x.art === 'fahrzeug' && HALTER[x.halter]) || ''].map(cell).join(';'));
-  return '\ufeff' + ['name;art;ort;jahr;kwh;eingetragen von;eingetragen am;geändert von;geändert am;halter', ...rows].join('\r\n') + '\r\n';
+  const rows = entries.map((x) => [x.wer, ART[x.art] || x.art, x.ort, x.jahr, String(x.kwh).replace('.', ','), x.von, datum(x.am), x.geaendertVon, x.geaendertAm ? datum(x.geaendertAm) : '', x.schaetz && x.ab ? x.ab.split('-').reverse().join('.') : '', (x.art === 'fahrzeug' && HALTER[x.halter]) || ''].map(cell).join(';'));
+  return '\ufeff' + ['name;art;ort;jahr;kwh;eingetragen von;eingetragen am;geändert von;geändert am;schätzung ab;halter', ...rows].join('\r\n') + '\r\n';
 }
 
 /**
