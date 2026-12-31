@@ -27,7 +27,7 @@
 
 <aside id="links">
   <section id="vorgaenge" hidden></section>
-  <section id="zeit"><h2>Zuletzt geändert</h2><ol></ol></section>
+  <section id="zeit"><h2>Zuletzt geändert<button id="verlaufGross" type="button" title="Verlauf groß öffnen" aria-label="Verlauf groß öffnen"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button></h2><ol></ol></section>
 </aside>
 
 <div id="filter" role="group" aria-label="Anzeigen">
@@ -41,7 +41,7 @@
 <div id="lupe"><canvas id="radar" title="Klicken, um dorthin zu schauen"></canvas><div class="tasten"><button type="button" data-z="1.4" title="Näher" aria-label="Näher">+</button><button type="button" data-z="0.7" title="Weiter weg" aria-label="Weiter weg">−</button><button type="button" data-z="oben" title="Von oben oder schräg" aria-label="Von oben oder schräg ansehen"><svg viewBox="0 0 16 16"><path d="m8 2 6 3.4L8 8.8 2 5.4zM2 5.4v5.2L8 14l6-3.4V5.4M8 8.8V14"/></svg></button><button type="button" data-z="0" title="Alles zeigen" aria-label="Alles zeigen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button></div></div>
 <footer id="leiste"></footer>
 
-<aside id="tafel" aria-hidden="true"><div class="zieher"></div><button class="zu-knopf" type="button" aria-label="Schließen"><svg viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13"/></svg></button><div class="inhalt"></div></aside>
+<aside id="tafel" aria-hidden="true"><div class="zieher"></div><button class="voll-knopf" type="button" aria-pressed="false" title="Groß über den ganzen Bildschirm" aria-label="Groß über den ganzen Bildschirm"><svg viewBox="0 0 16 16"><path class="auf" d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/><path class="ab" d="M13 7H9V3M9 7l4.5-4.5M3 9h4v4M7 9l-4.5 4.5"/></svg></button><button class="zu-knopf" type="button" aria-label="Schließen"><svg viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13"/></svg></button><div class="inhalt"></div></aside>
 
 <div id="meldung" role="status"></div>
 
